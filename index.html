@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta property="og:site_name" content="www.pixel-turismo.com" />
+  <title>www.pixel-turismo.com</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- TITLE SCREEN -->
+    <div id="screen-title" class="overlay-screen active">
+      <div class="title-header">
+        <div class="gt-badge">www.pixel-turismo.com // PS1 RETRO 3D ENGINE</div>
+        <h1 class="gt-logo">
+          <span class="gt-red">PIXEL</span> <span class="gt-blue">TURISMO</span>
+          <span class="gt-sub">GT-98 // F1 &amp; LEGENDS EDITION</span>
+        </h1>
+        <p class="gt-tagline">THE REAL RETRO 3D DRIVING SIMULATOR — 5 F1 CIRCUITS · 15 ICONIC CARS · 2026 F1 PROTOTYPE</p>
+      </div>
+
+      <div class="title-menu">
+        <button id="btn-start-race" class="gt-btn primary">🏁 GRAND PRIX / 開始競賽 (6 CARS)</button>
+        <button id="btn-time-trial" class="gt-btn">⏱ TIME TRIAL / 單圈計時挑戰</button>
+        <button id="btn-garage" class="gt-btn">🚗 GARAGE / 15 輛名車圖鑑</button>
+        <button id="btn-settings" class="gt-btn">⚙ DISPLAY &amp; AUDIO / 畫質設定</button>
+      </div>
+
+      <div class="title-footer">
+        <div id="title-car-caption" class="turntable-caption"></div>
+        <div class="controls-mini">
+          <span><b>W</b> 油門</span>
+          <span><b>S</b> 煞車 / 倒車</span>
+          <span><b>A / D</b> 左 / 右轉向</span>
+          <span><b>SPACE</b> 手煞車甩尾 / 2026 F1 MOM電能加速</span>
+          <span><b>V</b> 轉換視角</span>
+          <span><b>R</b> 重置賽道</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- GARAGE / CAR SELECT SCREEN -->
+    <div id="screen-garage" class="overlay-screen">
+      <div class="topbar">
+        <button id="btn-garage-back" class="gt-btn small">◀ 返回</button>
+        <div class="screen-title">GARAGE &amp; DEALERSHIP // 15 輛傳奇車庫</div>
+        <div id="credits-display" class="credits-pill">CR 50,000</div>
+      </div>
+
+      <div class="garage-layout">
+        <div id="car-list" class="car-list"></div>
+        <div class="garage-spacer">
+          <div class="turntable-hint">3D SHOWROOM TURNTABLE // 拖曳或欣賞實車像素模型</div>
+        </div>
+        <div id="car-spec-panel" class="spec-panel">
+          <div class="spec-header">
+            <span id="spec-category" class="cat-pill">JDM LEGEND</span>
+            <span id="spec-year" class="year-pill">2002</span>
+          </div>
+          <h2 id="spec-zh-name">日產 Skyline GT-R</h2>
+          <div id="spec-en-name" class="spec-en">Nissan Skyline GT-R V-Spec II</div>
+          <p id="spec-desc" class="spec-desc"></p>
+
+          <div class="color-row">
+            <span class="color-label">塗裝 PAINT:</span>
+            <div id="color-swatches" class="color-swatches"></div>
+            <span id="color-name" class="color-name"></span>
+          </div>
+
+          <div class="spec-grid">
+            <div class="spec-item"><label>馬力 POWER</label><b id="stat-hp">330 PS</b></div>
+            <div class="spec-item"><label>車重 WEIGHT</label><b id="stat-weight">1560 kg</b></div>
+            <div class="spec-item"><label>驅動 DRIVE</label><b id="stat-drive">4WD</b></div>
+            <div class="spec-item"><label>極速 TOP SPD</label><b id="stat-top">285 km/h</b></div>
+          </div>
+
+          <div class="stat-bars">
+            <div class="bar-row"><span>加速 ACCEL</span><div class="bar-track"><div id="bar-accel" class="bar-fill"></div></div></div>
+            <div class="bar-row"><span>抓地 GRIP</span><div class="bar-track"><div id="bar-grip" class="bar-fill"></div></div></div>
+            <div class="bar-row"><span>下壓 AERO</span><div class="bar-track"><div id="bar-aero" class="bar-fill"></div></div></div>
+          </div>
+
+          <div id="f1-2026-note" class="f1-note hidden">
+            ⚡ <b>2026 FIA F1 新規原型車特性</b>：直道自動開啟 <b>X-MODE</b> 低風阻尾翼、進彎切換 <b>Z-MODE</b> 高下壓力，按住 <b>SPACE</b> 啟動 350kW <b>MOM 電能超車加速</b>！
+          </div>
+
+          <button id="btn-select-car-next" class="gt-btn primary full">選擇此車並前往賽道 ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TRACK SELECT SCREEN -->
+    <div id="screen-tracks" class="overlay-screen">
+      <div class="topbar">
+        <button id="btn-tracks-back" class="gt-btn small">◀ 更換車輛</button>
+        <div class="screen-title">WORLD F1 CIRCUITS // 選擇真實 F1 賽道</div>
+        <div id="selected-car-pill" class="credits-pill"></div>
+      </div>
+
+      <div class="tracks-layout">
+        <div id="track-cards" class="track-cards"></div>
+        <div class="race-options-bar">
+          <div class="opt-group">
+            <label>圈數 LAPS:</label>
+            <button class="lap-btn" data-laps="2">2 LAPS</button>
+            <button class="lap-btn active" data-laps="3">3 LAPS</button>
+            <button class="lap-btn" data-laps="5">5 LAPS</button>
+          </div>
+          <div class="opt-group" id="diff-group">
+            <label>AI 難度:</label>
+            <button class="diff-btn" data-diff="0.88">AMATEUR</button>
+            <button class="diff-btn active" data-diff="0.96">PRO</button>
+            <button class="diff-btn" data-diff="1.03">GT LEGEND</button>
+          </div>
+          <button id="btn-launch-race" class="gt-btn primary">START RACE // 立即開賽 🏁</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div id="screen-settings" class="overlay-screen modal-backdrop">
+      <div class="modal-box">
+        <h2>DISPLAY &amp; AUDIO // 復古畫質與音效設定</h2>
+        <div class="setting-row">
+          <label>內部渲染解析度 Resolution</label>
+          <select id="set-res">
+            <option value="320x200">320 × 200 (超復古 PS1 顆粒)</option>
+            <option value="384x240" selected>384 × 240 (經典 GT 銳利像素)</option>
+            <option value="480x270">480 × 270 (寬螢幕復古像素)</option>
+            <option value="640x400">640 × 400 (高解析像素)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>PS1 頂點抖動 Vertex Snapping</label>
+          <input type="checkbox" id="set-snap" checked />
+        </div>
+        <div class="setting-row">
+          <label>PS1 4×4 Bayer 色階抖動 Dithering</label>
+          <input type="checkbox" id="set-dither" checked />
+        </div>
+        <div class="setting-row">
+          <label>CRT 掃描線濾鏡 Scanlines</label>
+          <input type="checkbox" id="set-scanlines" checked />
+        </div>
+        <div class="setting-row">
+          <label>靜音 Mute Audio</label>
+          <input type="checkbox" id="set-mute" />
+        </div>
+        <div class="setting-row">
+          <label>行動裝置觸控按鈕 Touch Controls</label>
+          <select id="set-touch">
+            <option value="auto" selected>自動偵測 (Auto)</option>
+            <option value="on">永遠顯示 (Always On)</option>
+            <option value="off">關閉 (Off)</option>
+          </select>
+        </div>
+        <button id="btn-settings-close" class="gt-btn primary full">儲存並返回</button>
+      </div>
+    </div>
+
+    <!-- IN-RACE HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-top-left">
+        <div class="pos-box" id="hud-pos-box">
+          <span id="hud-pos" class="pos-num">1</span><span class="pos-total">/6</span>
+        </div>
+        <div class="lap-box">
+          <div>LAP <b id="hud-lap">1/3</b></div>
+          <div>TIME <b id="hud-lap-time">00:00.000</b></div>
+          <div>BEST <b id="hud-best-time">--:--.---</b></div>
+        </div>
+      </div>
+
+      <div class="hud-top-center">
+        <div id="start-lights" class="start-lights hidden">
+          <span class="light"></span>
+          <span class="light"></span>
+          <span class="light"></span>
+          <span class="light"></span>
+          <span class="light"></span>
+        </div>
+        <div id="race-banner" class="race-banner hidden"></div>
+        <div id="aero-pill" class="aero-pill hidden">ACTIVE AERO: Z-MODE</div>
+      </div>
+
+      <div class="hud-top-right">
+        <button id="btn-cam" class="hud-btn">📷 [V] <span id="cam-label">CHASE</span></button>
+        <button id="btn-reset-hud" class="hud-btn" title="重置回賽道">↺</button>
+        <button id="btn-touch-hud" class="hud-btn" title="切換螢幕觸控按鍵">📱</button>
+        <button id="btn-mute-hud" class="hud-btn">🔊</button>
+        <button id="btn-pause" class="hud-btn">⏸ PAUSE</button>
+      </div>
+
+      <canvas id="minimapCanvas" width="156" height="156"></canvas>
+      <canvas id="tachoCanvas" width="230" height="190"></canvas>
+
+      <div id="hud-controls-tip" class="hud-tip">
+        W 油門 · S 煞車 · A/D 轉向 · SPACE <span id="tip-space">手煞車</span> · V 轉換視角 · R 重置
+      </div>
+
+      <!-- Mobile / Tablet Multi-Touch Controls -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div id="tc-steer-pad" class="steer-pad">
+          <span class="steer-arrow left">◀</span>
+          <div class="steer-center">
+            <span class="steer-label">STEER</span>
+            <div class="steer-track"><div id="tc-steer-knob" class="steer-knob"></div></div>
+          </div>
+          <span class="steer-arrow right">▶</span>
+        </div>
+        <div class="touch-right">
+          <button id="tc-boost" class="tc-btn boost">DRIFT</button>
+          <div class="pedal-row">
+            <button id="tc-brake" class="tc-btn brake">BRAKE<br /><small>煞車</small></button>
+            <button id="tc-gas" class="tc-btn gas">GAS<br /><small>油門</small></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE OVERLAY -->
+    <div id="screen-pause" class="overlay-screen modal-backdrop">
+      <div class="modal-box">
+        <h2>PAUSED // 暫停選單</h2>
+        <button id="btn-resume" class="gt-btn primary full">▶ 繼續比賽 RESUME</button>
+        <button id="btn-restart" class="gt-btn full">↻ 重新開始 RESTART</button>
+        <button id="btn-quit-race" class="gt-btn full">⏏ 返回賽道選單 EXIT</button>
+      </div>
+    </div>
+
+    <!-- RESULTS SCREEN -->
+    <div id="screen-results" class="overlay-screen modal-backdrop">
+      <div class="modal-box wide">
+        <div id="results-trophy" class="results-trophy">🏆 1ST PLACE!</div>
+        <h2 id="results-track-title">SUZUKA CIRCUIT — RACE FINISHED</h2>
+        <table class="results-table">
+          <thead>
+            <tr><th>POS</th><th>DRIVER / CAR</th><th>LAPS</th><th>TOTAL TIME</th><th>BEST LAP</th></tr>
+          </thead>
+          <tbody id="results-tbody"></tbody>
+        </table>
+        <div id="results-reward" class="results-reward">+ CR 15,000</div>
+        <div class="results-actions">
+          <button id="btn-res-retry" class="gt-btn primary">↻ 再賽一場</button>
+          <button id="btn-res-tracks" class="gt-btn">🗺 更換賽道</button>
+          <button id="btn-res-garage" class="gt-btn">🚗 回車庫換車</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
