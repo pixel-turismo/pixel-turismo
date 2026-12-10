@@ -143,14 +143,14 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
 
   // Acceleration & Progressive Braking
   const topSpeed = phys.topSpeedMs * (car.aeroMode === "X" ? 1.07 : 1.0) * (car.momActive ? 1.06 : 1.0);
-  const aeroDrag = 0.00048 * dragMult * (1 + phys.downforce * 0.12);
-  const rollingRes = car.onGravel ? 4.2 : car.offRoad ? 2.2 : 0.035;
+  const aeroDrag = 0.00016 * dragMult * (1 + phys.downforce * 0.1);
+  const rollingRes = car.onGravel ? 4.2 : car.offRoad ? 2.2 : 0.012;
 
   let accelForce = 0;
   if (throttle > 0) {
     const speedRatio = Math.max(0, vFwd / topSpeed);
-    const torqueBand = Math.max(0.06, 1.04 - Math.pow(speedRatio, 1.65));
-    accelForce += throttle * phys.accel * 0.88 * torqueBand * boostMult;
+    const torqueBand = Math.max(0.0, 1.2 - 0.96 * Math.pow(speedRatio, 1.6));
+    accelForce += throttle * phys.accel * 0.4 * torqueBand * boostMult;
   }
 
   car.braking = false;

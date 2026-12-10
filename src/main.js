@@ -314,6 +314,7 @@ class PixelTurismoApp {
       let activeId = null;
       el.addEventListener("pointerdown", (e) => {
         e.preventDefault();
+        this.audio.ensureContext();
         activeId = e.pointerId;
         try { el.setPointerCapture(e.pointerId); } catch (_) {}
         this.touchState[key] = true;

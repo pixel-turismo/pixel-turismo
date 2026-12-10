@@ -519,6 +519,8 @@ html, body, #app {
   border: 2px solid #465d8c;
   padding: 22px 26px;
   width: min(460px, 92vw);
+  max-height: 92vh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -737,6 +739,7 @@ html, body, #app {
 }
 .results-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   justify-content: center;
 }
@@ -901,6 +904,7 @@ html, body, #app {
 @media (max-width: 960px) {
   .overlay-screen {
     padding: 12px 14px;
+    overflow-y: auto;
   }
   .hud-tip {
     display: none;
