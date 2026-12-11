@@ -1,4 +1,5 @@
 * {
+  * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -963,4 +964,23 @@ html, body, #app {
     width: 68px;
     height: 62px;
   }
+}
+
+/* iPad / Multi-Touch Zoom Lock for Racing Controls */
+#gameCanvas,
+#touch-controls,
+#tc-steer-pad,
+.steer-pad,
+.steer-arrow,
+.steer-center,
+.steer-label,
+.steer-track,
+.steer-knob,
+.touch-right,
+.pedal-row,
+.tc-btn {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
