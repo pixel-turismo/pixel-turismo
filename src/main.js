@@ -1050,5 +1050,17 @@ class PixelTurismoApp {
 }
 
 window.addEventListener("DOMContentLoaded", () => {
-  new PixelTurismoApp();
+  const app = new PixelTurismoApp();
+
+  window.addEventListener("gesturestart", (e) => {
+    if (app.state === "RACING") {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  document.addEventListener("touchmove", (e) => {
+    if (app.state === "RACING" && e.touches.length > 1) {
+      e.preventDefault();
+    }
+  }, { passive: false });
 });
