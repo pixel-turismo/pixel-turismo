@@ -680,7 +680,7 @@ class PixelTurismoApp {
       this._updateAndRenderGarage(dt);
     } else if (this.state === "RACING") {
       this._updateRace(dt);
-      this._renderRace();
+      this._renderRace(this.state === "FINISH_CINEMA");
     } else if (this.state === "FINISH_CINEMA") {
       this._updateFinishCinema(dt);
       this._renderRace(true);
@@ -906,6 +906,14 @@ class PixelTurismoApp {
     // Enter modern GT post-race victory cooldown camera before revealing Results modal!
     this.finishCinemaTimer = 0;
     this.playerCar.aiSkill = 0.72;
+    const initAngle = this.playerCar.heading + 0.42;
+    const initDist = this.trackInstance.def.hasHarbor ? 4.8 : 7.2;
+    this.camPos = [
+      this.playerCar.pos[0] + Math.sin(initAngle) * initDist,
+      this.playerCar.pos[1] + 1.05,
+      this.playerCar.pos[2] + Math.cos(initAngle) * initDist,
+    ];
+    this.camTarget = [this.playerCar.pos[0], this.playerCar.pos[1] + 0.68, this.playerCar.pos[2]];
     document.getElementById("cinema-pos-badge").textContent = finishTitle;
     document.getElementById("cinema-car-sub").textContent = `${this.playerCar.def.zhName} // VICTORY COOLDOWN`;
     this.state = "FINISH_CINEMA";
@@ -989,8 +997,9 @@ class PixelTurismoApp {
       ];
       desiredTarget = [p.pos[0], p.pos[1] + 0.68, p.pos[2]];
       fov = 48;
-      this.camPos = Vec3.lerp(this.camPos, desiredEye, 0.14);
-      this.camTarget = Vec3.lerp(this.camTarget, desiredTarget, 0.3);
+      // Lock directly to the smooth orbiting offset around the moving car so high speed never causes lag behind the car
+      this.camPos = desiredEye;
+      this.camTarget = desiredTarget;
     } else if (this.camMode === 0) {
       // Chase Near (Classic GT!)
       desiredEye = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, -6.6), [0, 2.35, 0]));
