@@ -497,7 +497,7 @@ html, body, #app {
 }
 .opt-group label { color: #a8b7d4; font-weight: 700; }
 
-.lap-btn, .diff-btn {
+.lap-btn, .diff-btn, .ai-count-btn, .ai-spec-btn {
   background: #172138;
   border: 1px solid #415580;
   color: #dce6f7;
@@ -507,10 +507,18 @@ html, body, #app {
   padding: 6px 11px;
   cursor: pointer;
 }
-.lap-btn.active, .diff-btn.active {
+.lap-btn.active, .diff-btn.active, .ai-count-btn.active, .ai-spec-btn.active {
   background: #2c68e0;
   border-color: #7eb0ff;
   color: #ffffff;
+}
+.tt-pill {
+  font-size: 13px;
+  font-weight: 800;
+  color: #69f0ae;
+  background: rgba(16, 48, 36, 0.72);
+  border: 1px solid #38d67a;
+  padding: 6px 12px;
 }
 
 /* MODALS */
@@ -956,6 +964,46 @@ html, body, #app {
   .tc-btn.brake {
     width: 66px;
     height: 58px;
+  }
+}
+
+/* Tablet / iPad Touch Controls Enlargement */
+@media (min-width: 720px) and (min-height: 540px) {
+  .steer-pad {
+    left: max(28px, env(safe-area-inset-left));
+    bottom: max(28px, env(safe-area-inset-bottom));
+    width: 170px;
+    height: 170px;
+  }
+  .steer-knob {
+    width: 72px;
+    height: 72px;
+  }
+  .touch-right {
+    right: max(28px, env(safe-area-inset-right));
+    bottom: max(28px, env(safe-area-inset-bottom));
+    gap: 12px;
+  }
+  .pedal-row {
+    gap: 14px;
+  }
+  .tc-btn.gas {
+    width: 124px;
+    height: 114px;
+    font-size: 16px;
+  }
+  .tc-btn.brake {
+    width: 106px;
+    height: 96px;
+    font-size: 15px;
+  }
+  .tc-btn.boost {
+    width: 150px;
+    height: 54px;
+    font-size: 14px;
+  }
+  .tc-btn small {
+    font-size: 12px;
   }
 }
 

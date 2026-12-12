@@ -23,7 +23,7 @@
       </div>
 
       <div class="title-menu">
-        <button id="btn-start-race" class="gt-btn primary">🏁 GRAND PRIX / 開始競賽 (6 CARS)</button>
+        <button id="btn-start-race" class="gt-btn primary">🏁 GRAND PRIX / 開始競賽</button>
         <button id="btn-time-trial" class="gt-btn">⏱ TIME TRIAL / 單圈計時挑戰</button>
         <button id="btn-garage" class="gt-btn">🚗 GARAGE / 15 輛名車圖鑑</button>
         <button id="btn-settings" class="gt-btn">⚙ DISPLAY &amp; AUDIO / 畫質設定</button>
@@ -103,7 +103,7 @@
       <div class="tracks-layout">
         <div id="track-cards" class="track-cards"></div>
         <div class="race-options-bar">
-          <div class="opt-group">
+          <div class="opt-group" id="laps-group">
             <label>圈數 LAPS:</label>
             <button class="lap-btn" data-laps="2">2 LAPS</button>
             <button class="lap-btn active" data-laps="3">3 LAPS</button>
@@ -115,6 +115,19 @@
             <button class="diff-btn active" data-diff="0.96">PRO</button>
             <button class="diff-btn" data-diff="1.03">GT LEGEND</button>
           </div>
+          <div class="opt-group" id="ai-count-group">
+            <label>電腦數量:</label>
+            <button class="ai-count-btn" data-count="1">1</button>
+            <button class="ai-count-btn" data-count="3">3</button>
+            <button class="ai-count-btn active" data-count="5">5</button>
+            <button class="ai-count-btn" data-count="7">7</button>
+          </div>
+          <div class="opt-group" id="ai-spec-group">
+            <label>電腦車款:</label>
+            <button class="ai-spec-btn active" data-same="0">多元對手</button>
+            <button class="ai-spec-btn" data-same="1">統一與玩家同款</button>
+          </div>
+          <div id="tt-unlimited-pill" class="tt-pill hidden">⏱ TIME TRIAL // 無限圈數自由計時（紀錄自動保存）</div>
           <button id="btn-launch-race" class="gt-btn primary">START RACE // 立即開賽 🏁</button>
         </div>
       </div>
@@ -165,7 +178,7 @@
     <div id="hud" class="hud hidden">
       <div class="hud-top-left">
         <div class="pos-box" id="hud-pos-box">
-          <span id="hud-pos" class="pos-num">1</span><span class="pos-total">/6</span>
+          <span id="hud-pos" class="pos-num">1</span><span id="hud-pos-total" class="pos-total">/6</span>
         </div>
         <div class="lap-box">
           <div>LAP <b id="hud-lap">1/3</b></div>

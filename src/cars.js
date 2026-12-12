@@ -685,13 +685,9 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(0.36, roofY1 + 0.04, -0.25, 0.04, 0.08, 0.9, carbon);
   }
 
-  // Side mirrors + sculpted fender arches
+  // Side mirrors
   body.addBox(-hw - 0.08, roofY0 + 0.08, 0.45, 0.16, 0.1, 0.16, primary);
   body.addBox(hw + 0.08, roofY0 + 0.08, 0.45, 0.16, 0.1, 0.16, primary);
-  body.addBox(-hw - 0.01, 0.44, hz * 0.62, 0.06, 0.26, 0.74, primary);
-  body.addBox(hw + 0.01, 0.44, hz * 0.62, 0.06, 0.26, 0.74, primary);
-  body.addBox(-hw - 0.01, 0.44, -hz * 0.62, 0.06, 0.26, 0.74, primary);
-  body.addBox(hw + 0.01, 0.44, -hz * 0.62, 0.06, 0.26, 0.74, primary);
 
   // Front intercooler / air intake grille + Rear carbon diffuser + Twin exhausts
   body.addBox(0, 0.32, hz - 0.01, bodyWidth * 0.56, 0.18, 0.06, [0.06, 0.07, 0.09]);

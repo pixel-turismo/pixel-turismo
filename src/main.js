@@ -35,6 +35,8 @@ class PixelTurismoApp {
     this.selectedTrackIdx = 0; // Suzuka
     this.lapCount = 3;
     this.aiDifficulty = 0.96;
+    this.aiCount = 5;
+    this.sameCarMode = false;
 
     this.turntableAngle = 0.65;
     this.turntableDragging = false;
@@ -193,6 +195,22 @@ class PixelTurismoApp {
         document.querySelectorAll(".diff-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         this.aiDifficulty = Number(btn.dataset.diff);
+      };
+    });
+
+    document.querySelectorAll(".ai-count-btn").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".ai-count-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        this.aiCount = Number(btn.dataset.count);
+      };
+    });
+
+    document.querySelectorAll(".ai-spec-btn").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".ai-spec-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        this.sameCarMode = btn.dataset.same === "1";
       };
     });
 
@@ -446,7 +464,12 @@ class PixelTurismoApp {
   _populateTracks() {
     const car = CAR_DEFS[this.selectedCarIdx];
     document.getElementById("selected-car-pill").textContent = `🚗 ${car.zhName}`;
-    document.getElementById("diff-group").classList.toggle("hidden", this.raceMode === "TIME_TRIAL");
+    const isTT = this.raceMode === "TIME_TRIAL";
+    document.getElementById("laps-group").classList.toggle("hidden", isTT);
+    document.getElementById("diff-group").classList.toggle("hidden", isTT);
+    document.getElementById("ai-count-group").classList.toggle("hidden", isTT);
+    document.getElementById("ai-spec-group").classList.toggle("hidden", isTT);
+    document.getElementById("tt-unlimited-pill").classList.toggle("hidden", !isTT);
 
     const wrap = document.getElementById("track-cards");
     wrap.innerHTML = "";
@@ -513,23 +536,24 @@ class PixelTurismoApp {
     this.cars = [];
     this.particles = [];
     const playerDef = CAR_DEFS[this.selectedCarIdx];
-    const playerCar = new CarEntity(playerDef, this.selectedColorIdx, true, this.raceMode === "TIME_TRIAL" ? 0 : 5);
+    const totalGrid = this.raceMode === "TIME_TRIAL" ? 1 : 1 + this.aiCount;
+    const playerCar = new CarEntity(playerDef, this.selectedColorIdx, true, totalGrid - 1);
 
     if (this.raceMode === "TIME_TRIAL") {
       playerCar.placeOnGrid(this.trackInstance.spline, 0, 1);
       this.cars.push(playerCar);
     } else {
-      // Pick 5 varied opponents matching or near player performance (always include 2026 F1 Proto or GT-One if player drives top class!)
-      const pool = this._pickOpponents(this.selectedCarIdx);
+      const pool = this._pickOpponents(this.selectedCarIdx, this.aiCount, this.sameCarMode);
       pool.forEach((opp, slot) => {
         const ai = new CarEntity(CAR_DEFS[opp.carIdx], opp.colorIdx, false, slot);
-        ai.aiSkill = this.aiDifficulty + (4 - slot) * 0.015;
-        ai.placeOnGrid(this.trackInstance.spline, slot, 6);
+        ai.aiSkill = this.aiDifficulty + (this.aiCount - 1 - slot) * 0.012;
+        ai.placeOnGrid(this.trackInstance.spline, slot, totalGrid);
         this.cars.push(ai);
       });
-      playerCar.placeOnGrid(this.trackInstance.spline, 5, 6);
+      playerCar.placeOnGrid(this.trackInstance.spline, totalGrid - 1, totalGrid);
       this.cars.push(playerCar);
     }
+    document.getElementById("hud-pos-total").textContent = `/${totalGrid}`;
 
     this.playerCar = playerCar;
     this.countdownTimer = 3.2;
@@ -559,7 +583,19 @@ class PixelTurismoApp {
     this._showScreen("RACING");
   }
 
-  _pickOpponents(playerIdx) {
+  _pickOpponents(playerIdx, count = 5, sameCar = false) {
+    if (sameCar) {
+      const colors = CAR_DEFS[playerIdx].colors;
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        list.push({
+          carIdx: playerIdx,
+          colorIdx: (this.selectedColorIdx + 1 + i) % colors.length,
+        });
+      }
+      return list;
+    }
+
     const playerPower = CAR_DEFS[playerIdx].physics.topSpeedMs;
     const candidates = CAR_DEFS.map((c, idx) => ({
       idx,
@@ -568,12 +604,12 @@ class PixelTurismoApp {
       .filter((x) => x.idx !== playerIdx)
       .sort((a, b) => a.diff - b.diff);
 
-    const chosen = candidates.slice(0, 5).map((x) => ({
+    const chosen = candidates.slice(0, count).map((x) => ({
       carIdx: x.idx,
       colorIdx: Math.floor(Math.random() * CAR_DEFS[x.idx].colors.length),
     }));
     // Ensure 2026 F1 Prototype appears as boss rival if player is in top tier (GT-One / F1 LM / GT3 RS)
-    if (playerIdx >= 10 && playerIdx !== 14 && !chosen.some((c) => c.carIdx === 14)) {
+    if (count >= 3 && playerIdx >= 10 && playerIdx !== 14 && !chosen.some((c) => c.carIdx === 14)) {
       chosen[0] = { carIdx: 14, colorIdx: 0 };
     }
     return chosen;
@@ -755,15 +791,33 @@ class PixelTurismoApp {
       const prevLap = car.lap;
       stepCarPhysics(car, input, this.trackInstance, dt, this.raceTime, this.particles);
 
-      if (car.isPlayer && car.lap > prevLap && car.lap <= this.lapCount) {
-        const banner = document.getElementById("race-banner");
-        banner.textContent = car.lap === this.lapCount ? "FINAL LAP!!" : `LAP ${car.lap} / ${this.lapCount}`;
-        banner.classList.remove("hidden");
-        this.bannerTimer = 1.6;
-        this.audio.playBeep(660, 0.18);
+      if (car.isPlayer && car.lap > prevLap) {
+        if (this.raceMode === "TIME_TRIAL") {
+          // Save best lap immediately in unlimited Time Trial!
+          const trackId = this.trackInstance.def.id;
+          const pBest = car.bestLapTime;
+          if (isFinite(pBest)) {
+            const prev = this.save.bestLaps[trackId];
+            if (!prev || pBest < prev.time) {
+              this.save.bestLaps[trackId] = { time: pBest, car: car.def.zhName };
+              writeSave(this.save);
+            }
+          }
+          const banner = document.getElementById("race-banner");
+          banner.textContent = `LAP ${car.lap} · BEST ${formatTime(car.bestLapTime)}`;
+          banner.classList.remove("hidden");
+          this.bannerTimer = 1.8;
+          this.audio.playBeep(660, 0.18);
+        } else if (car.lap <= this.lapCount) {
+          const banner = document.getElementById("race-banner");
+          banner.textContent = car.lap === this.lapCount ? "FINAL LAP!!" : `LAP ${car.lap} / ${this.lapCount}`;
+          banner.classList.remove("hidden");
+          this.bannerTimer = 1.6;
+          this.audio.playBeep(660, 0.18);
+        }
       }
 
-      if (!car.finished && car.lap > this.lapCount) {
+      if (this.raceMode !== "TIME_TRIAL" && !car.finished && car.lap > this.lapCount) {
         car.finished = true;
         car.finishTime = this.raceTime;
         if (car.isPlayer) {
@@ -914,7 +968,8 @@ class PixelTurismoApp {
     const pos = standings.indexOf(p) + 1;
 
     document.getElementById("hud-pos").textContent = pos;
-    document.getElementById("hud-lap").textContent = `${Math.min(this.lapCount, p.lap)}/${this.lapCount}`;
+    document.getElementById("hud-lap").textContent =
+      this.raceMode === "TIME_TRIAL" ? `${p.lap} / ∞` : `${Math.min(this.lapCount, p.lap)}/${this.lapCount}`;
     document.getElementById("hud-lap-time").textContent = formatTime(p.currentLapTime);
     document.getElementById("hud-best-time").textContent = formatTime(p.bestLapTime);
 
