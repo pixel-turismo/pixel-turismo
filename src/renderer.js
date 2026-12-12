@@ -526,8 +526,8 @@ export class RetroRenderer {
     if (!gl) throw new Error("WebGL2 is required");
     this.gl = gl;
 
-    this.internalW = 384;
-    this.internalH = 240;
+    this.internalW = 640;
+    this.internalH = 400;
     this.ps1Snap = true;
     this.dither = true;
     this.scanlines = true;
