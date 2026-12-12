@@ -49,7 +49,7 @@ export class CarEntity {
   placeOnGrid(spline, slotIndex, totalGrid = 6) {
     const row = Math.floor(slotIndex / 2);
     const side = slotIndex % 2 === 0 ? -1 : 1;
-    const distBehind = 12 + row * 11;
+    const distBehind = 11 + row * 9.5;
     const s = (spline.totalLength - distBehind + spline.totalLength) % spline.totalLength;
     const sample = spline.sampleAtS(s);
     this.pos = Vec3.add(sample.pos, Vec3.scale(sample.right, side * 3.1));
@@ -340,13 +340,14 @@ export function computeAIInput(car, track, allCars, dt) {
   for (const d of [22, 48, 82, 128]) maxCurv = Math.max(maxCurv, Math.abs(spline.sampleAtS(car.trackS + d).curvature));
 
   const gripFactor = car.def.physics.grip + car.def.physics.downforce * 0.45;
-  const safeSpeed = Math.min(car.def.physics.topSpeedMs * car.aiSkill, (3.55 * Math.sqrt(gripFactor)) / Math.sqrt(Math.max(0.0025, maxCurv)));
+  const cornerPace = Math.max(0.85, 0.88 + (car.aiSkill - 0.9) * 1.35);
+  const safeSpeed = Math.min(car.def.physics.topSpeedMs * car.aiSkill, ((3.55 * cornerPace) * Math.sqrt(gripFactor)) / Math.sqrt(Math.max(0.0025, maxCurv)));
   let throttle = 1;
   let brake = 0;
   if (car.speed > safeSpeed * 1.06) {
     throttle = 0;
-    brake = Math.min(1, (car.speed - safeSpeed) / 10);
-  } else if (car.speed > safeSpeed * 0.96) throttle = 0.45;
+    brake = Math.min(1, (car.speed - safeSpeed) / 9);
+  } else if (car.speed > safeSpeed * 0.96) throttle = 0.52;
 
   return { throttle, brake, steer, handbrake: false, boost: car.def.isF12026 && maxCurv < 0.008 && car.ersBattery > 0.45 && throttle > 0.9 };
 }

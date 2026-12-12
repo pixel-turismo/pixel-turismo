@@ -716,6 +716,38 @@ html, body, #app {
   border: 1px solid #2b3854;
 }
 
+.finish-cinema {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24px 20px 32px;
+  border-top: 44px solid rgba(4, 6, 12, 0.88);
+  border-bottom: 44px solid rgba(4, 6, 12, 0.88);
+  z-index: 25;
+}
+.cinema-badge {
+  font-size: clamp(24px, 4vw, 38px);
+  font-weight: 900;
+  letter-spacing: 4px;
+  color: #ffd15c;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.9);
+}
+.cinema-sub {
+  font-size: 13px;
+  letter-spacing: 3px;
+  color: #dce6f7;
+  background: rgba(8, 12, 22, 0.75);
+  border: 1px solid #485f8e;
+  padding: 6px 16px;
+}
+.finish-cinema .gt-btn {
+  pointer-events: auto;
+}
+
 /* RESULTS TABLE */
 .results-trophy {
   font-size: 26px;

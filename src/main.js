@@ -34,9 +34,11 @@ class PixelTurismoApp {
     this.selectedColorIdx = 0;
     this.selectedTrackIdx = 0; // Suzuka
     this.lapCount = 3;
-    this.aiDifficulty = 0.96;
+    this.aiDifficulty = 1.03;
     this.aiCount = 5;
     this.sameCarMode = false;
+    this.finishCinemaTimer = 0;
+    this.finishCinemaDuration = 5.4;
 
     this.turntableAngle = 0.65;
     this.turntableDragging = false;
@@ -102,12 +104,16 @@ class PixelTurismoApp {
     document.querySelectorAll(".overlay-screen").forEach((el) => el.classList.remove("active"));
     const hud = document.getElementById("hud");
     hud.classList.add("hidden");
+    const cinema = document.getElementById("finish-cinema");
+    if (cinema) cinema.classList.add("hidden");
 
     if (name === "TITLE") document.getElementById("screen-title").classList.add("active");
     else if (name === "GARAGE") document.getElementById("screen-garage").classList.add("active");
     else if (name === "TRACKS") document.getElementById("screen-tracks").classList.add("active");
     else if (name === "SETTINGS") document.getElementById("screen-settings").classList.add("active");
-    else if (name === "PAUSE") {
+    else if (name === "FINISH_CINEMA") {
+      if (cinema) cinema.classList.remove("hidden");
+    } else if (name === "PAUSE") {
       hud.classList.remove("hidden");
       document.getElementById("screen-pause").classList.add("active");
     } else if (name === "RESULTS") {
@@ -245,6 +251,7 @@ class PixelTurismoApp {
     };
 
     document.getElementById("btn-res-retry").onclick = () => this._startRace();
+    document.getElementById("btn-skip-cinema").onclick = () => this._showResultsModal();
     document.getElementById("btn-res-tracks").onclick = () => {
       this.state = "TRACKS";
       this._populateTracks();
@@ -674,8 +681,14 @@ class PixelTurismoApp {
     } else if (this.state === "RACING") {
       this._updateRace(dt);
       this._renderRace();
-    } else if (this.state === "PAUSED" || this.state === "RESULTS") {
-      this._renderRace();
+    } else if (this.state === "FINISH_CINEMA") {
+      this._updateFinishCinema(dt);
+      this._renderRace(true);
+    } else if (this.state === "RESULTS") {
+      this._updateFinishCinema(dt, true);
+      this._renderRace(true);
+    } else if (this.state === "PAUSED") {
+      this._renderRace(false);
     }
 
     requestAnimationFrame((t) => this._loop(t));
@@ -850,7 +863,6 @@ class PixelTurismoApp {
   }
 
   _onPlayerFinish() {
-    this.audio.stopEngine();
     this.audio.playBeep(880, 0.35);
 
     const trackId = this.trackInstance.def.id;
@@ -864,14 +876,14 @@ class PixelTurismoApp {
 
     const sorted = this._getStandings();
     const pos = sorted.indexOf(this.playerCar) + 1;
-    const prizeMap = [25000, 15000, 10000, 6000, 4000, 2500];
-    const reward = this.raceMode === "TIME_TRIAL" ? 5000 : prizeMap[pos - 1] || 2500;
+    const prizeMap = [30000, 20000, 14000, 10000, 7500, 5500, 4000, 3000, 2500, 2000, 1500];
+    const reward = this.raceMode === "TIME_TRIAL" ? 5000 : prizeMap[pos - 1] || 1500;
     this.save.credits += reward;
     writeSave(this.save);
 
     const trophies = ["🏆 1ST PLACE — CHAMPION!", "🥈 2ND PLACE!", "🥉 3RD PLACE — PODIUM!"];
-    document.getElementById("results-trophy").textContent =
-      this.raceMode === "TIME_TRIAL" ? "⏱ TIME TRIAL COMPLETE" : trophies[pos - 1] || `🏁 FINISHED P${pos}`;
+    const finishTitle = this.raceMode === "TIME_TRIAL" ? "⏱ TIME TRIAL COMPLETE" : trophies[pos - 1] || `🏁 FINISHED P${pos}`;
+    document.getElementById("results-trophy").textContent = finishTitle;
     document.getElementById("results-track-title").textContent = `${this.trackInstance.def.zhName} — ${this.lapCount} LAPS`;
     document.getElementById("results-reward").textContent = `+ CR ${reward.toLocaleString()} (TOTAL CR ${this.save.credits.toLocaleString()})`;
 
@@ -891,8 +903,56 @@ class PixelTurismoApp {
       tbody.appendChild(tr);
     });
 
+    // Enter modern GT post-race victory cooldown camera before revealing Results modal!
+    this.finishCinemaTimer = 0;
+    this.playerCar.aiSkill = 0.72;
+    document.getElementById("cinema-pos-badge").textContent = finishTitle;
+    document.getElementById("cinema-car-sub").textContent = `${this.playerCar.def.zhName} // VICTORY COOLDOWN`;
+    this.state = "FINISH_CINEMA";
+    this._showScreen("FINISH_CINEMA");
+  }
+
+  _showResultsModal() {
+    this.audio.stopEngine();
     this.state = "RESULTS";
     this._showScreen("RESULTS");
+  }
+
+  _updateFinishCinema(dt, inResults = false) {
+    this.raceTime += dt;
+    this.finishCinemaTimer += dt;
+
+    for (const car of this.cars) {
+      const origSkill = car.aiSkill;
+      if (car.isPlayer) car.aiSkill = 0.72;
+      const input = computeAIInput(car, this.trackInstance, this.cars, dt);
+      car.aiSkill = origSkill;
+      stepCarPhysics(car, input, this.trackInstance, dt, this.raceTime, this.particles);
+    }
+
+    resolveCarCollisions(this.cars);
+    for (const car of this.cars) {
+      enforceTrackBounds(car, this.trackInstance);
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) this.particles.splice(i, 1);
+      else {
+        p.pos[0] += p.vel[0] * dt;
+        p.pos[1] += p.vel[1] * dt;
+        p.pos[2] += p.vel[2] * dt;
+        p.size += dt * 0.5;
+      }
+    }
+
+    if (!inResults) {
+      this.audio.updateEngine(this.playerCar);
+      if (this.finishCinemaTimer >= this.finishCinemaDuration) {
+        this._showResultsModal();
+      }
+    }
   }
 
   _getStandings() {
@@ -904,14 +964,34 @@ class PixelTurismoApp {
     });
   }
 
-  _renderRace() {
+  _renderRace(isFinishCinema = false) {
     if (!this.trackInstance || !this.playerCar) return;
     const p = this.playerCar;
     const fwd = [Math.sin(p.heading), 0, Math.cos(p.heading)];
     const sSample = this.trackInstance.spline.sampleAtS(p.trackS);
 
     let desiredEye, desiredTarget, fov = 62;
-    if (this.camMode === 0) {
+    if (isFinishCinema) {
+      // Modern GT-style post-race hero shot: sweeping from front-three-quarter looking at the player's car!
+      const t = this.finishCinemaTimer;
+      const orbitAngle =
+        p.heading +
+        0.42 -
+        (this.state === "RESULTS"
+          ? 1.52 + (t - this.finishCinemaDuration) * 0.18
+          : Math.min(1.52, t * 0.28));
+      const camDist = this.trackInstance.def.hasHarbor ? 4.8 : Math.max(5.1, 7.2 - Math.min(2.0, t * 0.36));
+      const camHeight = 1.05 + Math.min(0.85, t * 0.14);
+      desiredEye = [
+        p.pos[0] + Math.sin(orbitAngle) * camDist,
+        p.pos[1] + camHeight,
+        p.pos[2] + Math.cos(orbitAngle) * camDist,
+      ];
+      desiredTarget = [p.pos[0], p.pos[1] + 0.68, p.pos[2]];
+      fov = 48;
+      this.camPos = Vec3.lerp(this.camPos, desiredEye, 0.14);
+      this.camTarget = Vec3.lerp(this.camTarget, desiredTarget, 0.3);
+    } else if (this.camMode === 0) {
       // Chase Near (Classic GT!)
       desiredEye = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, -6.6), [0, 2.35, 0]));
       desiredTarget = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, 5.5), [0, 0.9, 0]));
@@ -936,9 +1016,11 @@ class PixelTurismoApp {
       fov = 74;
     }
 
-    const camLerp = this.camMode >= 2 ? 0.65 : 0.16;
-    this.camPos = Vec3.lerp(this.camPos, desiredEye, camLerp);
-    this.camTarget = Vec3.lerp(this.camTarget, desiredTarget, 0.35);
+    if (!isFinishCinema) {
+      const camLerp = this.camMode >= 2 ? 0.65 : 0.16;
+      this.camPos = Vec3.lerp(this.camPos, desiredEye, camLerp);
+      this.camTarget = Vec3.lerp(this.camTarget, desiredTarget, 0.35);
+    }
 
     this.renderer.beginFrame(this.trackInstance.def.theme, this.camPos, this.camTarget, fov);
     this.renderer.drawMesh(this.trackInstance.mesh, Mat4.identity());

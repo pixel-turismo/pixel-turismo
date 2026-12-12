@@ -105,22 +105,22 @@
         <div class="race-options-bar">
           <div class="opt-group" id="laps-group">
             <label>圈數 LAPS:</label>
-            <button class="lap-btn" data-laps="2">2 LAPS</button>
             <button class="lap-btn active" data-laps="3">3 LAPS</button>
             <button class="lap-btn" data-laps="5">5 LAPS</button>
+            <button class="lap-btn" data-laps="7">7 LAPS</button>
+            <button class="lap-btn" data-laps="10">10 LAPS</button>
           </div>
           <div class="opt-group" id="diff-group">
             <label>AI 難度:</label>
-            <button class="diff-btn" data-diff="0.88">AMATEUR</button>
-            <button class="diff-btn active" data-diff="0.96">PRO</button>
-            <button class="diff-btn" data-diff="1.03">GT LEGEND</button>
+            <button class="diff-btn" data-diff="0.96">AMATEUR</button>
+            <button class="diff-btn active" data-diff="1.03">PRO</button>
+            <button class="diff-btn" data-diff="1.10">GT LEGEND</button>
           </div>
           <div class="opt-group" id="ai-count-group">
             <label>電腦數量:</label>
-            <button class="ai-count-btn" data-count="1">1</button>
-            <button class="ai-count-btn" data-count="3">3</button>
             <button class="ai-count-btn active" data-count="5">5</button>
-            <button class="ai-count-btn" data-count="7">7</button>
+            <button class="ai-count-btn" data-count="8">8</button>
+            <button class="ai-count-btn" data-count="10">10</button>
           </div>
           <div class="opt-group" id="ai-spec-group">
             <label>電腦車款:</label>
@@ -239,6 +239,13 @@
         <button id="btn-restart" class="gt-btn full">↻ 重新開始 RESTART</button>
         <button id="btn-quit-race" class="gt-btn full">⏏ 返回賽道選單 EXIT</button>
       </div>
+    </div>
+
+    <!-- FINISH CINEMA BANNER (Modern GT Post-Race Camera) -->
+    <div id="finish-cinema" class="finish-cinema hidden">
+      <div class="cinema-badge" id="cinema-pos-badge">🏁 FINISH!</div>
+      <div class="cinema-sub" id="cinema-car-sub">VICTORY COOLDOWN LAP</div>
+      <button id="btn-skip-cinema" class="gt-btn small">跳過鏡頭 / 查看成績 ▶</button>
     </div>
 
     <!-- RESULTS SCREEN -->
