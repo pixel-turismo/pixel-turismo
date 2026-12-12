@@ -11,7 +11,7 @@ export class MeshBuilder {
   // Tile coordinates in 4x4 texture atlas
   static tileUV(tx, ty, u0 = 0, v0 = 0, u1 = 1, v1 = 1) {
     const s = 0.25;
-    const pad = 0.002;
+    const pad = 0.006;
     return [
       tx * s + pad + u0 * (s - 2 * pad),
       ty * s + pad + v0 * (s - 2 * pad),
@@ -338,7 +338,9 @@ function createAtlasTexture(gl) {
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cvs);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 3);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -367,21 +369,23 @@ void main() {
   vec4 viewPos = uView * worldPos;
   vec4 clipPos = uProj * viewPos;
 
-  // Classic PS1 Vertex Snapping (GTE integer screen-space quantization)
+  // Classic PS1 Vertex Snapping, attenuated softly at far distance to prevent distant road flicker
+  float viewDist = length(viewPos.xyz);
   if (uSnapRes.x > 0.0) {
     vec4 snapped = clipPos;
     snapped.xyz = clipPos.xyz / clipPos.w;
     snapped.x = floor(uSnapRes.x * 0.5 * snapped.x + 0.5) / (uSnapRes.x * 0.5);
     snapped.y = floor(uSnapRes.y * 0.5 * snapped.y + 0.5) / (uSnapRes.y * 0.5);
     snapped.xyz *= clipPos.w;
-    clipPos = snapped;
+    float snapBlend = 1.0 - smoothstep(90.0, 260.0, viewDist);
+    clipPos = mix(clipPos, snapped, snapBlend);
   }
 
   gl_Position = clipPos;
   vNormal = normalize(mat3(uModel) * aNormal);
   vColor = aColor;
   vUV = aUV;
-  vViewDist = length(viewPos.xyz);
+  vViewDist = viewDist;
 }
 `;
 
@@ -574,7 +578,7 @@ export class RetroRenderer {
 
     this.fboDepth = gl.createRenderbuffer();
     gl.bindRenderbuffer(gl.RENDERBUFFER, this.fboDepth);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, this.internalW, this.internalH);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, this.internalW, this.internalH);
 
     this.fbo = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
@@ -621,7 +625,7 @@ export class RetroRenderer {
     gl.cullFace(gl.BACK);
 
     const aspect = this.internalW / this.internalH;
-    this.proj = Mat4.perspective((fovDeg * Math.PI) / 180, aspect, 0.45, 700.0);
+    this.proj = Mat4.perspective((fovDeg * Math.PI) / 180, aspect, 0.75, 820.0);
     this.view = Mat4.lookAt(cameraEye, cameraTarget, [0, 1, 0]);
 
     gl.useProgram(this.sceneProg);
@@ -629,8 +633,8 @@ export class RetroRenderer {
     gl.uniformMatrix4fv(gl.getUniformLocation(this.sceneProg, "uView"), false, this.view);
     gl.uniform2f(
       gl.getUniformLocation(this.sceneProg, "uSnapRes"),
-      this.ps1Snap ? this.internalW * 1.15 : 0,
-      this.ps1Snap ? this.internalH * 1.15 : 0
+      this.ps1Snap ? this.internalW * 1.45 : 0,
+      this.ps1Snap ? this.internalH * 1.45 : 0
     );
     gl.uniform3fv(gl.getUniformLocation(this.sceneProg, "uSunDir"), theme.sunDir || [0.5, 0.85, 0.3]);
     gl.uniform3fv(gl.getUniformLocation(this.sceneProg, "uFogColor"), theme.fogColor || theme.skyHorizon);

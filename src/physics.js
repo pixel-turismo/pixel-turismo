@@ -223,15 +223,19 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
   car.offRoad = absLat > hw + 1.25;
   car.onGravel = car.offRoad && !track.def.hasHarbor && !sSample.bridge && !sSample.tunnel && ((proj.lateral < 0 && sSample.curvature > 0.013) || (proj.lateral > 0 && sSample.curvature < -0.013));
 
-  const maxLat = hw + barrierOffset - 1.35;
+  // Barrier collision (bridge uses tighter 0.55m deck guardrail!)
+  const effectiveBarrier = sSample.bridge ? 0.55 : barrierOffset;
+  const maxLat = Math.max(hw * 0.5, hw + effectiveBarrier - 1.25);
   if (absLat > maxLat) {
     const sign = Math.sign(proj.lateral);
     const clampedPos = Vec3.add(sSample.pos, Vec3.scale(sSample.right, sign * maxLat));
     car.pos[0] = clampedPos[0];
     car.pos[2] = clampedPos[2];
 
+    // Project velocity onto track tangent with slight inward bounce so car never clips past wall
     const tangentSpeed = Vec3.dot(car.vel, sSample.tangent);
-    car.vel = Vec3.scale(sSample.tangent, tangentSpeed * 0.84);
+    const inwardVel = Vec3.scale(sSample.right, -sign * 1.8);
+    car.vel = Vec3.add(Vec3.scale(sSample.tangent, tangentSpeed * 0.84), inwardVel);
     car.speed = tangentSpeed * 0.84;
 
     const trackHeading = Math.atan2(sSample.tangent[0], sSample.tangent[2]);
@@ -347,34 +351,85 @@ export function computeAIInput(car, track, allCars, dt) {
   return { throttle, brake, steer, handbrake: false, boost: car.def.isF12026 && maxCurv < 0.008 && car.ersBattery > 0.45 && throttle > 0.9 };
 }
 
+export function enforceTrackBounds(car, track) {
+  const spline = track.spline;
+  const proj = spline.findClosestNearS(car.pos, car.trackS, 45);
+  car.trackS = proj.s;
+  const sSample = proj.sample;
+  const effectiveBarrier = sSample.bridge ? 0.55 : (track.def.barrierOffset ?? 4.5);
+  const maxLat = Math.max(sSample.w * 0.25, sSample.w * 0.5 + effectiveBarrier - 1.25);
+  if (Math.abs(proj.lateral) > maxLat) {
+    const sign = Math.sign(proj.lateral);
+    const clampedPos = Vec3.add(sSample.pos, Vec3.scale(sSample.right, sign * maxLat));
+    car.pos[0] = clampedPos[0];
+    car.pos[2] = clampedPos[2];
+    const tangentSpeed = Vec3.dot(car.vel, sSample.tangent);
+    car.vel = Vec3.scale(sSample.tangent, tangentSpeed * 0.9);
+    car.speed = tangentSpeed * 0.9;
+  }
+  car.pos[1] = sSample.pos[1];
+}
+
 export function resolveCarCollisions(cars) {
-  const minDist = 2.55;
-  for (let i = 0; i < cars.length; i++) {
-    for (let j = i + 1; j < cars.length; j++) {
+  // Dual-sphere (front + rear axle) car footprint prevents nose/tail and side clipping
+  const axleOffset = 1.15;
+  const minDist = 2.04;
+  const minDistSq = minDist * minDist;
+
+  for (let iter = 0; iter < 3; iter++) {
+    for (let i = 0; i < cars.length; i++) {
       const a = cars[i];
-      const b = cars[j];
-      const dx = b.pos[0] - a.pos[0];
-      const dy = b.pos[1] - a.pos[1];
-      const dz = b.pos[2] - a.pos[2];
-      if (Math.abs(dy) > 2.5) continue;
+      const aFx = Math.sin(a.heading) * axleOffset;
+      const aFz = Math.cos(a.heading) * axleOffset;
 
-      const dist = Math.hypot(dx, dz);
-      if (dist > 0.001 && dist < minDist) {
-        const nx = dx / dist;
-        const nz = dz / dist;
-        const overlap = (minDist - dist) * 0.5;
-        a.pos[0] -= nx * overlap;
-        a.pos[2] -= nz * overlap;
-        b.pos[0] += nx * overlap;
-        b.pos[2] += nz * overlap;
+      for (let j = i + 1; j < cars.length; j++) {
+        const b = cars[j];
+        if (Math.abs(b.pos[1] - a.pos[1]) > 2.5) continue;
 
-        const relNorm = (b.vel[0] - a.vel[0]) * nx + (b.vel[2] - a.vel[2]) * nz;
-        if (relNorm < 0) {
-          const impulse = -relNorm * 0.65;
-          a.vel[0] -= nx * impulse;
-          a.vel[2] -= nz * impulse;
-          b.vel[0] += nx * impulse;
-          b.vel[2] += nz * impulse;
+        const bFx = Math.sin(b.heading) * axleOffset;
+        const bFz = Math.cos(b.heading) * axleOffset;
+
+        const aSpheres = [
+          [a.pos[0] + aFx, a.pos[2] + aFz],
+          [a.pos[0] - aFx, a.pos[2] - aFz],
+        ];
+        const bSpheres = [
+          [b.pos[0] + bFx, b.pos[2] + bFz],
+          [b.pos[0] - bFx, b.pos[2] - bFz],
+        ];
+
+        for (let sa = 0; sa < 2; sa++) {
+          for (let sb = 0; sb < 2; sb++) {
+            const dx = bSpheres[sb][0] - aSpheres[sa][0];
+            const dz = bSpheres[sb][1] - aSpheres[sa][1];
+            const dSq = dx * dx + dz * dz;
+            if (dSq < minDistSq) {
+              const dist = Math.sqrt(dSq);
+              const nx = dist > 0.001 ? dx / dist : Math.cos(a.heading);
+              const nz = dist > 0.001 ? dz / dist : -Math.sin(a.heading);
+              const overlap = (minDist - dist) * 0.52;
+
+              a.pos[0] -= nx * overlap;
+              a.pos[2] -= nz * overlap;
+              b.pos[0] += nx * overlap;
+              b.pos[2] += nz * overlap;
+
+              if (iter === 0) {
+                const rvx = b.vel[0] - a.vel[0];
+                const rvz = b.vel[2] - a.vel[2];
+                const relNorm = rvx * nx + rvz * nz;
+                if (relNorm < 0) {
+                  const impulse = -relNorm * 0.68;
+                  a.vel[0] -= nx * impulse;
+                  a.vel[2] -= nz * impulse;
+                  b.vel[0] += nx * impulse;
+                  b.vel[2] += nz * impulse;
+                  a.speed = a.vel[0] * Math.sin(a.heading) + a.vel[2] * Math.cos(a.heading);
+                  b.speed = b.vel[0] * Math.sin(b.heading) + b.vel[2] * Math.cos(b.heading);
+                }
+              }
+            }
+          }
         }
       }
     }

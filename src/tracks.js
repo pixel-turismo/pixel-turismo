@@ -290,7 +290,7 @@ export function buildTrackInstance(gl, trackDef) {
   const pad = 210;
   const gx0 = b.minX - pad, gx1 = b.maxX + pad;
   const gz0 = b.minZ - pad, gz1 = b.maxZ + pad;
-  const groundY = trackDef.hasHarbor ? -1.45 : -0.18;
+  const groundY = trackDef.hasHarbor ? -1.45 : -0.45;
   const groundTile = trackDef.hasHarbor ? [0, 2] : [3, 0];
   const groundTint = trackDef.hasHarbor ? [0.95, 0.98, 1.0] : [grassColor[0] * 0.86, grassColor[1] * 0.88, grassColor[2] * 0.84];
   const gridDiv = 10;

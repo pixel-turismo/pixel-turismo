@@ -754,67 +754,57 @@ html, body, #app {
 
 .steer-pad {
   position: absolute;
-  left: max(16px, env(safe-area-inset-left));
-  bottom: max(18px, env(safe-area-inset-bottom));
-  width: 192px;
-  height: 84px;
-  background: rgba(10, 16, 30, 0.78);
+  left: max(20px, env(safe-area-inset-left));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  width: 118px;
+  height: 118px;
+  background: radial-gradient(circle, rgba(22, 34, 62, 0.82) 0%, rgba(10, 16, 30, 0.88) 100%);
   border: 2px solid #5a77b5;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 12px;
+  border-radius: 50%;
   pointer-events: auto;
   touch-action: none;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
 }
-.steer-arrow {
-  font-size: 22px;
-  font-weight: 900;
-  color: #a8c4ff;
+.steer-crosshair-h {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  top: 50%;
+  height: 1px;
+  background: rgba(142, 168, 219, 0.25);
+  pointer-events: none;
 }
-.steer-center {
-  flex: 1;
-  margin: 0 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-.steer-label {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1.5px;
-  color: #8ea8db;
-}
-.steer-track {
-  position: relative;
-  width: 100%;
-  height: 8px;
-  background: #17233d;
-  border: 1px solid #3c5488;
-  border-radius: 4px;
+.steer-crosshair-v {
+  position: absolute;
+  top: 16%;
+  bottom: 16%;
+  left: 50%;
+  width: 1px;
+  background: rgba(142, 168, 219, 0.25);
+  pointer-events: none;
 }
 .steer-knob {
   position: absolute;
-  top: -4px;
+  top: 50%;
   left: 50%;
-  width: 14px;
-  height: 14px;
-  transform: translateX(-50%);
-  background: #38e4ff;
+  width: 50px;
+  height: 50px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 35%, #7ff2ff 0%, #2b8cff 65%, #16489c 100%);
+  border: 2px solid #d4f8ff;
   border-radius: 50%;
-  box-shadow: 0 0 8px #38e4ff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6), 0 0 12px rgba(56, 228, 255, 0.45);
+  pointer-events: none;
 }
 .steer-pad.active {
   border-color: #38e4ff;
-  background: rgba(16, 28, 52, 0.88);
+  box-shadow: inset 0 0 22px rgba(56, 228, 255, 0.2);
 }
 
 .touch-right {
   position: absolute;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(18px, env(safe-area-inset-bottom));
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(64px, calc(env(safe-area-inset-bottom) + 60px));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -952,16 +942,20 @@ html, body, #app {
     grid-template-rows: 1fr;
   }
   .steer-pad {
-    width: 176px;
-    height: 76px;
+    width: 104px;
+    height: 104px;
+  }
+  .steer-knob {
+    width: 44px;
+    height: 44px;
   }
   .tc-btn.gas {
-    width: 82px;
-    height: 76px;
+    width: 78px;
+    height: 68px;
   }
   .tc-btn.brake {
-    width: 68px;
-    height: 62px;
+    width: 66px;
+    height: 58px;
   }
 }
 

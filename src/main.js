@@ -2,7 +2,7 @@ import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js";
 import { MeshBuilder, RetroRenderer } from "./renderer.js";
 import { TRACK_DEFS, buildTrackInstance } from "./tracks.js";
 import { CAR_DEFS, buildCarMeshes } from "./cars.js";
-import { CarEntity, computeAIInput, resolveCarCollisions, stepCarPhysics } from "./physics.js";
+import { CarEntity, computeAIInput, enforceTrackBounds, resolveCarCollisions, stepCarPhysics } from "./physics.js";
 import { RetroAudio } from "./audio.js";
 
 const STORAGE_KEY = "pixel_turismo_gt98_save_v1";
@@ -268,22 +268,32 @@ class PixelTurismoApp {
     );
     this._syncTouchVisibility();
 
-    // Smooth Multi-Touch Steering Pad (slide left/right with pointer capture)
+    // Circular Mushroom Analog Joystick (2D clamped thumbstick)
     const steerPad = document.getElementById("tc-steer-pad");
     const steerKnob = document.getElementById("tc-steer-knob");
     if (steerPad && steerKnob) {
       let steerPointerId = null;
       const updateSteerFromEvent = (e) => {
         const rect = steerPad.getBoundingClientRect();
-        const rel = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1; // -1 left .. +1 right
-        const clamped = Math.max(-1, Math.min(1, rel));
-        // Mild center deadzone & responsive curve; steer: +1 is left, -1 is right
-        const curved = Math.abs(clamped) < 0.08 ? 0 : -Math.sign(clamped) * Math.pow(Math.abs(clamped), 0.85);
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.5;
+        const maxR = Math.max(1, rect.width * 0.34);
+        let dx = e.clientX - cx;
+        let dy = e.clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        const normX = dx / maxR; // -1 left .. +1 right
+        const curved = Math.abs(normX) < 0.08 ? 0 : -Math.sign(normX) * Math.pow(Math.abs(normX), 0.85);
         this.touchState.steer = curved;
-        steerKnob.style.left = `${50 + clamped * 44}%`;
+        steerKnob.style.left = `${50 + (dx / rect.width) * 100}%`;
+        steerKnob.style.top = `${50 + (dy / rect.height) * 100}%`;
       };
       steerPad.addEventListener("pointerdown", (e) => {
         e.preventDefault();
+        this.audio.ensureContext();
         steerPointerId = e.pointerId;
         try { steerPad.setPointerCapture(e.pointerId); } catch (_) {}
         steerPad.classList.add("active");
@@ -301,6 +311,7 @@ class PixelTurismoApp {
           this.touchState.steer = 0;
           steerPad.classList.remove("active");
           steerKnob.style.left = "50%";
+          steerKnob.style.top = "50%";
         }
       };
       steerPad.addEventListener("pointerup", resetSteer);
@@ -762,6 +773,9 @@ class PixelTurismoApp {
     }
 
     resolveCarCollisions(this.cars);
+    for (const car of this.cars) {
+      enforceTrackBounds(car, this.trackInstance);
+    }
 
     // Update particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
