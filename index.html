@@ -7,7 +7,7 @@
   <title>www.pixel-turismo.com</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="apple-touch-icon" href="assets/logo.svg" />
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=6" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -30,6 +30,7 @@
       <div class="title-menu">
         <button id="btn-start-race" class="gt-btn primary">🏁 GRAND PRIX / 開始競賽</button>
         <button id="btn-time-trial" class="gt-btn">⏱ TIME TRIAL / 單圈計時挑戰</button>
+        <button id="btn-license-center" class="gt-btn">🎓 LICENSE CENTER / 考車牌執照中心</button>
         <button id="btn-garage" class="gt-btn">🚗 GARAGE / 15 輛名車圖鑑</button>
         <button id="btn-settings" class="gt-btn">⚙ DISPLAY &amp; AUDIO / 畫質設定</button>
       </div>
@@ -146,6 +147,20 @@
       </div>
     </div>
 
+    <!-- LICENSE CENTER SCREEN -->
+    <div id="screen-license" class="overlay-screen">
+      <div class="topbar">
+        <button id="btn-license-back" class="gt-btn small">◀ 返回主頁</button>
+        <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />LICENSE CENTER // 考車牌執照中心</div>
+        <div id="license-credits-pill" class="credits-pill">CR 15,000</div>
+      </div>
+
+      <div class="license-layout">
+        <div id="license-tiers-bar" class="license-tiers-bar"></div>
+        <div id="license-grid" class="license-grid"></div>
+      </div>
+    </div>
+
     <!-- SETTINGS MODAL -->
     <div id="screen-settings" class="overlay-screen modal-backdrop">
       <div class="modal-box">
@@ -223,6 +238,7 @@
           <span class="light"></span>
         </div>
         <div id="race-banner" class="race-banner hidden"></div>
+        <div id="license-hud-goal" class="license-hud-goal hidden"></div>
         <div id="aero-pill" class="aero-pill hidden">ACTIVE AERO: Z-MODE</div>
       </div>
 
@@ -295,8 +311,24 @@
         </div>
       </div>
     </div>
+
+    <!-- LICENSE RESULT MODAL -->
+    <div id="screen-license-result" class="overlay-screen modal-backdrop">
+      <div class="modal-box">
+        <h2 id="lic-res-title">LICENSE TEST // 考試結束</h2>
+        <div id="lic-res-medal" class="lic-res-medal"></div>
+        <div id="lic-res-time-row" class="lic-res-time"></div>
+        <div id="lic-res-reason" class="lic-res-reason hidden"></div>
+        <div id="lic-res-targets" class="results-breakdown"></div>
+        <div id="lic-res-reward" class="results-reward hidden"></div>
+        <div class="lic-res-actions">
+          <button id="btn-lic-retry" class="gt-btn primary">↻ 立即重試 RETRY</button>
+          <button id="btn-lic-back" class="gt-btn">◀ 返回執照中心</button>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <script type="module" src="src/main.js?v=5"></script>
+  <script type="module" src="src/main.js?v=6"></script>
 </body>
 </html>

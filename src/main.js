@@ -11,16 +11,32 @@ import {
 } from "./cars.js";
 import { CarEntity, computeAIInput, enforceTrackBounds, resolveCarCollisions, stepCarPhysics } from "./physics.js";
 import { RetroAudio } from "./audio.js";
+import {
+  LICENSE_TIERS,
+  LICENSE_TESTS,
+  MEDAL_LABELS,
+  MEDAL_RANK,
+  MEDAL_REWARDS,
+  buildLicenseGateMesh,
+  hasPassedTier,
+  isTrackUnlocked,
+  resolveLicenseTestGeometry,
+} from "./licenses.js";
 
 const STORAGE_KEY = "pixel_turismo_save_v1";
 const LEGACY_STORAGE_KEY = "pixel_turismo_gt98_save_v1";
 
 function defaultSave() {
+  const licenses = {};
+  for (const t of LICENSE_TESTS) {
+    licenses[t.id] = { medal: "none", bestTime: null };
+  }
   return {
     version: 1,
     credits: 15000,
     unlockedCars: CAR_DEFS.filter((c) => c.price === 0).map((c) => c.id),
     upgrades: {},
+    licenses,
     lastCarId: "supra_a80",
     lastColorIdx: 0,
     bestLaps: {},
@@ -61,11 +77,21 @@ function normalizeSave(raw) {
     }
   }
 
+  const licenses = {};
+  for (const t of LICENSE_TESTS) {
+    const rec = raw.licenses && typeof raw.licenses === "object" ? raw.licenses[t.id] : null;
+    const validMedal = rec && Object.prototype.hasOwnProperty.call(MEDAL_RANK, rec.medal) ? rec.medal : "none";
+    const bestTime =
+      rec && typeof rec.bestTime === "number" && isFinite(rec.bestTime) && rec.bestTime > 0 ? rec.bestTime : null;
+    licenses[t.id] = { medal: validMedal, bestTime };
+  }
+
   return {
     version: 1,
     credits: typeof raw.credits === "number" && isFinite(raw.credits) ? Math.max(0, Math.floor(raw.credits)) : base.credits,
     unlockedCars: unlocked,
     upgrades,
+    licenses,
     lastCarId: CAR_DEFS.some((c) => c.id === raw.lastCarId) ? raw.lastCarId : base.lastCarId,
     lastColorIdx: typeof raw.lastColorIdx === "number" ? Math.max(0, Math.floor(raw.lastColorIdx)) : 0,
     bestLaps: raw.bestLaps && typeof raw.bestLaps === "object" ? raw.bestLaps : {},
@@ -121,12 +147,15 @@ class PixelTurismoApp {
     this.audio = new RetroAudio();
     this.save = loadSave();
 
-    this.state = "TITLE"; // TITLE | GARAGE | TRACKS | RACING | FINISH_CINEMA | PAUSED | RESULTS
-    this.raceMode = "GRAND_PRIX"; // GRAND_PRIX | TIME_TRIAL
+    this.state = "TITLE"; // TITLE | GARAGE | TRACKS | LICENSE | RACING | FINISH_CINEMA | PAUSED | RESULTS | LICENSE_RESULT
+    this.raceMode = "GRAND_PRIX"; // GRAND_PRIX | TIME_TRIAL | LICENSE
+    this.activeLicenseTest = null;
+    this.licenseGeometry = null;
+    this.licenseGateMesh = null;
     const savedCarIdx = CAR_DEFS.findIndex((c) => c.id === this.save.lastCarId);
     this.selectedCarIdx = savedCarIdx >= 0 ? savedCarIdx : 2; // Default Supra A80 (0 Cr starter)
     this.selectedColorIdx = this.save.lastColorIdx || 0;
-    this.selectedTrackIdx = 0; // Suzuka
+    this.selectedTrackIdx = 0; // Monza (Starter Track)
     this.lapCount = 3;
     this.aiDifficulty = 1.03;
     this.aiCount = 5;
@@ -174,6 +203,7 @@ class PixelTurismoApp {
     this._bindInputs();
     this._populateGarage();
     this._populateTracks();
+    this._populateLicenseCenter();
     this._updateTitleCaption();
 
     this.lastFrameTime = performance.now();
@@ -230,6 +260,7 @@ class PixelTurismoApp {
     if (name === "TITLE") document.getElementById("screen-title").classList.add("active");
     else if (name === "GARAGE") document.getElementById("screen-garage").classList.add("active");
     else if (name === "TRACKS") document.getElementById("screen-tracks").classList.add("active");
+    else if (name === "LICENSE") document.getElementById("screen-license").classList.add("active");
     else if (name === "SETTINGS") document.getElementById("screen-settings").classList.add("active");
     else if (name === "FINISH_CINEMA") {
       if (cinema) cinema.classList.remove("hidden");
@@ -238,6 +269,9 @@ class PixelTurismoApp {
       document.getElementById("screen-pause").classList.add("active");
     } else if (name === "RESULTS") {
       document.getElementById("screen-results").classList.add("active");
+    } else if (name === "LICENSE_RESULT") {
+      hud.classList.remove("hidden");
+      document.getElementById("screen-license-result").classList.add("active");
     } else if (name === "RACING") {
       hud.classList.remove("hidden");
     }
@@ -263,6 +297,32 @@ class PixelTurismoApp {
       this.state = "GARAGE";
       this._showScreen("GARAGE");
       this._renderGarageSelection();
+    };
+
+    document.getElementById("btn-license-center").onclick = () => {
+      unlockAudio();
+      this.state = "LICENSE";
+      this._populateLicenseCenter();
+      this._showScreen("LICENSE");
+    };
+
+    document.getElementById("btn-license-back").onclick = () => {
+      this.state = "TITLE";
+      this._showScreen("TITLE");
+    };
+
+    document.getElementById("btn-lic-retry").onclick = () => {
+      if (this.activeLicenseTest) {
+        this._startLicenseTest(this.activeLicenseTest.id);
+      }
+    };
+
+    document.getElementById("btn-lic-back").onclick = () => {
+      this.audio.stopEngine();
+      this.audio.startMenuBGM();
+      this.state = "LICENSE";
+      this._populateLicenseCenter();
+      this._showScreen("LICENSE");
     };
 
     document.getElementById("btn-garage").onclick = () => {
@@ -322,6 +382,7 @@ class PixelTurismoApp {
         this.selectedColorIdx = this.save.lastColorIdx || 0;
         this._populateGarage();
         this._populateTracks();
+        this._populateLicenseCenter();
         this._syncTouchVisibility();
         msg.style.color = "#69f0ae";
         msg.textContent = `✅ 存檔匯入成功！(CR ${this.save.credits.toLocaleString()} · 已解鎖 ${this.save.unlockedCars.length}/15 車)`;
@@ -426,11 +487,22 @@ class PixelTurismoApp {
       };
     });
 
-    document.getElementById("btn-launch-race").onclick = () => this._startRace();
+    document.getElementById("btn-launch-race").onclick = () => {
+      const tr = TRACK_DEFS[this.selectedTrackIdx];
+      if (!isTrackUnlocked(tr, this.save.licenses)) {
+        this.audio.playBeep(210, 0.2);
+        return;
+      }
+      this._startRace();
+    };
 
     document.getElementById("btn-cam").onclick = () => this._cycleCamera();
     document.getElementById("btn-reset-hud").onclick = () => {
-      this._resetPlayerToTrack();
+      if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
+        this._startLicenseTest(this.activeLicenseTest.id);
+      } else {
+        this._resetPlayerToTrack();
+      }
       document.activeElement?.blur?.();
     };
     document.getElementById("btn-touch-hud").onclick = () => {
@@ -451,11 +523,25 @@ class PixelTurismoApp {
     };
     document.getElementById("btn-pause").onclick = () => this._pauseRace();
     document.getElementById("btn-resume").onclick = () => this._resumeRace();
-    document.getElementById("btn-restart").onclick = () => this._startRace();
+    document.getElementById("btn-restart").onclick = () => {
+      if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
+        this._startLicenseTest(this.activeLicenseTest.id);
+      } else {
+        this._startRace();
+      }
+    };
     document.getElementById("btn-quit-race").onclick = () => {
       this.audio.stopEngine();
-      this.state = "TRACKS";
-      this._showScreen("TRACKS");
+      this.audio.startMenuBGM();
+      if (this.raceMode === "LICENSE") {
+        this.state = "LICENSE";
+        this._populateLicenseCenter();
+        this._showScreen("LICENSE");
+      } else {
+        this.state = "TRACKS";
+        this._populateTracks();
+        this._showScreen("TRACKS");
+      }
     };
 
     document.getElementById("btn-res-retry").onclick = () => this._startRace();
@@ -594,12 +680,20 @@ class PixelTurismoApp {
         if (e.code === "KeyV" || e.code === "KeyC") {
           if (!e.repeat) this._cycleCamera();
         } else if (e.code === "KeyR") {
-          this._resetPlayerToTrack();
+          if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
+            if (!e.repeat) this._startLicenseTest(this.activeLicenseTest.id);
+          } else {
+            this._resetPlayerToTrack();
+          }
         } else if (e.code === "Escape" || e.code === "KeyP") {
           this._pauseRace();
         }
       } else if (this.state === "PAUSED") {
         if (e.code === "Escape" || e.code === "KeyP") this._resumeRace();
+      } else if (this.state === "LICENSE_RESULT") {
+        if (e.code === "KeyR" && !e.repeat && this.activeLicenseTest) {
+          this._startLicenseTest(this.activeLicenseTest.id);
+        }
       }
       this.keys[e.code] = true;
     });
@@ -762,19 +856,32 @@ class PixelTurismoApp {
     document.getElementById("ai-spec-group").classList.toggle("hidden", isTT);
     document.getElementById("tt-unlimited-pill").classList.toggle("hidden", !isTT);
 
+    if (!isTrackUnlocked(TRACK_DEFS[this.selectedTrackIdx], this.save.licenses)) {
+      const firstUnlocked = TRACK_DEFS.findIndex((t) => isTrackUnlocked(t, this.save.licenses));
+      this.selectedTrackIdx = firstUnlocked >= 0 ? firstUnlocked : 0;
+    }
+
     const wrap = document.getElementById("track-cards");
     wrap.innerHTML = "";
 
     TRACK_DEFS.forEach((tr, idx) => {
+      const unlocked = isTrackUnlocked(tr, this.save.licenses);
       const card = document.createElement("div");
-      card.className = "track-card" + (idx === this.selectedTrackIdx ? " selected" : "");
+      card.className =
+        "track-card" +
+        (idx === this.selectedTrackIdx && unlocked ? " selected" : "") +
+        (!unlocked ? " locked" : "");
       const svg = this._buildTrackSVG(tr);
       const best = this.save.bestLaps[tr.id];
       const bestPos = this.save.bestPositions[tr.id];
       const bestTxt = best ? `BEST: ${formatTime(best.time)} (${best.car})` : "BEST: --:--.---";
       const posTxt = bestPos ? ` · 🏆 P${bestPos}` : "";
+      const unlockBadge = unlocked
+        ? `<div class="track-unlock-badge">✅ ${tr.unlockLabel}</div>`
+        : `<div class="track-lock-badge">🔒 ${tr.unlockLabel}</div>`;
       card.innerHTML = `
         <div class="track-svg-wrap">${svg}</div>
+        ${unlockBadge}
         <h3>${tr.zhName}</h3>
         <div class="track-en">${tr.country} · ${tr.name}</div>
         <div class="track-meta">${tr.realLength} · ${tr.corners} 彎 · ${tr.difficulty}</div>
@@ -782,10 +889,77 @@ class PixelTurismoApp {
         <div class="track-best">${bestTxt}${posTxt}</div>
       `;
       card.onclick = () => {
+        if (!unlocked) {
+          this.audio.playBeep(210, 0.16);
+          return;
+        }
         this.selectedTrackIdx = idx;
         this._populateTracks();
       };
       wrap.appendChild(card);
+    });
+  }
+
+  _populateLicenseCenter() {
+    document.getElementById("license-credits-pill").textContent = `CR ${this.save.credits.toLocaleString()}`;
+
+    const tiersBar = document.getElementById("license-tiers-bar");
+    tiersBar.innerHTML = "";
+    const tierMap = new Map();
+    LICENSE_TIERS.forEach((tier) => {
+      tierMap.set(tier.id, tier);
+      const tierTests = LICENSE_TESTS.filter((t) => t.tier === tier.id);
+      const cleared = tierTests.filter((t) => (MEDAL_RANK[this.save.licenses[t.id]?.medal] || 0) >= 1).length;
+      const passed = hasPassedTier(this.save.licenses, tier.id);
+      const card = document.createElement("div");
+      card.className = "tier-summary-card" + (passed ? " passed" : "");
+      card.innerHTML = `
+        <div class="tier-summary-head">
+          <span class="tier-badge" style="color:${tier.badgeColor}">${tier.name} · ${tier.enName}</span>
+          <span class="tier-status">${passed ? `✅ 已取得 (${cleared}/3)` : `挑戰中 ${cleared}/3`}</span>
+        </div>
+        <div class="tier-unlock-info">🔓 ${tier.unlocksDesc}</div>
+      `;
+      tiersBar.appendChild(card);
+    });
+
+    const grid = document.getElementById("license-grid");
+    grid.innerHTML = "";
+    LICENSE_TESTS.forEach((test) => {
+      const tier = tierMap.get(test.tier);
+      const tr = TRACK_DEFS.find((t) => t.id === test.trackId);
+      const car = CAR_DEFS.find((c) => c.id === test.carId);
+      const rec = this.save.licenses[test.id] || { medal: "none", bestTime: null };
+      const medalClass = rec.medal !== "none" ? ` medal-${rec.medal}` : "";
+      const card = document.createElement("div");
+      card.className = "license-card";
+      card.innerHTML = `
+        <div class="license-card-head">
+          <span class="lic-code" style="background:${tier.badgeColor}">${test.code}</span>
+          <span class="lic-medal-pill${medalClass}">${MEDAL_LABELS[rec.medal] || MEDAL_LABELS.none}</span>
+        </div>
+        <div class="lic-title">${test.title}</div>
+        <div class="lic-sub">${test.subtitle}</div>
+        <div class="lic-desc">${test.description}</div>
+        <div class="lic-meta-row">
+          <span>📍 ${tr ? tr.zhName : test.trackId}</span>
+          <span>🚗 ${car ? car.zhName : test.carId} (${car ? car.actualHP : ""} PS)</span>
+        </div>
+        <div class="lic-targets">
+          <span>🥇 ${formatTime(test.gold)}</span>
+          <span>🥈 ${formatTime(test.silver)}</span>
+          <span>🥉 ${formatTime(test.bronze)}</span>
+        </div>
+        <div class="lic-best-row">
+          <span>BEST: ${rec.bestTime !== null ? formatTime(rec.bestTime) : "--:--.---"}</span>
+          <span class="lic-start-tag">開始測驗 ▶</span>
+        </div>
+      `;
+      card.onclick = () => {
+        this.audio.ensureContext();
+        this._startLicenseTest(test.id);
+      };
+      grid.appendChild(card);
     });
   }
 
@@ -819,6 +993,12 @@ class PixelTurismoApp {
   _startRace() {
     this.audio.stopMenuBGM();
     this.audio.startEngine();
+    this.activeLicenseTest = null;
+    this.licenseGeometry = null;
+    if (this.licenseGateMesh) {
+      this.licenseGateMesh.destroy();
+      this.licenseGateMesh = null;
+    }
 
     if (this.trackInstance) {
       this.trackInstance.mesh.destroy();
@@ -866,9 +1046,97 @@ class PixelTurismoApp {
     this.touchState = { steer: 0, gas: false, brake: false, boost: false };
     this._syncTouchVisibility();
     document.getElementById("aero-pill").classList.toggle("hidden", !playerDef.isF12026);
+    document.getElementById("license-hud-goal").classList.add("hidden");
     document.getElementById("hud-pos-box").classList.toggle("hidden", this.raceMode === "TIME_TRIAL");
     document.getElementById("start-lights").classList.remove("hidden");
     document.getElementById("race-banner").classList.add("hidden");
+
+    if (document.activeElement && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
+    this.state = "RACING";
+    this._showScreen("RACING");
+  }
+
+  _startLicenseTest(testId) {
+    const test = LICENSE_TESTS.find((t) => t.id === testId);
+    if (!test) return;
+
+    this.audio.stopMenuBGM();
+    this.audio.startEngine();
+    this.raceMode = "LICENSE";
+    this.activeLicenseTest = test;
+
+    if (this.licenseGateMesh) {
+      this.licenseGateMesh.destroy();
+      this.licenseGateMesh = null;
+    }
+    if (this.trackInstance) {
+      this.trackInstance.mesh.destroy();
+    }
+
+    const trackDef = TRACK_DEFS.find((t) => t.id === test.trackId);
+    this.trackInstance = buildTrackInstance(this.renderer.gl, trackDef);
+    this.licenseGeometry = resolveLicenseTestGeometry(this.trackInstance.spline, test);
+    this.licenseGateMesh = buildLicenseGateMesh(
+      this.renderer.gl,
+      this.trackInstance.spline,
+      test,
+      this.licenseGeometry
+    );
+
+    const carDef = CAR_DEFS.find((c) => c.id === test.carId) || CAR_DEFS[0];
+    const playerCar = new CarEntity(carDef, test.colorIdx || 0, true, 0);
+    // System-fixed factory specification (unaffected by garage upgrades)
+    playerCar.tunedPhysics = null;
+
+    const startSample = this.trackInstance.spline.sampleAtS(this.licenseGeometry.startS);
+    playerCar.pos = [...startSample.pos];
+    playerCar.heading = Math.atan2(startSample.tangent[0], startSample.tangent[2]);
+    playerCar.angularVel = 0;
+    playerCar.trackS = this.licenseGeometry.startS;
+    playerCar.prevTrackS = this.licenseGeometry.startS;
+    playerCar.lap = 1;
+    playerCar.crossedStart = test.type !== "FULL_LAP";
+    playerCar.totalDistance =
+      test.type === "FULL_LAP" ? -(this.trackInstance.spline.totalLength - this.licenseGeometry.startS) : 0;
+    playerCar.lapStartTime = 0;
+    playerCar.currentLapTime = 0;
+    playerCar.bestLapTime = Infinity;
+    playerCar.lapTimes = [];
+    playerCar.finished = false;
+    playerCar.finishTime = 0;
+    playerCar.collisionCount = 0;
+    playerCar.lastHitTime = -10;
+    playerCar.ersBattery = 1.0;
+
+    const initSpeed = test.startSpeedMs || 0;
+    playerCar.speed = initSpeed;
+    playerCar.vel = initSpeed > 0 ? Vec3.scale(startSample.tangent, initSpeed) : [0, 0, 0];
+    playerCar.rpm = initSpeed > 0 ? Math.min(carDef.redlineRPM * 0.82, 5500 + initSpeed * 75) : 1400;
+
+    this.cars = [playerCar];
+    this.playerCar = playerCar;
+    this.particles = [];
+    this.countdownTimer = initSpeed > 0 ? 1.65 : 2.75;
+    this.raceStarted = false;
+    this.raceTime = 0;
+    this.bannerTimer = 0;
+    this._lastLightCount = 0;
+
+    const fwd = [Math.sin(playerCar.heading), 0, Math.cos(playerCar.heading)];
+    this.camPos = Vec3.add(playerCar.pos, Vec3.add(Vec3.scale(fwd, -6.8), [0, 2.6, 0]));
+    this.camTarget = Vec3.add(playerCar.pos, [0, 1.0, 0]);
+
+    document.getElementById("tip-space").textContent = carDef.isF12026 ? "MOM 350kW 電能加速" : "手煞車甩尾";
+    document.getElementById("tc-boost").textContent = carDef.isF12026 ? "⚡ MOM" : "DRIFT 甩尾";
+    this.touchState = { steer: 0, gas: false, brake: false, boost: false };
+    this._syncTouchVisibility();
+    document.getElementById("aero-pill").classList.toggle("hidden", !carDef.isF12026);
+    document.getElementById("hud-pos-box").classList.add("hidden");
+    document.getElementById("start-lights").classList.remove("hidden");
+    document.getElementById("race-banner").classList.add("hidden");
+    this._updateLicenseHUDGoal();
 
     if (document.activeElement && document.activeElement.blur) {
       document.activeElement.blur();
@@ -965,7 +1233,12 @@ class PixelTurismoApp {
 
     if (this.state === "TITLE") {
       this._updateAndRenderTitle(dt);
-    } else if (this.state === "GARAGE" || this.state === "TRACKS" || this.state === "SETTINGS") {
+    } else if (
+      this.state === "GARAGE" ||
+      this.state === "TRACKS" ||
+      this.state === "SETTINGS" ||
+      this.state === "LICENSE"
+    ) {
       this._updateAndRenderGarage(dt);
     } else if (this.state === "RACING") {
       this._updateRace(dt);
@@ -976,7 +1249,7 @@ class PixelTurismoApp {
     } else if (this.state === "RESULTS") {
       this._updateFinishCinema(dt, true);
       this._renderRace(true);
-    } else if (this.state === "PAUSED") {
+    } else if (this.state === "PAUSED" || this.state === "LICENSE_RESULT") {
       this._renderRace(false);
     }
 
@@ -1044,8 +1317,10 @@ class PixelTurismoApp {
     // Countdown logic
     if (!this.raceStarted) {
       this.countdownTimer -= dt;
+      const totalCd = this.raceMode === "LICENSE" && this.activeLicenseTest?.startSpeedMs > 0 ? 1.65 : 3.2;
+      const stepCd = totalCd / 5.8;
       const lights = document.querySelectorAll("#start-lights .light");
-      const litCount = Math.min(5, Math.max(0, Math.floor((3.2 - this.countdownTimer) / 0.55) + 1));
+      const litCount = Math.min(5, Math.max(0, Math.floor((totalCd - this.countdownTimer) / stepCd) + 1));
       if (litCount > this._lastLightCount) {
         this._lastLightCount = litCount;
         this.audio.playBeep(440, 0.14);
@@ -1094,7 +1369,9 @@ class PixelTurismoApp {
       stepCarPhysics(car, input, this.trackInstance, dt, this.raceTime, this.particles);
 
       if (car.isPlayer && car.lap > prevLap) {
-        if (this.raceMode === "TIME_TRIAL") {
+        if (this.raceMode === "LICENSE") {
+          // Handled cleanly in _updateLicenseRun()
+        } else if (this.raceMode === "TIME_TRIAL") {
           // Save best lap immediately in unlimited Time Trial!
           const trackId = this.trackInstance.def.id;
           const pBest = car.bestLapTime;
@@ -1123,7 +1400,7 @@ class PixelTurismoApp {
         }
       }
 
-      if (this.raceMode !== "TIME_TRIAL" && !car.finished && car.lap > this.lapCount) {
+      if (this.raceMode !== "TIME_TRIAL" && this.raceMode !== "LICENSE" && !car.finished && car.lap > this.lapCount) {
         car.finished = true;
         car.finishTime = this.raceTime;
         if (car.isPlayer) {
@@ -1135,6 +1412,10 @@ class PixelTurismoApp {
     resolveCarCollisions(this.cars);
     for (const car of this.cars) {
       enforceTrackBounds(car, this.trackInstance);
+    }
+
+    if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
+      this._updateLicenseRun();
     }
 
     // Update particles
@@ -1153,6 +1434,174 @@ class PixelTurismoApp {
 
     this.audio.updateEngine(this.playerCar);
     this._updateHUD();
+  }
+
+  _updateLicenseHUDGoal() {
+    const el = document.getElementById("license-hud-goal");
+    if (!el) return;
+    if (this.raceMode !== "LICENSE" || !this.activeLicenseTest || !this.playerCar) {
+      el.classList.add("hidden");
+      return;
+    }
+    el.classList.remove("hidden");
+    const t = this.activeLicenseTest;
+    const g = this.licenseGeometry;
+    const p = this.playerCar;
+    let progressTxt = "";
+    if (t.type === "BRAKE_STOP") {
+      const rem = Math.max(0, Math.round(g.stopMinDist - p.totalDistance));
+      progressTxt =
+        p.totalDistance >= g.stopMinDist
+          ? "🛑 已進入紅色停止區！全力煞車停定！"
+          : `距離煞停區還有 ${rem} m`;
+    } else if (t.type === "SECTOR_TIME") {
+      const rem = Math.max(0, Math.round(g.targetDist - p.totalDistance));
+      progressTxt = `距離終點拱門 ${rem} m`;
+    } else {
+      progressTxt = p.crossedStart ? "計時圈進行中 — 禁止撞牆或出界！" : "衝刺通過起跑線開始計時！";
+    }
+    el.textContent = `🎓 ${t.code} ${t.title} ｜ 🥇 ${formatTime(t.gold)} ｜ ${progressTxt}`;
+  }
+
+  _updateLicenseRun() {
+    const test = this.activeLicenseTest;
+    const geom = this.licenseGeometry;
+    const p = this.playerCar;
+    if (!test || !geom || !p) return;
+
+    this._updateLicenseHUDGoal();
+
+    // Fail immediately on any barrier contact (high or low speed) or off-road excursion
+    const proj = this.trackInstance.spline.findClosestNearS(p.pos, p.trackS, 45);
+    const hw = proj.sample.w * 0.5;
+    const bOff = proj.sample.bridge ? 0.55 : this.trackInstance.def.barrierOffset ?? 4.5;
+    const wallLimit = Math.max(hw * 0.5, hw + bOff - 1.32);
+
+    if (p.collisionCount > 0 || Math.abs(proj.lateral) >= wallLimit) {
+      this._finishLicenseTest(false, "撞擊護欄！考牌期間全程嚴禁碰牆或擦撞護欄。");
+      return;
+    }
+    if (p.offRoad) {
+      this._finishLicenseTest(false, "衝出賽道邊界！車輛偏離柏油路與路肩即判失敗。");
+      return;
+    }
+    if (p.totalDistance < -40) {
+      this._finishLicenseTest(false, "偏離起跑方向或逆向行駛！");
+      return;
+    }
+
+    if (test.type === "BRAKE_STOP") {
+      if (p.totalDistance > geom.stopMaxDist) {
+        this._finishLicenseTest(false, "衝過紅色終點煞停區！請提早重煞並控制煞車時機。");
+      } else if (p.totalDistance >= geom.stopMinDist && Math.abs(p.speed) < 0.85) {
+        this._finishLicenseTest(true, "", this.raceTime);
+      }
+    } else if (test.type === "SECTOR_TIME") {
+      if (p.totalDistance >= geom.targetDist) {
+        this._finishLicenseTest(true, "", this.raceTime);
+      }
+    } else if (test.type === "FULL_LAP") {
+      if (p.lap > 1 && p.lapTimes.length > 0) {
+        this._finishLicenseTest(true, "", p.lapTimes[0]);
+      }
+    }
+  }
+
+  _finishLicenseTest(passed, reason = "", elapsedTime = this.raceTime) {
+    if (this.state !== "RACING") return;
+    const test = this.activeLicenseTest;
+    this.audio.stopEngine();
+    this.state = "LICENSE_RESULT";
+
+    const titleEl = document.getElementById("lic-res-title");
+    const medalEl = document.getElementById("lic-res-medal");
+    const timeEl = document.getElementById("lic-res-time-row");
+    const reasonEl = document.getElementById("lic-res-reason");
+    const targetsEl = document.getElementById("lic-res-targets");
+    const rewardEl = document.getElementById("lic-res-reward");
+
+    targetsEl.innerHTML = `
+      <div class="rb-row"><span>🥇 金牌 GOLD 標準</span><b>${formatTime(test.gold)}</b></div>
+      <div class="rb-row"><span>🥈 銀牌 SILVER 標準</span><b>${formatTime(test.silver)}</b></div>
+      <div class="rb-row"><span>🥉 銅牌 BRONZE 標準</span><b>${formatTime(test.bronze)}</b></div>
+    `;
+
+    let medal = "none";
+    if (passed) {
+      if (elapsedTime <= test.gold) medal = "gold";
+      else if (elapsedTime <= test.silver) medal = "silver";
+      else if (elapsedTime <= test.bronze) medal = "bronze";
+      if (medal === "none") {
+        passed = false;
+        reason = `完成時間 ${formatTime(elapsedTime)} 未達銅牌門檻 (${formatTime(test.bronze)})，請再接再厲！`;
+      }
+    }
+
+    if (!passed) {
+      this.audio.playBeep(190, 0.35);
+      titleEl.textContent = `${test.code} ${test.title} // TEST FAILED`;
+      medalEl.className = "lic-res-medal failed";
+      medalEl.textContent = "❌ FAILED // 考試失敗";
+      timeEl.textContent = `TIME: ${formatTime(elapsedTime)}`;
+      reasonEl.classList.remove("hidden");
+      reasonEl.textContent = reason;
+      rewardEl.classList.add("hidden");
+      this._showScreen("LICENSE_RESULT");
+      return;
+    }
+
+    this.audio.playBeep(880, 0.35);
+    const prev = this.save.licenses[test.id] || { medal: "none", bestTime: null };
+    const prevRank = MEDAL_RANK[prev.medal] || 0;
+    const newRank = MEDAL_RANK[medal];
+    const wasTierPassed = hasPassedTier(this.save.licenses, test.tier);
+
+    // First-time milestone payouts: Bronze +3,000, Silver +6,000, Gold +12,000 Cr
+    const rewardParts = [];
+    let totalBonus = 0;
+    if (prevRank < 1 && newRank >= 1) {
+      totalBonus += MEDAL_REWARDS.bronze;
+      rewardParts.push(`🥉 首次銅牌 +${MEDAL_REWARDS.bronze.toLocaleString()} Cr`);
+    }
+    if (prevRank < 2 && newRank >= 2) {
+      totalBonus += MEDAL_REWARDS.silver;
+      rewardParts.push(`🥈 首次銀牌 +${MEDAL_REWARDS.silver.toLocaleString()} Cr`);
+    }
+    if (prevRank < 3 && newRank >= 3) {
+      totalBonus += MEDAL_REWARDS.gold;
+      rewardParts.push(`🥇 首次金牌 +${MEDAL_REWARDS.gold.toLocaleString()} Cr`);
+    }
+
+    const improvedTime = prev.bestTime === null || elapsedTime < prev.bestTime;
+    this.save.licenses[test.id] = {
+      medal: newRank > prevRank ? medal : prev.medal,
+      bestTime: improvedTime ? elapsedTime : prev.bestTime,
+    };
+    this.save.credits += totalBonus;
+    writeSave(this.save);
+
+    const newlyPassedTier = !wasTierPassed && hasPassedTier(this.save.licenses, test.tier);
+    const tierInfo = LICENSE_TIERS.find((t) => t.id === test.tier);
+
+    titleEl.textContent = `${test.code} ${test.title} // PASSED!`;
+    medalEl.className = "lic-res-medal";
+    medalEl.textContent = `${MEDAL_LABELS[medal]}${newRank > prevRank ? "  ✨ NEW TROPHY!" : ""}`;
+    timeEl.textContent = `TIME: ${formatTime(elapsedTime)}${improvedTime ? "  ⚡ 個人最佳!" : ""}`;
+    reasonEl.classList.add("hidden");
+
+    const rewardMsgs = [];
+    if (totalBonus > 0) {
+      rewardMsgs.push(`${rewardParts.join(" · ")} ｜ 最新餘額：${this.save.credits.toLocaleString()} Cr`);
+    } else {
+      rewardMsgs.push(`該獎盃等級已領取過首通獎金 ｜ 當前餘額：${this.save.credits.toLocaleString()} Cr`);
+    }
+    if (newlyPassedTier && tierInfo) {
+      rewardMsgs.push(`🎉 恭喜取得【${tierInfo.name}】！${tierInfo.unlocksDesc}`);
+    }
+    rewardEl.classList.remove("hidden");
+    rewardEl.innerHTML = rewardMsgs.join("<br/>");
+
+    this._showScreen("LICENSE_RESULT");
   }
 
   _onPlayerFinish() {
@@ -1354,6 +1803,9 @@ class PixelTurismoApp {
 
     this.renderer.beginFrame(this.trackInstance.def.theme, this.camPos, this.camTarget, fov);
     this.renderer.drawMesh(this.trackInstance.mesh, Mat4.identity());
+    if (this.raceMode === "LICENSE" && this.licenseGateMesh) {
+      this.renderer.drawMesh(this.licenseGateMesh, Mat4.identity());
+    }
 
     for (const car of this.cars) {
       const cs = this.trackInstance.spline.sampleAtS(car.trackS);
@@ -1380,10 +1832,20 @@ class PixelTurismoApp {
     const pos = standings.indexOf(p) + 1;
 
     document.getElementById("hud-pos").textContent = pos;
-    document.getElementById("hud-lap").textContent =
-      this.raceMode === "TIME_TRIAL" ? `${p.lap} / ∞` : `${Math.min(this.lapCount, p.lap)}/${this.lapCount}`;
-    document.getElementById("hud-lap-time").textContent = formatTime(p.currentLapTime);
-    document.getElementById("hud-best-time").textContent = formatTime(p.bestLapTime);
+    let lapText = `${Math.min(this.lapCount, p.lap)}/${this.lapCount}`;
+    let lapTimeDisp = p.currentLapTime;
+    let bestTimeDisp = p.bestLapTime;
+    if (this.raceMode === "TIME_TRIAL") {
+      lapText = `${p.lap} / ∞`;
+    } else if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
+      lapText = this.activeLicenseTest.code;
+      lapTimeDisp = this.activeLicenseTest.type === "FULL_LAP" ? p.currentLapTime : this.raceTime;
+      const savedBest = this.save.licenses[this.activeLicenseTest.id]?.bestTime;
+      bestTimeDisp = savedBest !== null && savedBest !== undefined ? savedBest : this.activeLicenseTest.gold;
+    }
+    document.getElementById("hud-lap").textContent = lapText;
+    document.getElementById("hud-lap-time").textContent = formatTime(lapTimeDisp);
+    document.getElementById("hud-best-time").textContent = formatTime(bestTimeDisp);
 
     if (p.def.isF12026) {
       const pill = document.getElementById("aero-pill");

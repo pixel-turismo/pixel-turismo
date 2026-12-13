@@ -3,112 +3,9 @@ import { MeshBuilder } from "./renderer.js";
 
 export const TRACK_DEFS = [
   {
-    id: "suzuka",
-    name: "SUZUKA CIRCUIT",
-    zhName: "日本 鈴鹿賽道",
-    country: "JAPAN",
-    realLength: "5.807 km",
-    corners: 18,
-    difficulty: "★★★★☆",
-    description: "傳奇 8 字形立體交叉賽道，擁有經典 S 彎、湯匙彎、130R 高速彎與減速彎。",
-    kerbTile: [2, 0],
-    barrierOffset: 4.8,
-    theme: {
-      skyTop: [0.18, 0.44, 0.82],
-      skyHorizon: [0.72, 0.83, 0.94],
-      groundColor: [0.16, 0.38, 0.17],
-      fogColor: [0.72, 0.83, 0.94],
-      fogStart: 190,
-      fogEnd: 540,
-      sunDir: [0.55, 0.85, 0.25],
-      grassTint: [0.85, 0.95, 0.82],
-      treeStyle: "sakura",
-    },
-    // True Figure-8 Suzuka: straight start/finish grid at (0,0,0), ONLY crossing is Overpass/Underpass!
-    points: [
-      { x: 0, y: 0, z: 0, w: 15 },             // Start/Finish line (middle of 245m straight!)
-      { x: 120, y: 0, z: 0, w: 15 },           // Pit straight end
-      { x: 185, y: 0, z: 32, w: 14 },          // Turn 1 (Right!)
-      { x: 195, y: 0, z: 92, w: 13.5 },        // Turn 2
-      { x: 150, y: 0, z: 128, w: 13.5 },       // S-curve 1
-      { x: 140, y: 0, z: 178, w: 13.5 },       // S-curve 2
-      { x: 96, y: 0, z: 205, w: 13.5 },        // S-curve 3
-      { x: 46, y: 0, z: 186, w: 13.5 },        // Dunlop curve
-      { x: 0, y: 0, z: 145, w: 13.5 },         // Underpass (y=0)
-      { x: -46, y: 0, z: 105, w: 13.5 },       // Degner 1
-      { x: -98, y: 0, z: 95, w: 13.5 },        // Degner 2
-      { x: -152, y: 0.5, z: 128, w: 13.5 },    // Toward Hairpin
-      { x: -198, y: 1.0, z: 158, w: 14 },      // Hairpin entry
-      { x: -222, y: 1.0, z: 126, w: 14 },      // Hairpin apex
-      { x: -182, y: 1.0, z: 82, w: 14 },       // Hairpin exit
-      { x: -260, y: 1.5, z: 76, w: 14 },       // 200R sweep (cleanly North of Hairpin!)
-      { x: -335, y: 2.0, z: 145, w: 14 },      // Spoon entry
-      { x: -356, y: 2.0, z: 222, w: 14 },      // Spoon apex
-      { x: -296, y: 2.0, z: 266, w: 14.5 },    // Spoon exit
-      { x: -165, y: 4.5, z: 222, w: 14.5, bridge: true }, // Back straight climb
-      { x: -45, y: 9.8, z: 166, w: 14.5, bridge: true },  // Overpass approach
-      { x: 0, y: 9.8, z: 145, w: 14.5, bridge: true },    // Overpass directly above Underpass!
-      { x: 52, y: 5.5, z: 106, w: 14.5, bridge: true },   // Overpass descent
-      { x: 92, y: 1.0, z: 62, w: 15 },         // 130R fast curve
-      { x: 35, y: 0, z: 48, w: 14 },           // Casio Triangle approach
-      { x: -15, y: 0, z: 62, w: 13.5 },        // Casio chicane 1
-      { x: -58, y: 0, z: 45, w: 13.5 },        // Casio chicane 2
-      { x: -135, y: 0, z: 48, w: 14 },         // Approach Final Corner
-      { x: -168, y: 0, z: 22, w: 14.5 },       // Final corner apex
-      { x: -125, y: 0, z: 0, w: 15 },          // Pit straight entry (straight 125m before grid!)
-    ],
-  },
-  {
-    id: "monaco",
-    name: "CIRCUIT DE MONACO",
-    zhName: "摩納哥 蒙特卡洛賽道",
-    country: "MONACO",
-    realLength: "3.337 km",
-    corners: 19,
-    difficulty: "★★★★★",
-    description: "傳奇狹窄街道賽道，包含聖德沃特彎、費爾蒙特髮夾彎、著名海濱隧道與游泳池減速彎。",
-    kerbTile: [1, 0],
-    barrierOffset: 1.25,
-    hasHarbor: true,
-    theme: {
-      skyTop: [0.12, 0.45, 0.85],
-      skyHorizon: [0.68, 0.86, 0.96],
-      groundColor: [0.12, 0.35, 0.58],
-      fogColor: [0.68, 0.86, 0.96],
-      fogStart: 170,
-      fogEnd: 480,
-      sunDir: [0.6, 0.8, 0.35],
-      grassTint: [0.58, 0.61, 0.65],
-      treeStyle: "city",
-    },
-    points: [
-      { x: 25, y: 0.2, z: 0, w: 12 },           // Start/Finish Line on straight Boulevard Albert 1er
-      { x: 105, y: 0.4, z: 0, w: 12 },          // Sainte-Dévote braking zone
-      { x: 142, y: 2.2, z: -42, w: 11.5 },      // Sainte-Dévote right
-      { x: 165, y: 8.2, z: -130, w: 11.5 },     // Beau Rivage climb
-      { x: 198, y: 13.2, z: -198, w: 11.5 },    // Massenet
-      { x: 248, y: 14.0, z: -202, w: 11.5 },    // Casino Square
-      { x: 272, y: 11.0, z: -155, w: 11 },      // Mirabeau Haute
-      { x: 245, y: 7.2, z: -130, w: 11 },       // Fairmont Hairpin entry
-      { x: 278, y: 5.0, z: -115, w: 11 },       // Fairmont Hairpin exit
-      { x: 248, y: 3.0, z: -85, w: 11 },        // Portier
-      { x: 284, y: 2.0, z: -50, w: 11.5 },      // Tunnel entry
-      { x: 245, y: 1.5, z: 8, w: 12, tunnel: true },
-      { x: 160, y: 1.0, z: 44, w: 12, tunnel: true },
-      { x: 92, y: 0.6, z: 54, w: 11.5 },        // Tunnel exit
-      { x: 58, y: 0.3, z: 42, w: 11.5 },        // Nouvelle Chicane
-      { x: 12, y: 0.2, z: 56, w: 11.5 },        // Harbor run
-      { x: -35, y: 0.2, z: 68, w: 11.5 },       // Tabac
-      { x: -78, y: 0.2, z: 48, w: 11.5 },       // Swimming Pool 1
-      { x: -98, y: 0.2, z: 24, w: 11.5 },       // Swimming Pool 2
-      { x: -128, y: 0.2, z: 26, w: 11.5 },      // La Rascasse entry
-      { x: -132, y: 0.2, z: -2, w: 11.5 },      // La Rascasse apex
-      { x: -100, y: 0.2, z: -12, w: 11.5 },     // Anthony Noghès
-      { x: -65, y: 0.2, z: 0, w: 12 },          // Pit straight entry (90m straight before Start Line)
-    ],
-  },
-  {
     id: "monza",
+    unlockLicense: null,
+    unlockLabel: "預設開放",
     name: "AUTODROMO DI MONZA",
     zhName: "義大利 蒙札賽道",
     country: "ITALY",
@@ -154,56 +51,9 @@ export const TRACK_DEFS = [
     ],
   },
   {
-    id: "spa",
-    name: "SPA-FRANCORCHAMPS",
-    zhName: "比利時 斯帕賽道",
-    country: "BELGIUM",
-    realLength: "7.004 km",
-    corners: 19,
-    difficulty: "★★★★☆",
-    description: "阿登森林雲霄飛車！包含源頭髮夾彎、極具高低落差的紅水彎/拉迪永坡道與凱梅爾大直線。",
-    kerbTile: [1, 0],
-    barrierOffset: 5.2,
-    theme: {
-      skyTop: [0.22, 0.36, 0.58],
-      skyHorizon: [0.76, 0.8, 0.86],
-      groundColor: [0.14, 0.28, 0.16],
-      fogColor: [0.76, 0.8, 0.86],
-      fogStart: 180,
-      fogEnd: 520,
-      sunDir: [0.45, 0.78, 0.4],
-      grassTint: [0.68, 0.84, 0.64],
-      treeStyle: "pine",
-    },
-    // Shifted +2.2m vertically so Eau Rouge valley stays >= 1.2m above the terrain plane!
-    points: [
-      { x: 35, y: 4.2, z: 0, w: 15 },           // Start/Finish Line (95m straight behind it!)
-      { x: 115, y: 4.2, z: 0, w: 15 },
-      { x: 145, y: 4.2, z: -22, w: 14 },
-      { x: 115, y: 3.2, z: -46, w: 14 },
-      { x: 35, y: 1.2, z: -95, w: 14 },
-      { x: -10, y: 2.2, z: -135, w: 14 },
-      { x: -25, y: 11.2, z: -175, w: 14.5 },
-      { x: -45, y: 18.2, z: -225, w: 15 },
-      { x: -95, y: 19.2, z: -345, w: 15 },
-      { x: -135, y: 18.2, z: -375, w: 13.5 },
-      { x: -165, y: 17.2, z: -355, w: 13.5 },
-      { x: -205, y: 14.2, z: -365, w: 14 },
-      { x: -250, y: 9.2, z: -315, w: 14 },
-      { x: -215, y: 7.2, z: -280, w: 14 },
-      { x: -280, y: 6.2, z: -225, w: 14.5 },
-      { x: -275, y: 6.2, z: -175, w: 14.5 },
-      { x: -215, y: 7.2, z: -155, w: 14 },
-      { x: -235, y: 6.2, z: -105, w: 14 },
-      { x: -180, y: 5.2, z: -55, w: 15 },
-      { x: -135, y: 4.7, z: -25, w: 15 },
-      { x: -100, y: 4.2, z: -8, w: 13.5 },
-      { x: -75, y: 4.2, z: 8, w: 14 },
-      { x: -55, y: 4.2, z: 0, w: 15 },
-    ],
-  },
-  {
     id: "silverstone",
+    unlockLicense: "B",
+    unlockLabel: "需國內 B 級執照",
     name: "SILVERSTONE CIRCUIT",
     zhName: "英國 銀石賽道",
     country: "UK",
@@ -247,6 +97,164 @@ export const TRACK_DEFS = [
       { x: -225, y: 0, z: -65, w: 14 },
       { x: -195, y: 0, z: -15, w: 14.5 },
       { x: -125, y: 0, z: 0, w: 15.5 },
+    ],
+  },
+  {
+    id: "spa",
+    unlockLicense: "A",
+    unlockLabel: "需國內 A 級執照",
+    name: "SPA-FRANCORCHAMPS",
+    zhName: "比利時 斯帕賽道",
+    country: "BELGIUM",
+    realLength: "7.004 km",
+    corners: 19,
+    difficulty: "★★★★☆",
+    description: "阿登森林雲霄飛車！包含源頭髮夾彎、極具高低落差的紅水彎/拉迪永坡道與凱梅爾大直線。",
+    kerbTile: [1, 0],
+    barrierOffset: 5.2,
+    theme: {
+      skyTop: [0.22, 0.36, 0.58],
+      skyHorizon: [0.76, 0.8, 0.86],
+      groundColor: [0.14, 0.28, 0.16],
+      fogColor: [0.76, 0.8, 0.86],
+      fogStart: 180,
+      fogEnd: 520,
+      sunDir: [0.45, 0.78, 0.4],
+      grassTint: [0.68, 0.84, 0.64],
+      treeStyle: "pine",
+    },
+    points: [
+      { x: 35, y: 4.2, z: 0, w: 15 },
+      { x: 115, y: 4.2, z: 0, w: 15 },
+      { x: 145, y: 4.2, z: -22, w: 14 },
+      { x: 115, y: 3.2, z: -46, w: 14 },
+      { x: 35, y: 1.2, z: -95, w: 14 },
+      { x: -10, y: 2.2, z: -135, w: 14 },
+      { x: -25, y: 11.2, z: -175, w: 14.5 },
+      { x: -45, y: 18.2, z: -225, w: 15 },
+      { x: -95, y: 19.2, z: -345, w: 15 },
+      { x: -135, y: 18.2, z: -375, w: 13.5 },
+      { x: -165, y: 17.2, z: -355, w: 13.5 },
+      { x: -205, y: 14.2, z: -365, w: 14 },
+      { x: -250, y: 9.2, z: -315, w: 14 },
+      { x: -215, y: 7.2, z: -280, w: 14 },
+      { x: -280, y: 6.2, z: -225, w: 14.5 },
+      { x: -275, y: 6.2, z: -175, w: 14.5 },
+      { x: -215, y: 7.2, z: -155, w: 14 },
+      { x: -235, y: 6.2, z: -105, w: 14 },
+      { x: -180, y: 5.2, z: -55, w: 15 },
+      { x: -135, y: 4.7, z: -25, w: 15 },
+      { x: -100, y: 4.2, z: -8, w: 13.5 },
+      { x: -75, y: 4.2, z: 8, w: 14 },
+      { x: -55, y: 4.2, z: 0, w: 15 },
+    ],
+  },
+  {
+    id: "suzuka",
+    unlockLicense: "S",
+    unlockLabel: "需國際超級執照",
+    name: "SUZUKA CIRCUIT",
+    zhName: "日本 鈴鹿賽道",
+    country: "JAPAN",
+    realLength: "5.807 km",
+    corners: 18,
+    difficulty: "★★★★☆",
+    description: "傳奇 8 字形立體交叉賽道，擁有經典 S 彎、湯匙彎、130R 高速彎與減速彎。",
+    kerbTile: [2, 0],
+    barrierOffset: 4.8,
+    theme: {
+      skyTop: [0.18, 0.44, 0.82],
+      skyHorizon: [0.72, 0.83, 0.94],
+      groundColor: [0.16, 0.38, 0.17],
+      fogColor: [0.72, 0.83, 0.94],
+      fogStart: 190,
+      fogEnd: 540,
+      sunDir: [0.55, 0.85, 0.25],
+      grassTint: [0.85, 0.95, 0.82],
+      treeStyle: "sakura",
+    },
+    points: [
+      { x: 0, y: 0, z: 0, w: 15 },
+      { x: 120, y: 0, z: 0, w: 15 },
+      { x: 185, y: 0, z: 32, w: 14 },
+      { x: 195, y: 0, z: 92, w: 13.5 },
+      { x: 150, y: 0, z: 128, w: 13.5 },
+      { x: 140, y: 0, z: 178, w: 13.5 },
+      { x: 96, y: 0, z: 205, w: 13.5 },
+      { x: 46, y: 0, z: 186, w: 13.5 },
+      { x: 0, y: 0, z: 145, w: 13.5 },
+      { x: -46, y: 0, z: 105, w: 13.5 },
+      { x: -98, y: 0, z: 95, w: 13.5 },
+      { x: -152, y: 0.5, z: 128, w: 13.5 },
+      { x: -198, y: 1.0, z: 158, w: 14 },
+      { x: -222, y: 1.0, z: 126, w: 14 },
+      { x: -182, y: 1.0, z: 82, w: 14 },
+      { x: -260, y: 1.5, z: 76, w: 14 },
+      { x: -335, y: 2.0, z: 145, w: 14 },
+      { x: -356, y: 2.0, z: 222, w: 14 },
+      { x: -296, y: 2.0, z: 266, w: 14.5 },
+      { x: -165, y: 4.5, z: 222, w: 14.5, bridge: true },
+      { x: -45, y: 9.8, z: 166, w: 14.5, bridge: true },
+      { x: 0, y: 9.8, z: 145, w: 14.5, bridge: true },
+      { x: 52, y: 5.5, z: 106, w: 14.5, bridge: true },
+      { x: 92, y: 1.0, z: 62, w: 15 },
+      { x: 35, y: 0, z: 48, w: 14 },
+      { x: -15, y: 0, z: 62, w: 13.5 },
+      { x: -58, y: 0, z: 45, w: 13.5 },
+      { x: -135, y: 0, z: 48, w: 14 },
+      { x: -168, y: 0, z: 22, w: 14.5 },
+      { x: -125, y: 0, z: 0, w: 15 },
+    ],
+  },
+  {
+    id: "monaco",
+    unlockLicense: "S",
+    unlockLabel: "需國際超級執照",
+    name: "CIRCUIT DE MONACO",
+    zhName: "摩納哥 蒙特卡洛賽道",
+    country: "MONACO",
+    realLength: "3.337 km",
+    corners: 19,
+    difficulty: "★★★★★",
+    description: "傳奇狹窄街道賽道，包含聖德沃特彎、費爾蒙特髮夾彎、著名海濱隧道與游泳池減速彎。",
+    kerbTile: [1, 0],
+    barrierOffset: 1.25,
+    hasHarbor: true,
+    theme: {
+      skyTop: [0.12, 0.45, 0.85],
+      skyHorizon: [0.68, 0.86, 0.96],
+      groundColor: [0.12, 0.35, 0.58],
+      fogColor: [0.68, 0.86, 0.96],
+      fogStart: 170,
+      fogEnd: 480,
+      sunDir: [0.6, 0.8, 0.35],
+      grassTint: [0.58, 0.61, 0.65],
+      treeStyle: "city",
+    },
+    points: [
+      { x: 25, y: 0.2, z: 0, w: 12 },
+      { x: 105, y: 0.4, z: 0, w: 12 },
+      { x: 142, y: 2.2, z: -42, w: 11.5 },
+      { x: 165, y: 8.2, z: -130, w: 11.5 },
+      { x: 198, y: 13.2, z: -198, w: 11.5 },
+      { x: 248, y: 14.0, z: -202, w: 11.5 },
+      { x: 272, y: 11.0, z: -155, w: 11 },
+      { x: 245, y: 7.2, z: -130, w: 11 },
+      { x: 278, y: 5.0, z: -115, w: 11 },
+      { x: 248, y: 3.0, z: -85, w: 11 },
+      { x: 284, y: 2.0, z: -50, w: 11.5 },
+      { x: 245, y: 1.5, z: 8, w: 12, tunnel: true },
+      { x: 160, y: 1.0, z: 44, w: 12, tunnel: true },
+      { x: 92, y: 0.6, z: 54, w: 11.5 },
+      { x: 58, y: 0.3, z: 42, w: 11.5 },
+      { x: 12, y: 0.2, z: 56, w: 11.5 },
+      { x: -35, y: 0.2, z: 68, w: 11.5 },
+      { x: -78, y: 0.2, z: 48, w: 11.5 },
+      { x: -98, y: 0.2, z: 24, w: 11.5 },
+      { x: -128, y: 0.2, z: 26, w: 11.5 },
+      { x: -132, y: 0.2, z: -2, w: 11.5 },
+      { x: -100, y: 0.2, z: -12, w: 11.5 },
+      { x: -65, y: 0.2, z: 0, w: 12 },
     ],
   },
 ];
