@@ -2,10 +2,15 @@ export class RetroAudio {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.volume = 0.75;
     this.bgmEnabled = true;
     this.engineActive = false;
     this.bgmTimer = null;
     this.bgmStep = 0;
+    this.unlocked = false;
+    this.shiftCutUntil = 0;
+    this.lastCrashAt = -1;
+    this.lastBovAt = -1;
   }
 
   ensureContext() {
@@ -18,34 +23,96 @@ export class RetroAudio {
     if (this.ctx.state === "suspended") {
       this.ctx.resume().catch(() => {});
     }
+    if (!this.unlocked && this.ctx) {
+      try {
+        // Silent 1-sample warm-up unlocks audio playback on iOS Safari
+        const buf = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(this.ctx.destination);
+        src.start(0);
+        this.unlocked = true;
+      } catch (_) {}
+    }
     return this.ctx;
+  }
+
+  _makeSaturationCurve(amount = 18) {
+    const n = 256;
+    const curve = new Float32Array(n);
+    const k = amount;
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+    }
+    return curve;
   }
 
   _setupEngineNodes() {
     const ctx = this.ctx;
     this.masterGain = ctx.createGain();
-    this.masterGain.gain.value = this.muted ? 0 : 0.36;
+    this.masterGain.gain.value = this._effectiveMasterGain();
     this.masterGain.connect(ctx.destination);
 
-    // Engine dual-oscillator + filter
+    // Pre-computed 1.5s white noise buffer shared across screech, gravel, BOV, backfire & collision
+    const bufLen = Math.floor(ctx.sampleRate * 1.5);
+    this.noiseBuffer = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const data = this.noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+
+    // Multi-oscillator internal combustion engine -> WaveShaper -> Resonant Lowpass -> Gain
     this.engineGain = ctx.createGain();
     this.engineGain.gain.value = 0;
+
     this.engineFilter = ctx.createBiquadFilter();
     this.engineFilter.type = "lowpass";
-    this.engineFilter.frequency.value = 600;
+    this.engineFilter.frequency.value = 550;
+    this.engineFilter.Q.value = 2.2;
 
+    this.engineDrive = ctx.createWaveShaper();
+    this.engineDrive.curve = this._makeSaturationCurve(14);
+    this.engineDrive.oversample = "2x";
+
+    this.oscSub = ctx.createOscillator();
     this.osc1 = ctx.createOscillator();
     this.osc2 = ctx.createOscillator();
+    this.osc3 = ctx.createOscillator();
+
+    this.oscSub.type = "triangle";
     this.osc1.type = "sawtooth";
-    this.osc2.type = "triangle";
-    this.osc1.connect(this.engineFilter);
-    this.osc2.connect(this.engineFilter);
+    this.osc2.type = "sawtooth";
+    this.osc3.type = "square";
+
+    this.gainSub = ctx.createGain();
+    this.gain1 = ctx.createGain();
+    this.gain2 = ctx.createGain();
+    this.gain3 = ctx.createGain();
+
+    this.gainSub.gain.value = 0.42;
+    this.gain1.gain.value = 0.55;
+    this.gain2.gain.value = 0.34;
+    this.gain3.gain.value = 0.14;
+
+    this.oscSub.connect(this.gainSub);
+    this.osc1.connect(this.gain1);
+    this.osc2.connect(this.gain2);
+    this.osc3.connect(this.gain3);
+
+    this.gainSub.connect(this.engineDrive);
+    this.gain1.connect(this.engineDrive);
+    this.gain2.connect(this.engineDrive);
+    this.gain3.connect(this.engineDrive);
+
+    this.engineDrive.connect(this.engineFilter);
     this.engineFilter.connect(this.engineGain);
     this.engineGain.connect(this.masterGain);
+
+    this.oscSub.start();
     this.osc1.start();
     this.osc2.start();
+    this.osc3.start();
 
-    // Electric MGU-K / Turbo whine oscillator
+    // Turbo spool / Electric MGU-K whine
     this.whineOsc = ctx.createOscillator();
     this.whineOsc.type = "sine";
     this.whineGain = ctx.createGain();
@@ -54,19 +121,14 @@ export class RetroAudio {
     this.whineGain.connect(this.masterGain);
     this.whineOsc.start();
 
-    // Tire screech filtered noise
-    const bufLen = ctx.sampleRate;
-    const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
-    const data = noiseBuf.getChannelData(0);
-    for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
-
+    // Tire screech & gravel rumble loop
     this.screechSrc = ctx.createBufferSource();
-    this.screechSrc.buffer = noiseBuf;
+    this.screechSrc.buffer = this.noiseBuffer;
     this.screechSrc.loop = true;
     this.screechFilter = ctx.createBiquadFilter();
     this.screechFilter.type = "bandpass";
-    this.screechFilter.frequency.value = 1450;
-    this.screechFilter.Q.value = 4.5;
+    this.screechFilter.frequency.value = 1480;
+    this.screechFilter.Q.value = 4.2;
     this.screechGain = ctx.createGain();
     this.screechGain.gain.value = 0;
     this.screechSrc.connect(this.screechFilter);
@@ -75,10 +137,21 @@ export class RetroAudio {
     this.screechSrc.start();
   }
 
+  _effectiveMasterGain() {
+    return this.muted ? 0 : Math.max(0, Math.min(1, this.volume)) * 0.48;
+  }
+
   setMuted(muted) {
-    this.muted = muted;
+    this.muted = !!muted;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.36, this.ctx.currentTime, 0.03);
+      this.masterGain.gain.setTargetAtTime(this._effectiveMasterGain(), this.ctx.currentTime, 0.03);
+    }
+  }
+
+  setVolume(vol) {
+    this.volume = Math.max(0, Math.min(1, Number(vol)));
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this._effectiveMasterGain(), this.ctx.currentTime, 0.03);
     }
   }
 
@@ -96,45 +169,209 @@ export class RetroAudio {
     this.screechGain.gain.setTargetAtTime(0, t, 0.05);
   }
 
-  updateEngine(car) {
-    if (!this.engineActive || !this.ctx || this.muted) return;
-    const t = this.ctx.currentTime;
-    const rpmFrac = Math.max(0.1, car.rpm / car.def.redlineRPM);
+  _getEngineProfile(engineType) {
+    switch (engineType) {
+      case "f1_2026":
+        return { baseFreq: 128, span: 3.3, h2: 1.5, h3: 2.0, sub: 0.2, metal: 0.26, cutMin: 560, cutSpan: 2800, q: 3.4 };
+      case "rotary":
+        return { baseFreq: 94, span: 3.2, h2: 1.33, h3: 2.0, sub: 0.25, metal: 0.22, cutMin: 460, cutSpan: 2200, q: 2.8 };
+      case "flat6_na":
+      case "v6_na":
+        return { baseFreq: 76, span: 3.2, h2: 1.5, h3: 2.01, sub: 0.28, metal: 0.28, cutMin: 440, cutSpan: 2450, q: 3.0 };
+      case "v12_na":
+        return { baseFreq: 84, span: 3.25, h2: 1.5, h3: 2.5, sub: 0.26, metal: 0.24, cutMin: 480, cutSpan: 2600, q: 2.9 };
+      case "v10_na":
+      case "v8_na":
+        return { baseFreq: 48, span: 3.1, h2: 1.5, h3: 1.25, sub: 0.56, metal: 0.14, cutMin: 280, cutSpan: 1750, q: 2.0 };
+      case "boxer_turbo":
+      case "i4_turbo":
+        return { baseFreq: 54, span: 3.0, h2: 1.48, h3: 1.98, sub: 0.48, metal: 0.12, cutMin: 310, cutSpan: 1850, q: 2.2 };
+      case "v8_turbo":
+        return { baseFreq: 60, span: 3.05, h2: 1.5, h3: 2.0, sub: 0.45, metal: 0.16, cutMin: 340, cutSpan: 2050, q: 2.4 };
+      case "i6_turbo":
+      case "v6_turbo":
+      default:
+        return { baseFreq: 62, span: 3.05, h2: 1.5, h3: 2.0, sub: 0.4, metal: 0.15, cutMin: 340, cutSpan: 1950, q: 2.4 };
+    }
+  }
 
-    let baseFreq = 58;
-    let harmonic = 2.0;
-    if (car.def.engineType === "f1_2026") {
-      baseFreq = 125;
-      harmonic = 1.5;
-    } else if (car.def.engineType === "rotary") {
-      baseFreq = 95;
-      harmonic = 1.33;
-    } else if (car.def.engineType === "v10_na" || car.def.engineType === "v12_na" || car.def.engineType === "flat6_na") {
-      baseFreq = 78;
-      harmonic = 1.5;
+  updateEngine(car) {
+    if (!this.engineActive || !this.ctx || !car) return;
+
+    // Handle one-shot mechanical events even smoothly synced with frame
+    if (car.pendingShift) {
+      this.triggerShift(car.pendingShift, car);
+      car.pendingShift = 0;
+    }
+    if (car.pendingBOV > 0) {
+      this.triggerBlowOff(car.pendingBOV);
+      car.pendingBOV = 0;
+    }
+    if (car.pendingCollision > 0) {
+      this.triggerCollision(car.pendingCollision);
+      car.pendingCollision = 0;
     }
 
-    const freq = baseFreq + rpmFrac * baseFreq * 3.1;
-    this.osc1.frequency.setTargetAtTime(freq, t, 0.02);
-    this.osc2.frequency.setTargetAtTime(freq * harmonic, t, 0.02);
-    this.engineFilter.frequency.setTargetAtTime(320 + rpmFrac * 1800, t, 0.03);
-    this.engineGain.gain.setTargetAtTime(0.14 + rpmFrac * 0.14, t, 0.03);
+    if (this.muted) return;
+    const t = this.ctx.currentTime;
+    const rpmFrac = Math.max(0.08, Math.min(1.06, car.rpm / car.def.redlineRPM));
+    const load = car.throttleInput ?? 0;
+    const prof = this._getEngineProfile(car.def.engineType);
 
-    // MGU-K / Turbo whistle
-    if (car.def.isF12026 || car.def.engineType.includes("turbo")) {
-      const whineFreq = car.def.isF12026
-        ? 620 + rpmFrac * 1450 + (car.momActive ? 450 : 0)
-        : 900 + rpmFrac * 1800;
-      const whineVol = car.def.isF12026 ? (car.momActive ? 0.11 : 0.045) : rpmFrac * 0.025;
+    const freq = prof.baseFreq * (0.85 + rpmFrac * prof.span);
+    this.oscSub.frequency.setTargetAtTime(freq * 0.5, t, 0.02);
+    this.osc1.frequency.setTargetAtTime(freq, t, 0.02);
+    this.osc2.frequency.setTargetAtTime(freq * prof.h2, t, 0.02);
+    this.osc3.frequency.setTargetAtTime(freq * prof.h3, t, 0.02);
+
+    this.gainSub.gain.setTargetAtTime(prof.sub, t, 0.04);
+    this.gain3.gain.setTargetAtTime(prof.metal * (0.4 + 0.6 * rpmFrac), t, 0.04);
+
+    // Cutoff opens sharply with both RPM and throttle load
+    const cutoff = prof.cutMin + rpmFrac * prof.cutSpan * (0.55 + load * 0.55);
+    this.engineFilter.frequency.setTargetAtTime(cutoff, t, 0.025);
+    this.engineFilter.Q.setTargetAtTime(prof.q + load * 1.2, t, 0.04);
+
+    const isCutting = t < this.shiftCutUntil;
+    const targetEngGain = isCutting ? 0.035 : (0.11 + rpmFrac * 0.13 + load * 0.075);
+    this.engineGain.gain.setTargetAtTime(targetEngGain, t, isCutting ? 0.01 : 0.028);
+
+    // Turbo spool whistle or 2026 F1 MGU-K electric whine
+    if (car.def.isF12026) {
+      const whineFreq = 640 + rpmFrac * 1500 + (car.momActive ? 480 : 0);
+      const whineVol = car.momActive ? 0.095 : 0.03 + rpmFrac * 0.025;
       this.whineOsc.frequency.setTargetAtTime(whineFreq, t, 0.03);
       this.whineGain.gain.setTargetAtTime(whineVol, t, 0.03);
+    } else if (car.def.engineType.includes("turbo") || car.def.engineType === "rotary") {
+      const boost = Math.max(0, car.boostPressure || 0);
+      const whineFreq = 1150 + boost * 2450 + rpmFrac * 400;
+      const whineVol = boost > 0.15 ? (boost - 0.15) * 0.045 : 0;
+      this.whineOsc.frequency.setTargetAtTime(whineFreq, t, 0.035);
+      this.whineGain.gain.setTargetAtTime(whineVol, t, 0.035);
     } else {
-      this.whineGain.gain.setTargetAtTime(0, t, 0.03);
+      this.whineGain.gain.setTargetAtTime(0, t, 0.04);
     }
 
-    // Tire screech & kerb rumble
-    const screech = car.slipRatio > 0.25 && Math.abs(car.speed) > 6 ? Math.min(0.16, (car.slipRatio - 0.25) * 0.25) : 0;
-    this.screechGain.gain.setTargetAtTime(screech, t, 0.03);
+    // Tire screech / gravel rumble / kerb buzz
+    const spd = Math.abs(car.speed);
+    if (car.onGravel && spd > 5) {
+      this.screechFilter.frequency.setTargetAtTime(340 + Math.min(400, spd * 8), t, 0.03);
+      this.screechFilter.Q.setTargetAtTime(1.4, t, 0.03);
+      this.screechGain.gain.setTargetAtTime(Math.min(0.18, spd * 0.005), t, 0.03);
+    } else if (car.slipRatio > 0.24 && spd > 6) {
+      this.screechFilter.frequency.setTargetAtTime(1320 + car.slipRatio * 520, t, 0.03);
+      this.screechFilter.Q.setTargetAtTime(4.8, t, 0.03);
+      this.screechGain.gain.setTargetAtTime(Math.min(0.17, (car.slipRatio - 0.24) * 0.28), t, 0.03);
+    } else if (car.onKerb && spd > 10) {
+      this.screechFilter.frequency.setTargetAtTime(190, t, 0.02);
+      this.screechFilter.Q.setTargetAtTime(2.5, t, 0.02);
+      this.screechGain.gain.setTargetAtTime(0.05, t, 0.02);
+    } else {
+      this.screechGain.gain.setTargetAtTime(0, t, 0.04);
+    }
+  }
+
+  triggerShift(direction, car) {
+    if (!this.ctx || this.muted || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+    if (direction > 0) {
+      // Brief ignition fuel-cut on upshift + exhaust pop
+      this.shiftCutUntil = t + 0.065;
+      if (car && car.rpm > car.def.redlineRPM * 0.72) {
+        this.triggerBackfire(0.75);
+      }
+    } else if (direction < 0) {
+      // Downshift exhaust crackle
+      this.triggerBackfire(0.55);
+    }
+  }
+
+  triggerBackfire(strength = 0.7) {
+    if (!this.ctx || this.muted || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(240 + Math.random() * 140, t);
+    bp.Q.value = 1.6;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.22 * strength, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.masterGain);
+    src.start(t, Math.random() * 0.4, 0.16);
+  }
+
+  triggerBlowOff(pressure = 0.6) {
+    if (!this.ctx || this.muted || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+    if (t - this.lastBovAt < 0.35) return;
+    this.lastBovAt = t;
+
+    // Turbo compressor surge flutter + wastegate hiss
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(3400, t);
+    bp.frequency.exponentialRampToValueAtTime(1600, t + 0.24);
+    bp.Q.value = 5.5;
+
+    const g = this.ctx.createGain();
+    const peak = 0.08 * Math.min(1, pressure);
+    g.gain.setValueAtTime(peak, t);
+    g.gain.setValueAtTime(peak * 0.25, t + 0.05);
+    g.gain.setValueAtTime(peak * 0.8, t + 0.09);
+    g.gain.setValueAtTime(peak * 0.2, t + 0.14);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.masterGain);
+    src.start(t, Math.random() * 0.5, 0.3);
+  }
+
+  triggerCollision(strength = 0.6) {
+    if (!this.ctx || this.muted || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+    if (t - this.lastCrashAt < 0.18) return;
+    this.lastCrashAt = t;
+
+    const amp = Math.max(0.25, Math.min(1.0, strength));
+
+    // Low body thud
+    const osc = this.ctx.createOscillator();
+    const og = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(125, t);
+    osc.frequency.exponentialRampToValueAtTime(34, t + 0.18);
+    og.gain.setValueAtTime(0.32 * amp, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    osc.connect(og);
+    og.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 0.21);
+
+    // Metallic scrape / crunch burst
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(1800, t);
+    lp.frequency.exponentialRampToValueAtTime(420, t + 0.22);
+
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.26 * amp, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    src.connect(lp);
+    lp.connect(ng);
+    ng.connect(this.masterGain);
+    src.start(t, Math.random() * 0.4, 0.25);
   }
 
   playBeep(freq = 520, dur = 0.14, type = "square") {

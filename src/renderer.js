@@ -329,21 +329,68 @@ function createAtlasTexture(gl) {
     return `rgb(${v},${Math.floor(v * 0.86)},${Math.floor(v * 0.62)})`;
   });
 
-  // (1,3) Distance / Sponsor Gantry Panel
+  // (1,3) Sponsor Billboard A ("PIXEL TURISMO")
   putTile(1, 3, (x, y) => {
-    if (y < 8 || y > 56) return "#d92b2b";
-    return x % 16 < 8 ? "#1c2a48" : "#283e6b";
+    if (y < 5 || y > 58) return "#e22630";
+    if (y < 9 || y > 54) return "#f0f4fa";
+    return x % 32 < 16 ? "#122140" : "#182d57";
   });
+  ctx.fillStyle = "#ffd15c";
+  ctx.font = "900 13px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("PIXEL", 1 * tile + 32, 3 * tile + 27);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 11px monospace";
+  ctx.fillText("TURISMO", 1 * tile + 32, 3 * tile + 44);
+
+  // (2,3) Sponsor Billboard B ("APEX // GT-98")
+  putTile(2, 3, (x, y) => {
+    if (y < 6 || y > 57) return "#ffd15c";
+    return (x + y) % 16 < 8 ? "#141923" : "#1e2636";
+  });
+  ctx.fillStyle = "#38e4ff";
+  ctx.font = "900 13px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("APEX-98", 2 * tile + 32, 3 * tile + 28);
+  ctx.fillStyle = "#ff4752";
+  ctx.font = "900 11px monospace";
+  ctx.fillText("GT TURBO", 2 * tile + 32, 3 * tile + 45);
+
+  // (3,3) Braking Distance Boards: top=300, mid=200, bot=100
+  putTile(3, 3, () => "#0d121d");
+  const drawDistBand = (label, by, bh) => {
+    const ox = 3 * tile;
+    const oy = 3 * tile + by;
+    ctx.fillStyle = "#d92b2b";
+    ctx.fillRect(ox + 2, oy, tile - 4, bh);
+    ctx.fillStyle = "#f4f7fb";
+    ctx.fillRect(ox + 5, oy + 2, tile - 10, bh - 4);
+    ctx.fillStyle = "#0e1526";
+    ctx.font = "900 15px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, ox + 32, oy + bh * 0.5 + 1);
+  };
+  drawDistBand("300", 2, 18);
+  drawDistBand("200", 23, 18);
+  drawDistBand("100", 44, 18);
 
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cvs);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 3);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const aniso =
+    gl.getExtension("EXT_texture_filter_anisotropic") ||
+    gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic");
+  if (aniso) {
+    const maxAniso = gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4;
+    gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
+  }
   return tex;
 }
 

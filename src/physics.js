@@ -20,7 +20,19 @@ export class CarEntity {
     this.shiftFlash = 0;
     this.braking = false;
     this.brakeLevel = 0;
+    this.throttleInput = 0;
+    this.brakeInput = 0;
+    this.prevThrottle = 0;
+    this.boostPressure = 0;
+    this.pendingShift = 0;
+    this.pendingBOV = 0;
+    this.pendingCollision = 0;
     this.stopHoldTimer = 0;
+    this.curSectorIdx = 0;
+    this.sectorTimes = [0, 0, 0, 0];
+    this.bestSectorTimes = [null, null, null, null];
+    this.lastSplitDelta = null;
+    this.lastSplitTimer = 0;
     this.onKerb = false;
     this.offRoad = false;
     this.onGravel = false;
@@ -74,6 +86,18 @@ export class CarEntity {
     this.collisionCount = 0;
     this.lastHitTime = -10;
     this.ersBattery = 1.0;
+    this.throttleInput = 0;
+    this.brakeInput = 0;
+    this.prevThrottle = 0;
+    this.boostPressure = 0;
+    this.pendingShift = 0;
+    this.pendingBOV = 0;
+    this.pendingCollision = 0;
+    this.curSectorIdx = 0;
+    this.sectorTimes = [0, 0, 0, 0];
+    this.bestSectorTimes = [null, null, null, null];
+    this.lastSplitDelta = null;
+    this.lastSplitTimer = 0;
     this.aiTargetOffset = side * 3.1 * 0.7;
   }
 }
@@ -92,6 +116,22 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
   const steerIn = Math.max(-1, Math.min(1, input.steer || 0));
   const handbrake = !!input.handbrake;
   const momInput = !!input.boost;
+
+  car.throttleInput = throttle;
+  car.brakeInput = brake;
+  const isTurboCar = car.def.engineType.includes("turbo") || car.def.engineType === "rotary";
+  if (isTurboCar) {
+    const targetBoost = throttle > 0.12 ? Math.min(1.0, throttle * 0.62 + (car.rpm / car.def.redlineRPM) * 0.45) : 0;
+    if (car.isPlayer && car.prevThrottle > 0.45 && throttle < 0.14 && car.boostPressure > 0.36) {
+      car.pendingBOV = Math.max(car.pendingBOV, car.boostPressure);
+    }
+    car.boostPressure += (targetBoost - car.boostPressure) * Math.min(1, dt * (throttle > 0.12 ? 4.8 : 8.5));
+  } else if (car.def.isF12026) {
+    car.boostPressure = car.momActive ? 1.0 : car.ersBattery * 0.45;
+  } else {
+    car.boostPressure = 0;
+  }
+  car.prevThrottle = throttle;
 
   const forward = [Math.sin(car.heading), 0, Math.cos(car.heading)];
   const right = [Math.cos(car.heading), 0, -Math.sin(car.heading)];
@@ -239,6 +279,7 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
     if (car.isPlayer && Math.abs(car.speed) > 6 && raceTime - car.lastHitTime > 0.6) {
       car.collisionCount += 1;
       car.lastHitTime = raceTime;
+      car.pendingCollision = Math.max(car.pendingCollision, Math.min(1, Math.abs(car.speed) / 42));
     }
 
     // Project velocity onto track tangent with slight inward bounce so car never clips past wall
@@ -282,9 +323,14 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
     const inGearFrac = Math.max(0, Math.min(1.05, (car.speed - gearFloor) / Math.max(5, gearCeil - gearFloor)));
     car.rpm = (car.def.isF12026 ? 4200 : 1250) + inGearFrac * (car.def.redlineRPM - (car.def.isF12026 ? 4200 : 1250));
   }
-  if (car.gear > prevGear && car.gear > 1 && particles) {
+  if (car.gear > prevGear && car.gear > 1) {
     car.shiftFlash = 0.14;
-    particles.push({ pos: [car.pos[0] - newFwd[0] * 2.1, car.pos[1] + 0.3, car.pos[2] - newFwd[2] * 2.1], vel: [-newFwd[0] * 3, 0.3, -newFwd[2] * 3], color: [1, 0.55, 0.15], size: 0.42, life: 0.12 });
+    if (car.isPlayer && car.speed > 6) car.pendingShift = 1;
+    if (particles) {
+      particles.push({ pos: [car.pos[0] - newFwd[0] * 2.1, car.pos[1] + 0.3, car.pos[2] - newFwd[2] * 2.1], vel: [-newFwd[0] * 3, 0.3, -newFwd[2] * 3], color: [1, 0.55, 0.15], size: 0.42, life: 0.12 });
+    }
+  } else if (car.gear < prevGear && car.gear >= 1 && car.isPlayer && car.speed > 12) {
+    car.pendingShift = -1;
   }
   car.shiftFlash = Math.max(0, car.shiftFlash - dt);
 
@@ -295,19 +341,42 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
     if (!car.crossedStart) {
       car.crossedStart = true;
       car.lapStartTime = raceTime;
+      car.curSectorIdx = 0;
     } else if (!car.finished) {
       const lapTime = raceTime - car.lapStartTime;
       if (lapTime > 15 && car.totalDistance >= spline.totalLength * (car.lap - 0.25)) {
+        car.sectorTimes[3] = lapTime;
+        if (car.bestSectorTimes[3] !== null) {
+          car.lastSplitDelta = lapTime - car.bestSectorTimes[3];
+          car.lastSplitTimer = 3.5;
+        }
+        const isNewBest = lapTime <= car.bestLapTime;
         car.lapTimes.push(lapTime);
         if (lapTime < car.bestLapTime) car.bestLapTime = lapTime;
+        if (isNewBest) {
+          car.bestSectorTimes = [...car.sectorTimes];
+        }
         car.lapStartTime = raceTime;
         car.lap += 1;
+        car.curSectorIdx = 0;
       }
     }
   } else if (ds > halfLen) ds -= spline.totalLength;
 
   car.totalDistance += ds;
-  if (car.crossedStart && !car.finished) car.currentLapTime = raceTime - car.lapStartTime;
+  if (car.crossedStart && !car.finished) {
+    car.currentLapTime = raceTime - car.lapStartTime;
+    const lapFrac = car.trackS / spline.totalLength;
+    if (car.curSectorIdx < 3 && lapFrac >= (car.curSectorIdx + 1) * 0.25 && lapFrac < 0.96) {
+      car.sectorTimes[car.curSectorIdx] = car.currentLapTime;
+      if (car.bestSectorTimes[car.curSectorIdx] !== null) {
+        car.lastSplitDelta = car.currentLapTime - car.bestSectorTimes[car.curSectorIdx];
+        car.lastSplitTimer = 3.2;
+      }
+      car.curSectorIdx += 1;
+    }
+  }
+  if (car.lastSplitTimer > 0) car.lastSplitTimer = Math.max(0, car.lastSplitTimer - dt);
   return sSample;
 }
 
@@ -430,8 +499,15 @@ export function resolveCarCollisions(cars) {
                 const relNorm = rvx * nx + rvz * nz;
                 if (relNorm < 0) {
                   if (relNorm < -1.8) {
-                    if (a.isPlayer) a.collisionCount += 1;
-                    if (b.isPlayer) b.collisionCount += 1;
+                    const hitStrength = Math.min(1, Math.abs(relNorm) / 28);
+                    if (a.isPlayer) {
+                      a.collisionCount += 1;
+                      a.pendingCollision = Math.max(a.pendingCollision, hitStrength);
+                    }
+                    if (b.isPlayer) {
+                      b.collisionCount += 1;
+                      b.pendingCollision = Math.max(b.pendingCollision, hitStrength);
+                    }
                   }
                   const impulse = -relNorm * 0.68;
                   a.vel[0] -= nx * impulse;

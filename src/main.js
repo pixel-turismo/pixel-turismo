@@ -47,6 +47,7 @@ function defaultSave() {
       dither: true,
       scanlines: true,
       muted: false,
+      volume: 0.75,
       touchMode: "auto",
       steerSensitivity: 1.0,
       camMode: 0,
@@ -217,6 +218,8 @@ class PixelTurismoApp {
     this.renderer.ps1Snap = s.ps1Snap !== false;
     this.renderer.dither = s.dither !== false;
     this.renderer.scanlines = s.scanlines !== false;
+    const vol = typeof s.volume === "number" && isFinite(s.volume) ? Math.max(0, Math.min(1, s.volume)) : 0.75;
+    this.audio.setVolume(vol);
     this.audio.setMuted(!!s.muted);
     this.touchMode = s.touchMode || "auto";
     this.steerSensitivity = typeof s.steerSensitivity === "number" ? s.steerSensitivity : 1.0;
@@ -227,6 +230,8 @@ class PixelTurismoApp {
     document.getElementById("set-dither").checked = this.renderer.dither;
     document.getElementById("set-scanlines").checked = this.renderer.scanlines;
     document.getElementById("set-mute").checked = !!s.muted;
+    document.getElementById("set-vol").value = String(Math.round(vol * 100));
+    document.getElementById("set-vol-val").textContent = `${Math.round(vol * 100)}%`;
     document.getElementById("set-touch").value = this.touchMode;
     document.getElementById("set-sens").value = String(this.steerSensitivity);
     document.getElementById("set-sens-val").textContent = `${this.steerSensitivity.toFixed(2)}×`;
@@ -352,6 +357,12 @@ class PixelTurismoApp {
       document.getElementById("set-sens-val").textContent = `${val.toFixed(2)}×`;
     };
 
+    document.getElementById("set-vol").oninput = (e) => {
+      const pct = Number(e.target.value);
+      document.getElementById("set-vol-val").textContent = `${pct}%`;
+      this.audio.setVolume(pct / 100);
+    };
+
     document.getElementById("btn-export-save").onclick = async () => {
       const code = encodeSaveCode(this.save);
       const box = document.getElementById("save-code-input");
@@ -400,6 +411,8 @@ class PixelTurismoApp {
       this.renderer.dither = document.getElementById("set-dither").checked;
       this.renderer.scanlines = document.getElementById("set-scanlines").checked;
       const muted = document.getElementById("set-mute").checked;
+      const vol = (Number(document.getElementById("set-vol").value) || 0) / 100;
+      this.audio.setVolume(vol);
       this.audio.setMuted(muted);
       document.getElementById("btn-mute-hud").textContent = muted ? "🔇" : "🔊";
       this.touchMode = document.getElementById("set-touch").value;
@@ -412,6 +425,7 @@ class PixelTurismoApp {
         dither: this.renderer.dither,
         scanlines: this.renderer.scanlines,
         muted,
+        volume: vol,
         touchMode: this.touchMode,
         steerSensitivity: this.steerSensitivity,
         camMode: this.camMode,
@@ -672,7 +686,13 @@ class PixelTurismoApp {
   }
 
   _bindInputs() {
+    const firstGestureUnlock = () => {
+      this.audio.ensureContext();
+    };
+    window.addEventListener("pointerdown", firstGestureUnlock, { passive: true });
+    window.addEventListener("touchstart", firstGestureUnlock, { passive: true });
     window.addEventListener("keydown", (e) => {
+      this.audio.ensureContext();
       if (this.state === "RACING") {
         if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
           e.preventDefault();
@@ -1001,7 +1021,8 @@ class PixelTurismoApp {
     }
 
     if (this.trackInstance) {
-      this.trackInstance.mesh.destroy();
+      if (this.trackInstance.destroy) this.trackInstance.destroy();
+      else this.trackInstance.mesh.destroy();
     }
     const trackDef = TRACK_DEFS[this.selectedTrackIdx];
     this.trackInstance = buildTrackInstance(this.renderer.gl, trackDef);
@@ -1072,7 +1093,8 @@ class PixelTurismoApp {
       this.licenseGateMesh = null;
     }
     if (this.trackInstance) {
-      this.trackInstance.mesh.destroy();
+      if (this.trackInstance.destroy) this.trackInstance.destroy();
+      else this.trackInstance.mesh.destroy();
     }
 
     const trackDef = TRACK_DEFS.find((t) => t.id === test.trackId);
@@ -1803,6 +1825,20 @@ class PixelTurismoApp {
 
     this.renderer.beginFrame(this.trackInstance.def.theme, this.camPos, this.camTarget, fov);
     this.renderer.drawMesh(this.trackInstance.mesh, Mat4.identity());
+    if (this.trackInstance.gantryLights) {
+      const glLights = this.trackInstance.gantryLights;
+      const showGreen = this.raceStarted && this.bannerTimer > 0 && this.raceTime < 1.2;
+      const litRed = !this.raceStarted && this.state === "RACING" ? this._lastLightCount : 0;
+      glLights.podMatrices.forEach((pm, idx) => {
+        if (showGreen) {
+          this.renderer.drawMesh(glLights.podGreenMesh, pm, true);
+        } else if (idx < litRed) {
+          this.renderer.drawMesh(glLights.podRedMesh, pm, true);
+        } else {
+          this.renderer.drawMesh(glLights.podOffMesh, pm, false);
+        }
+      });
+    }
     if (this.raceMode === "LICENSE" && this.licenseGateMesh) {
       this.renderer.drawMesh(this.licenseGateMesh, Mat4.identity());
     }
@@ -1846,6 +1882,30 @@ class PixelTurismoApp {
     document.getElementById("hud-lap").textContent = lapText;
     document.getElementById("hud-lap-time").textContent = formatTime(lapTimeDisp);
     document.getElementById("hud-best-time").textContent = formatTime(bestTimeDisp);
+
+    // Split / Delta indicator (+/- green/red)
+    const splitEl = document.getElementById("hud-split-diff");
+    if (splitEl) {
+      splitEl.classList.remove("delta-fast", "delta-slow");
+      if (p.lastSplitTimer > 0 && p.lastSplitDelta !== null) {
+        const sign = p.lastSplitDelta <= 0 ? "-" : "+";
+        splitEl.textContent = `${sign}${Math.abs(p.lastSplitDelta).toFixed(3)}`;
+        splitEl.classList.add(p.lastSplitDelta <= 0 ? "delta-fast" : "delta-slow");
+      } else if (this.raceMode === "GRAND_PRIX" && this.raceStarted && standings.length > 1) {
+        if (pos === 1) {
+          const gapBehind = Math.max(0, (p.totalDistance - standings[1].totalDistance) / Math.max(18, Math.abs(p.speed) + 20));
+          splitEl.textContent = `-${gapBehind.toFixed(2)}s`;
+          splitEl.classList.add("delta-fast");
+        } else {
+          const leader = standings[0];
+          const gapLeader = Math.max(0, (leader.totalDistance - p.totalDistance) / Math.max(18, Math.abs(leader.speed) + 20));
+          splitEl.textContent = `+${gapLeader.toFixed(2)}s`;
+          splitEl.classList.add("delta-slow");
+        }
+      } else {
+        splitEl.textContent = "--.---";
+      }
+    }
 
     if (p.def.isF12026) {
       const pill = document.getElementById("aero-pill");
@@ -1895,19 +1955,29 @@ class PixelTurismoApp {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(s0[0] * scale + ox - 3, s0[2] * scale + oy - 3, 6, 6);
 
-    // Cars
+    // Cars (Blue = Player, Red = Opponents)
     for (const car of this.cars) {
+      if (car.isPlayer) continue;
       const cx = car.pos[0] * scale + ox;
       const cy = car.pos[2] * scale + oy;
       ctx.beginPath();
-      ctx.arc(cx, cy, car.isPlayer ? 4.5 : 3.0, 0, Math.PI * 2);
-      ctx.fillStyle = car.isPlayer ? "#ffd15c" : "#ff4d57";
+      ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = "#ff3d47";
       ctx.fill();
-      if (car.isPlayer) {
-        ctx.strokeStyle = "#000";
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-      }
+      ctx.strokeStyle = "#090c14";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    if (this.playerCar) {
+      const px = this.playerCar.pos[0] * scale + ox;
+      const py = this.playerCar.pos[2] * scale + oy;
+      ctx.beginPath();
+      ctx.arc(px, py, 4.8, 0, Math.PI * 2);
+      ctx.fillStyle = "#38b6ff";
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
     }
   }
 
@@ -1917,78 +1987,202 @@ class PixelTurismoApp {
     const h = this.tachoCanvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    const cx = 135;
-    const cy = 110;
-    const r = 74;
-
-    // Dial backdrop
-    ctx.beginPath();
-    ctx.arc(cx, cy, r + 6, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(8, 12, 22, 0.84)";
-    ctx.fill();
-    ctx.strokeStyle = "#485e8c";
+    // Translucent GT Cluster Backing Plate
+    ctx.fillStyle = "rgba(8, 13, 24, 0.86)";
+    ctx.strokeStyle = "#3f5887";
     ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(4, 4, w - 8, h - 8, 14);
+    } else {
+      ctx.rect(4, 4, w - 8, h - 8);
+    }
+    ctx.fill();
     ctx.stroke();
 
-    // RPM Arc (135 deg to 405 deg)
+    const cx = 104;
+    const cy = 110;
+    const r = 82;
+
+    // Dial Inner Ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(12, 18, 34, 0.92)";
+    ctx.fill();
+    ctx.strokeStyle = "#2b3e63";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
     const startA = Math.PI * 0.75;
     const endA = Math.PI * 2.15;
-    const rpmFrac = Math.max(0, Math.min(1, car.rpm / car.def.redlineRPM));
+    const spanA = endA - startA;
+    const maxTickK = Math.max(7, Math.ceil(car.def.redlineRPM / 1000));
+    const maxDialRPM = maxTickK * 1000;
+    const rpmFrac = Math.max(0, Math.min(1.02, car.rpm / maxDialRPM));
+    const redlineFrac = Math.min(0.95, (car.def.redlineRPM * 0.86) / maxDialRPM);
 
+    // Track Arc
     ctx.beginPath();
-    ctx.arc(cx, cy, r - 6, startA, endA);
-    ctx.strokeStyle = "#24314d";
+    ctx.arc(cx, cy, r - 7, startA, endA);
+    ctx.strokeStyle = "#202d48";
     ctx.lineWidth = 9;
     ctx.stroke();
 
-    // Redline zone
+    // Redline Band
     ctx.beginPath();
-    ctx.arc(cx, cy, r - 6, startA + (endA - startA) * 0.82, endA);
-    ctx.strokeStyle = "#e6242c";
+    ctx.arc(cx, cy, r - 7, startA + spanA * redlineFrac, endA);
+    ctx.strokeStyle = "#d9222b";
     ctx.lineWidth = 9;
     ctx.stroke();
 
-    // Active RPM arc
+    // Active RPM Arc
     ctx.beginPath();
-    ctx.arc(cx, cy, r - 6, startA, startA + (endA - startA) * rpmFrac);
-    ctx.strokeStyle = rpmFrac > 0.84 ? "#ff4752" : "#38e4ff";
+    ctx.arc(cx, cy, r - 7, startA, startA + spanA * Math.min(1, rpmFrac));
+    ctx.strokeStyle = rpmFrac >= redlineFrac ? "#ff4752" : "#38e4ff";
     ctx.lineWidth = 9;
     ctx.stroke();
 
-    // Needle
-    const ang = startA + (endA - startA) * rpmFrac;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(ang) * (r - 12), cy + Math.sin(ang) * (r - 12));
-    ctx.strokeStyle = "#ff4752";
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    // Gear indicator
-    ctx.fillStyle = "#ffd15c";
-    ctx.font = "900 28px monospace";
+    // Radial Ticks & Scale Numbers (x1000 RPM)
+    ctx.font = "700 10px monospace";
     ctx.textAlign = "center";
-    ctx.fillText(car.gear === 0 ? "R" : String(car.gear), cx, cy + 10);
+    ctx.textBaseline = "middle";
+    for (let k = 0; k <= maxTickK; k++) {
+      const f = k / maxTickK;
+      const a = startA + spanA * f;
+      const isRed = f >= redlineFrac;
+      const ox = cx + Math.cos(a) * (r - 1);
+      const oy = cy + Math.sin(a) * (r - 1);
+      const ix = cx + Math.cos(a) * (r - 13);
+      const iy = cy + Math.sin(a) * (r - 13);
+      ctx.beginPath();
+      ctx.moveTo(ix, iy);
+      ctx.lineTo(ox, oy);
+      ctx.strokeStyle = isRed ? "#ff5c66" : "#b8cae8";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
 
-    // Digital KM/H
+      const lx = cx + Math.cos(a) * (r - 23);
+      const ly = cy + Math.sin(a) * (r - 23);
+      ctx.fillStyle = isRed ? "#ff707a" : "#9db3d8";
+      ctx.fillText(String(k), lx, ly);
+    }
+
+    // Glowing Red Needle
+    const ang = startA + spanA * Math.min(1, rpmFrac);
+    ctx.beginPath();
+    ctx.moveTo(cx - Math.cos(ang) * 10, cy - Math.sin(ang) * 10);
+    ctx.lineTo(cx + Math.cos(ang) * (r - 10), cy + Math.sin(ang) * (r - 10));
+    ctx.strokeStyle = "#ff3b47";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+    ctx.fillStyle = "#dce6f7";
+    ctx.fill();
+
+    // Shift Light Indicator (flashes at high RPM or on upshift)
+    const revFrac = car.rpm / car.def.redlineRPM;
+    const shiftBlink = (revFrac > 0.94 && Math.floor(performance.now() / 65) % 2 === 0) || car.shiftFlash > 0;
+    const shiftHot = revFrac > 0.87 || car.shiftFlash > 0;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 35, 6, 0, Math.PI * 2);
+    ctx.fillStyle = shiftBlink ? "#ffffff" : shiftHot ? "#ff2a38" : "#241922";
+    ctx.fill();
+    ctx.strokeStyle = shiftHot ? "#ff8890" : "#44587c";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Prominent Center Gear Box (R / N / 1..8)
+    const isNeutral = Math.abs(car.speed) < 0.45 && (car.throttleInput || 0) < 0.05 && car.gear === 1;
+    const gearStr = car.gear === 0 ? "R" : isNeutral ? "N" : String(car.gear);
+    ctx.fillStyle = "rgba(8, 12, 22, 0.9)";
+    ctx.fillRect(cx - 17, cy + 8, 34, 30);
+    ctx.strokeStyle = car.gear === 0 ? "#ff4752" : isNeutral ? "#ffd15c" : "#4f72b0";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(cx - 17, cy + 8, 34, 30);
+
+    ctx.fillStyle = car.gear === 0 ? "#ff5c66" : isNeutral ? "#ffd15c" : "#ffd15c";
+    ctx.font = "900 24px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(gearStr, cx, cy + 24);
+
+    // Digital KM/H below Gear
     const kmh = Math.max(0, Math.round(Math.abs(car.speed) * 3.6));
     ctx.fillStyle = "#ffffff";
-    ctx.font = "900 24px monospace";
-    ctx.fillText(String(kmh).padStart(3, "0"), cx, cy + 44);
+    ctx.font = "900 22px monospace";
+    ctx.fillText(String(kmh).padStart(3, "0"), cx, cy + 54);
     ctx.fillStyle = "#8ea3c9";
-    ctx.font = "700 10px monospace";
-    ctx.fillText("KM/H", cx, cy + 56);
+    ctx.font = "700 9px monospace";
+    ctx.fillText("KM/H", cx, cy + 69);
 
-    // 2026 F1 ERS / MOM Battery Bar
-    if (car.def.isF12026) {
-      ctx.fillStyle = "#102030";
-      ctx.fillRect(cx - 52, cy + 64, 104, 8);
-      ctx.fillStyle = car.momActive ? "#ffffff" : "#1ae0f0";
-      ctx.fillRect(cx - 52, cy + 64, 104 * car.ersBattery, 8);
-      ctx.strokeStyle = "#1ae0f0";
+    // Right-side Telemetry Bars: THR (Green), BRK (Red), BOOST/MOM (Cyan-Amber)
+    const rx = 202;
+    const rw = 82;
+    const drawBar = (y, label, valText, frac, fillCol, borderCol) => {
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#9fb4d9";
+      ctx.font = "800 10px monospace";
+      ctx.fillText(label, rx, y);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#e6eefc";
+      ctx.fillText(valText, rx + rw, y);
+
+      ctx.fillStyle = "#10182b";
+      ctx.fillRect(rx, y + 8, rw, 12);
+      const clamped = Math.max(0, Math.min(1, frac));
+      if (clamped > 0.01) {
+        ctx.fillStyle = fillCol;
+        ctx.fillRect(rx + 1, y + 9, (rw - 2) * clamped, 10);
+      }
+      ctx.strokeStyle = borderCol;
       ctx.lineWidth = 1;
-      ctx.strokeRect(cx - 52, cy + 64, 104, 8);
+      ctx.strokeRect(rx, y + 8, rw, 12);
+    };
+
+    const thr = Math.max(0, Math.min(1, car.throttleInput || 0));
+    const brk = Math.max(0, Math.min(1, car.brakeInput || car.brakeLevel || 0));
+    drawBar(26, "GAS", `${Math.round(thr * 100)}%`, thr, "#35e67a", "#2b7a4f");
+    drawBar(68, "BRK", `${Math.round(brk * 100)}%`, brk, "#ff4250", "#8a2d37");
+
+    if (car.def.isF12026) {
+      const ers = Math.max(0, Math.min(1, car.ersBattery ?? 1));
+      drawBar(
+        110,
+        car.momActive ? "MOM!" : "ERS",
+        `${Math.round(ers * 100)}%`,
+        ers,
+        car.momActive ? "#ffffff" : "#1ae0f0",
+        "#1b7b8f"
+      );
+    } else if (car.def.engineType.includes("turbo") || car.def.engineType === "rotary") {
+      const bst = Math.max(0, Math.min(1, car.boostPressure || 0));
+      const barVal = (bst * 1.6 - 0.2).toFixed(1);
+      drawBar(110, "BOOST", `${bst > 0.08 ? barVal : "0.0"}b`, bst, bst > 0.78 ? "#ffb838" : "#38c8ff", "#2e658f");
+    } else {
+      const load = Math.max(0, Math.min(1, car.rpm / car.def.redlineRPM));
+      drawBar(110, "REV", `${Math.round(load * 100)}%`, load, "#7a98d6", "#394d78");
     }
+
+    // Shift Light Pill Status at Bottom Right
+    ctx.fillStyle = shiftHot ? "rgba(220, 35, 48, 0.9)" : "rgba(16, 24, 42, 0.9)";
+    ctx.fillRect(rx, 152, rw, 22);
+    ctx.strokeStyle = shiftHot ? "#ff8890" : "#32466e";
+    ctx.strokeRect(rx, 152, rw, 22);
+    ctx.textAlign = "center";
+    ctx.fillStyle = shiftHot ? "#ffffff" : "#6f86ad";
+    ctx.font = "900 10px monospace";
+    ctx.fillText(shiftHot ? "⚡ SHIFT NOW" : "SHIFT LIGHT", rx + rw * 0.5, 164);
+
+    // Powertrain badge (reflects active garage upgrades when not in License mode)
+    const activePS =
+      this.raceMode === "LICENSE"
+        ? car.def.actualHP
+        : getTunedCarStats(car.def, this.save.upgrades[car.def.id]).actualPS;
+    ctx.fillStyle = "#8ea3c9";
+    ctx.font = "700 9px monospace";
+    ctx.fillText(`${car.def.drivetrain} · ${activePS}PS`, rx + rw * 0.5, 190);
   }
 }
 
