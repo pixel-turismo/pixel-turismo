@@ -1264,7 +1264,7 @@ class PixelTurismoApp {
   _initIdleGuard() {
     if (this._idleGuard) return;
     this._idleGuard = new IdleGuard({
-      idleMs: 3 * 60 * 1000,
+      idleMs: 10000,
       onAudioMuteChange: async (muted) => {
         if (typeof this.audio?.setMuted === "function") {
           this.audio.setMuted(muted);
