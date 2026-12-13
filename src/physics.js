@@ -41,6 +41,9 @@ export class CarEntity {
     this.lapTimes = [];
     this.finished = false;
     this.finishTime = 0;
+    this.collisionCount = 0;
+    this.lastHitTime = -10;
+    this.tunedPhysics = null;
     this.aiTargetOffset = 0;
     this.aiSkill = 0.92 + Math.random() * 0.1;
     this.aiLaneTimer = Math.random() * 3;
@@ -68,6 +71,8 @@ export class CarEntity {
     this.lapTimes = [];
     this.finished = false;
     this.finishTime = 0;
+    this.collisionCount = 0;
+    this.lastHitTime = -10;
     this.ersBattery = 1.0;
     this.aiTargetOffset = side * 3.1 * 0.7;
   }
@@ -75,7 +80,7 @@ export class CarEntity {
 
 export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
   const spline = track.spline;
-  const phys = car.def.physics;
+  const phys = car.tunedPhysics || car.def.physics;
   const barrierOffset = track.def.barrierOffset ?? 4.5;
 
   // Keep the final collision safety pass synced with the exact track and offsets.
@@ -121,7 +126,7 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
 
   const speedNorm = Math.min(1, Math.abs(vFwd) / 75);
   const maxSteer = 0.62 - speedNorm * 0.34;
-  car.steerAngle += ((steerIn * maxSteer) - car.steerAngle) * Math.min(1, dt * (car.isPlayer ? 6.5 : 8.5));
+  car.steerAngle += ((steerIn * maxSteer) - car.steerAngle) * Math.min(1, dt * (car.isPlayer ? 6.5 : 8.5) * (phys.steerResponse || 1));
 
   const topSpeed = phys.topSpeedMs * (car.aeroMode === "X" ? 1.07 : 1.0) * (car.momActive ? 1.06 : 1.0);
   const aeroDrag = 0.00016 * dragMult * (1 + phys.downforce * 0.1);
@@ -231,6 +236,10 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
     const clampedPos = Vec3.add(sSample.pos, Vec3.scale(sSample.right, sign * maxLat));
     car.pos[0] = clampedPos[0];
     car.pos[2] = clampedPos[2];
+    if (car.isPlayer && Math.abs(car.speed) > 6 && raceTime - car.lastHitTime > 0.6) {
+      car.collisionCount += 1;
+      car.lastHitTime = raceTime;
+    }
 
     // Project velocity onto track tangent with slight inward bounce so car never clips past wall
     const tangentSpeed = Vec3.dot(car.vel, sSample.tangent);
@@ -420,6 +429,10 @@ export function resolveCarCollisions(cars) {
                 const rvz = b.vel[2] - a.vel[2];
                 const relNorm = rvx * nx + rvz * nz;
                 if (relNorm < 0) {
+                  if (relNorm < -1.8) {
+                    if (a.isPlayer) a.collisionCount += 1;
+                    if (b.isPlayer) b.collisionCount += 1;
+                  }
                   const impulse = -relNorm * 0.68;
                   a.vel[0] -= nx * impulse;
                   a.vel[2] -= nz * impulse;
@@ -442,7 +455,8 @@ export function resolveCarCollisions(cars) {
     const spline = car._trackSpline;
     const barrierOffset = car._trackBarrierOffset ?? 4.5;
     const proj = spline.findClosestNearS(car.pos, car.trackS, 45);
-    const maxLat = proj.sample.w * 0.5 + barrierOffset - 1.35;
+    const effectiveBarrier = proj.sample.bridge ? 0.55 : barrierOffset;
+    const maxLat = Math.max(proj.sample.w * 0.25, proj.sample.w * 0.5 + effectiveBarrier - 1.25);
 
     if (Math.abs(proj.lateral) > maxLat) {
       const sign = Math.sign(proj.lateral);

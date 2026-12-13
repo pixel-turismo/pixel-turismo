@@ -1,24 +1,117 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js";
 import { MeshBuilder, RetroRenderer } from "./renderer.js";
 import { TRACK_DEFS, buildTrackInstance } from "./tracks.js";
-import { CAR_DEFS, buildCarMeshes } from "./cars.js";
+import {
+  CAR_DEFS,
+  UPGRADE_PARTS,
+  buildCarMeshes,
+  defaultUpgrades,
+  getTunedCarStats,
+  getUpgradeCost,
+} from "./cars.js";
 import { CarEntity, computeAIInput, enforceTrackBounds, resolveCarCollisions, stepCarPhysics } from "./physics.js";
 import { RetroAudio } from "./audio.js";
 
-const STORAGE_KEY = "pixel_turismo_gt98_save_v1";
+const STORAGE_KEY = "pixel_turismo_save_v1";
+const LEGACY_STORAGE_KEY = "pixel_turismo_gt98_save_v1";
+
+function defaultSave() {
+  return {
+    version: 1,
+    credits: 15000,
+    unlockedCars: CAR_DEFS.filter((c) => c.price === 0).map((c) => c.id),
+    upgrades: {},
+    lastCarId: "supra_a80",
+    lastColorIdx: 0,
+    bestLaps: {},
+    bestPositions: {},
+    settings: {
+      resolution: "640x400",
+      ps1Snap: true,
+      dither: true,
+      scanlines: true,
+      muted: false,
+      touchMode: "auto",
+      steerSensitivity: 1.0,
+      camMode: 0,
+    },
+  };
+}
+
+function normalizeSave(raw) {
+  const base = defaultSave();
+  if (!raw || typeof raw !== "object") return base;
+
+  const starterIds = base.unlockedCars;
+  const unlocked = Array.isArray(raw.unlockedCars)
+    ? Array.from(new Set([...starterIds, ...raw.unlockedCars.filter((id) => CAR_DEFS.some((c) => c.id === id))]))
+    : starterIds;
+
+  const upgrades = {};
+  if (raw.upgrades && typeof raw.upgrades === "object") {
+    for (const [id, u] of Object.entries(raw.upgrades)) {
+      if (u && typeof u === "object") {
+        upgrades[id] = {
+          engine: Math.max(1, Math.min(5, Number(u.engine) || 1)),
+          drivetrain: Math.max(1, Math.min(5, Number(u.drivetrain) || 1)),
+          brakes: Math.max(1, Math.min(5, Number(u.brakes) || 1)),
+          tires: Math.max(1, Math.min(5, Number(u.tires) || 1)),
+        };
+      }
+    }
+  }
+
+  return {
+    version: 1,
+    credits: typeof raw.credits === "number" && isFinite(raw.credits) ? Math.max(0, Math.floor(raw.credits)) : base.credits,
+    unlockedCars: unlocked,
+    upgrades,
+    lastCarId: CAR_DEFS.some((c) => c.id === raw.lastCarId) ? raw.lastCarId : base.lastCarId,
+    lastColorIdx: typeof raw.lastColorIdx === "number" ? Math.max(0, Math.floor(raw.lastColorIdx)) : 0,
+    bestLaps: raw.bestLaps && typeof raw.bestLaps === "object" ? raw.bestLaps : {},
+    bestPositions: raw.bestPositions && typeof raw.bestPositions === "object" ? raw.bestPositions : {},
+    settings: { ...base.settings, ...(raw.settings && typeof raw.settings === "object" ? raw.settings : {}) },
+  };
+}
 
 function loadSave() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) return normalizeSave(JSON.parse(raw));
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy) {
+      const parsed = JSON.parse(legacy);
+      const migrated = normalizeSave({ ...parsed, credits: 15000 });
+      writeSave(migrated);
+      return migrated;
+    }
   } catch (_) {}
-  return { credits: 50000, bestLaps: {} };
+  const fresh = defaultSave();
+  writeSave(fresh);
+  return fresh;
 }
 
 function writeSave(save) {
   try {
+    save.version = 1;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
   } catch (_) {}
+}
+
+function encodeSaveCode(save) {
+  const json = JSON.stringify(save);
+  return btoa(unescape(encodeURIComponent(json)));
+}
+
+function decodeSaveCode(code) {
+  const clean = (code || "").trim();
+  if (!clean) throw new Error("存檔碼為空");
+  const json = decodeURIComponent(escape(atob(clean)));
+  const parsed = JSON.parse(json);
+  if (!parsed || typeof parsed !== "object" || parsed.version !== 1) {
+    throw new Error("無效的存檔碼格式或版本");
+  }
+  return normalizeSave(parsed);
 }
 
 class PixelTurismoApp {
@@ -28,10 +121,11 @@ class PixelTurismoApp {
     this.audio = new RetroAudio();
     this.save = loadSave();
 
-    this.state = "TITLE"; // TITLE | GARAGE | TRACKS | RACING | PAUSED | RESULTS
+    this.state = "TITLE"; // TITLE | GARAGE | TRACKS | RACING | FINISH_CINEMA | PAUSED | RESULTS
     this.raceMode = "GRAND_PRIX"; // GRAND_PRIX | TIME_TRIAL
-    this.selectedCarIdx = 0; // Starts on R34 GT-R
-    this.selectedColorIdx = 0;
+    const savedCarIdx = CAR_DEFS.findIndex((c) => c.id === this.save.lastCarId);
+    this.selectedCarIdx = savedCarIdx >= 0 ? savedCarIdx : 2; // Default Supra A80 (0 Cr starter)
+    this.selectedColorIdx = this.save.lastColorIdx || 0;
     this.selectedTrackIdx = 0; // Suzuka
     this.lapCount = 3;
     this.aiDifficulty = 1.03;
@@ -48,12 +142,13 @@ class PixelTurismoApp {
     this.titleShowcasePos = 0;
 
     this.keys = {};
-    this.touchMode = "auto"; // "auto" | "on" | "off"
+    this.touchMode = this.save.settings.touchMode || "auto";
+    this.steerSensitivity = this.save.settings.steerSensitivity ?? 1.0;
     this.touchDetected =
       window.matchMedia("(pointer: coarse)").matches ||
       (navigator.maxTouchPoints || 0) > 0;
     this.touchState = { steer: 0, gas: false, brake: false, boost: false };
-    this.camMode = 0; // 0: Chase Near, 1: Chase Far, 2: Hood, 3: Cockpit
+    this.camMode = this.save.settings.camMode || 0;
     this.camNames = ["CHASE", "FAR CHASE", "HOOD", "COCKPIT"];
     this.camPos = [0, 5, -10];
     this.camTarget = [0, 1, 0];
@@ -74,6 +169,7 @@ class PixelTurismoApp {
     this.tachoCanvas = document.getElementById("tachoCanvas");
     this.tachoCtx = this.tachoCanvas.getContext("2d");
 
+    this._applySavedSettings();
     this._bindUI();
     this._bindInputs();
     this._populateGarage();
@@ -82,6 +178,30 @@ class PixelTurismoApp {
 
     this.lastFrameTime = performance.now();
     requestAnimationFrame((t) => this._loop(t));
+  }
+
+  _applySavedSettings() {
+    const s = this.save.settings;
+    const [w, h] = (s.resolution || "640x400").split("x").map(Number);
+    if (w && h) this.renderer.setResolution(w, h);
+    this.renderer.ps1Snap = s.ps1Snap !== false;
+    this.renderer.dither = s.dither !== false;
+    this.renderer.scanlines = s.scanlines !== false;
+    this.audio.setMuted(!!s.muted);
+    this.touchMode = s.touchMode || "auto";
+    this.steerSensitivity = typeof s.steerSensitivity === "number" ? s.steerSensitivity : 1.0;
+    this.camMode = (s.camMode || 0) % this.camNames.length;
+
+    document.getElementById("set-res").value = s.resolution || "640x400";
+    document.getElementById("set-snap").checked = this.renderer.ps1Snap;
+    document.getElementById("set-dither").checked = this.renderer.dither;
+    document.getElementById("set-scanlines").checked = this.renderer.scanlines;
+    document.getElementById("set-mute").checked = !!s.muted;
+    document.getElementById("set-touch").value = this.touchMode;
+    document.getElementById("set-sens").value = String(this.steerSensitivity);
+    document.getElementById("set-sens-val").textContent = `${this.steerSensitivity.toFixed(2)}×`;
+    document.getElementById("btn-mute-hud").textContent = s.muted ? "🔇" : "🔊";
+    document.getElementById("cam-label").textContent = this.camNames[this.camMode];
   }
 
   _buildTurntableStage() {
@@ -155,11 +275,65 @@ class PixelTurismoApp {
 
     document.getElementById("btn-settings").onclick = () => {
       unlockAudio();
+      this._settingsReturnState = this.state;
+      document.getElementById("save-status-msg").textContent = "";
       this._showScreen("SETTINGS");
     };
 
+    document.getElementById("btn-garage-backup").onclick = () => {
+      unlockAudio();
+      this._settingsReturnState = "GARAGE";
+      document.getElementById("save-status-msg").textContent = "";
+      this._showScreen("SETTINGS");
+    };
+
+    document.getElementById("set-sens").oninput = (e) => {
+      const val = Number(e.target.value);
+      document.getElementById("set-sens-val").textContent = `${val.toFixed(2)}×`;
+    };
+
+    document.getElementById("btn-export-save").onclick = async () => {
+      const code = encodeSaveCode(this.save);
+      const box = document.getElementById("save-code-input");
+      box.value = code;
+      box.select();
+      let copied = false;
+      try {
+        if (navigator.clipboard) {
+          await navigator.clipboard.writeText(code);
+          copied = true;
+        }
+      } catch (_) {}
+      const msg = document.getElementById("save-status-msg");
+      msg.style.color = "#69f0ae";
+      msg.textContent = copied ? "✅ 已匯出並複製存檔碼到剪貼簿！" : "✅ 已產生存檔碼，請手動複製上方文字！";
+    };
+
+    document.getElementById("btn-import-save").onclick = () => {
+      const box = document.getElementById("save-code-input");
+      const msg = document.getElementById("save-status-msg");
+      try {
+        const imported = decodeSaveCode(box.value);
+        this.save = imported;
+        writeSave(this.save);
+        this._applySavedSettings();
+        const savedCarIdx = CAR_DEFS.findIndex((c) => c.id === this.save.lastCarId);
+        this.selectedCarIdx = savedCarIdx >= 0 ? savedCarIdx : 2;
+        this.selectedColorIdx = this.save.lastColorIdx || 0;
+        this._populateGarage();
+        this._populateTracks();
+        this._syncTouchVisibility();
+        msg.style.color = "#69f0ae";
+        msg.textContent = `✅ 存檔匯入成功！(CR ${this.save.credits.toLocaleString()} · 已解鎖 ${this.save.unlockedCars.length}/15 車)`;
+      } catch (err) {
+        msg.style.color = "#ff6b78";
+        msg.textContent = `❌ 匯入失敗：${err.message}`;
+      }
+    };
+
     document.getElementById("btn-settings-close").onclick = () => {
-      const [w, h] = document.getElementById("set-res").value.split("x").map(Number);
+      const resVal = document.getElementById("set-res").value;
+      const [w, h] = resVal.split("x").map(Number);
       this.renderer.setResolution(w, h);
       this.renderer.ps1Snap = document.getElementById("set-snap").checked;
       this.renderer.dither = document.getElementById("set-dither").checked;
@@ -168,8 +342,22 @@ class PixelTurismoApp {
       this.audio.setMuted(muted);
       document.getElementById("btn-mute-hud").textContent = muted ? "🔇" : "🔊";
       this.touchMode = document.getElementById("set-touch").value;
+      this.steerSensitivity = Number(document.getElementById("set-sens").value) || 1.0;
+
+      this.save.settings = {
+        ...this.save.settings,
+        resolution: resVal,
+        ps1Snap: this.renderer.ps1Snap,
+        dither: this.renderer.dither,
+        scanlines: this.renderer.scanlines,
+        muted,
+        touchMode: this.touchMode,
+        steerSensitivity: this.steerSensitivity,
+        camMode: this.camMode,
+      };
+      writeSave(this.save);
       this._syncTouchVisibility();
-      this._showScreen(this.state === "TITLE" ? "TITLE" : "GARAGE");
+      this._showScreen(this._settingsReturnState === "GARAGE" ? "GARAGE" : "TITLE");
     };
 
     document.getElementById("btn-garage-back").onclick = () => {
@@ -177,7 +365,25 @@ class PixelTurismoApp {
       this._showScreen("TITLE");
     };
 
+    document.getElementById("btn-buy-car").onclick = () => {
+      const car = CAR_DEFS[this.selectedCarIdx];
+      if (this.save.unlockedCars.includes(car.id)) return;
+      if (this.save.credits < car.price) return;
+      this.save.credits -= car.price;
+      this.save.unlockedCars.push(car.id);
+      this.save.lastCarId = car.id;
+      this.save.lastColorIdx = this.selectedColorIdx;
+      writeSave(this.save);
+      this.audio.playBeep(880, 0.25);
+      this._populateGarage();
+    };
+
     document.getElementById("btn-select-car-next").onclick = () => {
+      const car = CAR_DEFS[this.selectedCarIdx];
+      if (!this.save.unlockedCars.includes(car.id)) return;
+      this.save.lastCarId = car.id;
+      this.save.lastColorIdx = this.selectedColorIdx;
+      writeSave(this.save);
       this.state = "TRACKS";
       this._populateTracks();
       this._showScreen("TRACKS");
@@ -237,6 +443,8 @@ class PixelTurismoApp {
     document.getElementById("btn-mute-hud").onclick = () => {
       const m = !this.audio.muted;
       this.audio.setMuted(m);
+      this.save.settings.muted = m;
+      writeSave(this.save);
       document.getElementById("set-mute").checked = m;
       document.getElementById("btn-mute-hud").textContent = m ? "🔇" : "🔊";
       document.activeElement?.blur?.();
@@ -407,19 +615,34 @@ class PixelTurismoApp {
     const list = document.getElementById("car-list");
     list.innerHTML = "";
     CAR_DEFS.forEach((car, idx) => {
+      const unlocked = this.save.unlockedCars.includes(car.id);
+      const tuned = getTunedCarStats(car, this.save.upgrades[car.id]);
       const item = document.createElement("div");
-      item.className = "car-item" + (car.isF12026 ? " f1-special" : "");
+      item.className =
+        "car-item" +
+        (car.isF12026 ? " f1-special" : "") +
+        (!unlocked ? " locked" : "");
       item.dataset.idx = idx;
+      const tagTxt = unlocked
+        ? car.isF12026
+          ? "2026 F1"
+          : car.drivetrain
+        : `🔒 ${car.price.toLocaleString()} Cr`;
       item.innerHTML = `
         <div>
           <div class="car-item-title">#${String(idx + 1).padStart(2, "0")} ${car.zhName}</div>
-          <div class="car-item-sub">${car.name} · ${car.actualHP} PS</div>
+          <div class="car-item-sub">${car.name} · ${tuned.actualPS} PS</div>
         </div>
-        <span class="car-item-tag">${car.isF12026 ? "2026 F1" : car.drivetrain}</span>
+        <span class="car-item-tag${!unlocked ? " locked" : ""}">${tagTxt}</span>
       `;
       item.onclick = () => {
         this.selectedCarIdx = idx;
         this.selectedColorIdx = 0;
+        if (this.save.unlockedCars.includes(car.id)) {
+          this.save.lastCarId = car.id;
+          this.save.lastColorIdx = 0;
+          writeSave(this.save);
+        }
         this._renderGarageSelection();
       };
       list.appendChild(item);
@@ -430,6 +653,9 @@ class PixelTurismoApp {
   _renderGarageSelection() {
     document.getElementById("credits-display").textContent = `CR ${this.save.credits.toLocaleString()}`;
     const car = CAR_DEFS[this.selectedCarIdx];
+    const unlocked = this.save.unlockedCars.includes(car.id);
+    const upgrades = { ...defaultUpgrades(), ...(this.save.upgrades[car.id] || {}) };
+    const tuned = getTunedCarStats(car, upgrades);
 
     document.querySelectorAll(".car-item").forEach((el, i) => {
       el.classList.toggle("selected", i === this.selectedCarIdx);
@@ -441,13 +667,17 @@ class PixelTurismoApp {
     document.getElementById("spec-en-name").textContent = car.name;
     document.getElementById("spec-desc").textContent = car.description;
 
-    document.getElementById("stat-hp").textContent = `${car.actualHP} PS`;
+    document.getElementById("stat-hp").textContent =
+      tuned.actualPS > car.actualHP ? `${tuned.actualPS} PS (+${tuned.actualPS - car.actualHP})` : `${car.actualHP} PS`;
     document.getElementById("stat-weight").textContent = `${car.weightKg} kg`;
     document.getElementById("stat-drive").textContent = car.drivetrain;
-    document.getElementById("stat-top").textContent = `${car.topSpeedKmh} km/h`;
+    document.getElementById("stat-top").textContent =
+      tuned.topSpeedKmh > car.topSpeedKmh ? `${tuned.topSpeedKmh} km/h (+${tuned.topSpeedKmh - car.topSpeedKmh})` : `${car.topSpeedKmh} km/h`;
 
-    document.getElementById("bar-accel").style.width = `${Math.min(100, (car.physics.accel / 35) * 100)}%`;
-    document.getElementById("bar-grip").style.width = `${Math.min(100, (car.physics.grip / 1.75) * 100)}%`;
+    document.getElementById("bar-accel").style.width = `${Math.min(100, (tuned.physics.accel / 44) * 100)}%`;
+    document.getElementById("bar-speed").style.width = `${Math.min(100, (tuned.topSpeedKmh / 435) * 100)}%`;
+    document.getElementById("bar-brake").style.width = `${Math.min(100, (tuned.physics.brakePower / 76) * 100)}%`;
+    document.getElementById("bar-grip").style.width = `${Math.min(100, (tuned.physics.grip / 2.15) * 100)}%`;
     document.getElementById("bar-aero").style.width = `${Math.min(100, (car.physics.downforce / 1.35) * 100)}%`;
 
     document.getElementById("f1-2026-note").classList.toggle("hidden", !car.isF12026);
@@ -461,11 +691,65 @@ class PixelTurismoApp {
       sw.title = col.name;
       sw.onclick = () => {
         this.selectedColorIdx = cIdx;
+        if (this.save.unlockedCars.includes(car.id)) {
+          this.save.lastColorIdx = cIdx;
+          writeSave(this.save);
+        }
         this._renderGarageSelection();
       };
       swatches.appendChild(sw);
     });
     document.getElementById("color-name").textContent = car.colors[this.selectedColorIdx % car.colors.length].name;
+
+    // Tuning Panel & Buy / Select Buttons
+    const tuningEl = document.getElementById("tuning-panel");
+    const buyBtn = document.getElementById("btn-buy-car");
+    const nextBtn = document.getElementById("btn-select-car-next");
+
+    if (!unlocked) {
+      tuningEl.innerHTML = `<div class="tuning-title">🔒 購買解鎖後即可進行 4 項性能改裝 (倍率 ${car.tuneMult || 1}×)</div>`;
+      buyBtn.classList.remove("hidden");
+      nextBtn.classList.add("hidden");
+      const canAfford = this.save.credits >= car.price;
+      buyBtn.disabled = !canAfford;
+      buyBtn.textContent = canAfford
+        ? `🔓 購買解鎖 (${car.price.toLocaleString()} Cr)`
+        : `🔒 積分不足 (需 ${car.price.toLocaleString()} Cr)`;
+    } else {
+      buyBtn.classList.add("hidden");
+      nextBtn.classList.remove("hidden");
+      tuningEl.innerHTML = `<div class="tuning-title">🔧 性能改裝 TUNING (倍率 ${car.tuneMult || 1}×)</div>`;
+      UPGRADE_PARTS.forEach((part) => {
+        const lv = upgrades[part.key];
+        const cost = getUpgradeCost(car, lv);
+        const row = document.createElement("div");
+        row.className = "tune-row";
+
+        let pipsHtml = "";
+        for (let i = 1; i <= 5; i++) {
+          pipsHtml += `<span class="tune-pip${i <= lv ? " on" : ""}"></span>`;
+        }
+        const canBuy = lv < 5 && this.save.credits >= cost;
+        row.innerHTML = `
+          <div class="tune-name">${part.label} <small>(${part.hint} Lv.${lv})</small></div>
+          <div class="tune-pips">${pipsHtml}</div>
+          <button class="tune-btn"${lv >= 5 || !canBuy ? " disabled" : ""}>
+            ${lv >= 5 ? "MAX Lv.5" : `Lv.${lv + 1} · ${cost.toLocaleString()}`}
+          </button>
+        `;
+        const btn = row.querySelector(".tune-btn");
+        btn.onclick = () => {
+          if (lv >= 5 || this.save.credits < cost) return;
+          this.save.credits -= cost;
+          if (!this.save.upgrades[car.id]) this.save.upgrades[car.id] = defaultUpgrades();
+          this.save.upgrades[car.id][part.key] = lv + 1;
+          writeSave(this.save);
+          this.audio.playBeep(760, 0.14);
+          this._populateGarage();
+        };
+        tuningEl.appendChild(row);
+      });
+    }
   }
 
   _populateTracks() {
@@ -486,14 +770,16 @@ class PixelTurismoApp {
       card.className = "track-card" + (idx === this.selectedTrackIdx ? " selected" : "");
       const svg = this._buildTrackSVG(tr);
       const best = this.save.bestLaps[tr.id];
+      const bestPos = this.save.bestPositions[tr.id];
       const bestTxt = best ? `BEST: ${formatTime(best.time)} (${best.car})` : "BEST: --:--.---";
+      const posTxt = bestPos ? ` · 🏆 P${bestPos}` : "";
       card.innerHTML = `
         <div class="track-svg-wrap">${svg}</div>
         <h3>${tr.zhName}</h3>
         <div class="track-en">${tr.country} · ${tr.name}</div>
         <div class="track-meta">${tr.realLength} · ${tr.corners} 彎 · ${tr.difficulty}</div>
         <div class="track-desc">${tr.description}</div>
-        <div class="track-best">${bestTxt}</div>
+        <div class="track-best">${bestTxt}${posTxt}</div>
       `;
       card.onclick = () => {
         this.selectedTrackIdx = idx;
@@ -545,6 +831,7 @@ class PixelTurismoApp {
     const playerDef = CAR_DEFS[this.selectedCarIdx];
     const totalGrid = this.raceMode === "TIME_TRIAL" ? 1 : 1 + this.aiCount;
     const playerCar = new CarEntity(playerDef, this.selectedColorIdx, true, totalGrid - 1);
+    playerCar.tunedPhysics = getTunedCarStats(playerDef, this.save.upgrades[playerDef.id]).physics;
 
     if (this.raceMode === "TIME_TRIAL") {
       playerCar.placeOnGrid(this.trackInstance.spline, 0, 1);
@@ -625,6 +912,8 @@ class PixelTurismoApp {
   _cycleCamera() {
     this.camMode = (this.camMode + 1) % this.camNames.length;
     document.getElementById("cam-label").textContent = this.camNames[this.camMode];
+    this.save.settings.camMode = this.camMode;
+    writeSave(this.save);
     if (document.activeElement && document.activeElement.blur) {
       document.activeElement.blur();
     }
@@ -659,7 +948,7 @@ class PixelTurismoApp {
     let steer = this.touchState.steer || 0;
     if (this.keys["KeyA"] || this.keys["ArrowLeft"]) steer += 1;
     if (this.keys["KeyD"] || this.keys["ArrowRight"]) steer -= 1;
-    steer = Math.max(-1, Math.min(1, steer));
+    steer = Math.max(-1, Math.min(1, steer * this.steerSensitivity));
     const space = !!(this.keys["Space"] || this.touchState.boost);
     return {
       throttle,
@@ -810,11 +1099,15 @@ class PixelTurismoApp {
           const trackId = this.trackInstance.def.id;
           const pBest = car.bestLapTime;
           if (isFinite(pBest)) {
-            const prev = this.save.bestLaps[trackId];
-            if (!prev || pBest < prev.time) {
-              this.save.bestLaps[trackId] = { time: pBest, car: car.def.zhName };
-              writeSave(this.save);
+            const prev = this.save.bestLaps[trackId] || { time: Infinity, car: "", byCar: {} };
+            const byCar = { ...(prev.byCar || {}) };
+            if (!byCar[car.def.id] || pBest < byCar[car.def.id]) byCar[car.def.id] = pBest;
+            if (!prev.time || pBest < prev.time) {
+              this.save.bestLaps[trackId] = { time: pBest, car: car.def.zhName, byCar };
+            } else {
+              this.save.bestLaps[trackId] = { ...prev, byCar };
             }
+            writeSave(this.save);
           }
           const banner = document.getElementById("race-banner");
           banner.textContent = `LAP ${car.lap} · BEST ${formatTime(car.bestLapTime)}`;
@@ -867,25 +1160,53 @@ class PixelTurismoApp {
 
     const trackId = this.trackInstance.def.id;
     const pBest = this.playerCar.bestLapTime;
+    const prevRecord = this.save.bestLaps[trackId];
+    const prevOverallBest = prevRecord ? prevRecord.time : Infinity;
+    const wasNewBestLap = isFinite(pBest) && pBest < prevOverallBest;
+
     if (isFinite(pBest)) {
-      const prev = this.save.bestLaps[trackId];
-      if (!prev || pBest < prev.time) {
-        this.save.bestLaps[trackId] = { time: pBest, car: this.playerCar.def.zhName };
+      const byCar = { ...(prevRecord?.byCar || {}) };
+      if (!byCar[this.playerCar.def.id] || pBest < byCar[this.playerCar.def.id]) {
+        byCar[this.playerCar.def.id] = pBest;
       }
+      this.save.bestLaps[trackId] = wasNewBestLap
+        ? { time: pBest, car: this.playerCar.def.zhName, byCar }
+        : { ...(prevRecord || { time: pBest, car: this.playerCar.def.zhName }), byCar };
     }
 
     const sorted = this._getStandings();
     const pos = sorted.indexOf(this.playerCar) + 1;
-    const prizeMap = [30000, 20000, 14000, 10000, 7500, 5500, 4000, 3000, 2500, 2000, 1500];
-    const reward = this.raceMode === "TIME_TRIAL" ? 5000 : prizeMap[pos - 1] || 1500;
+    const prevBestPos = this.save.bestPositions[trackId];
+    if (!prevBestPos || pos < prevBestPos) {
+      this.save.bestPositions[trackId] = pos;
+    }
+
+    // Grand Prix Prize Settlement (25,000 Cr base + bonuses)
+    const posPrize = pos === 1 ? 25000 : pos === 2 ? 17500 : pos === 3 ? 12500 : 6000;
+    const lapBonus = wasNewBestLap ? 8000 : 0;
+    const cleanBonus = this.playerCar.collisionCount === 0 ? 4000 : 0;
+    const reward = posPrize + lapBonus + cleanBonus;
+
     this.save.credits += reward;
     writeSave(this.save);
 
     const trophies = ["🏆 1ST PLACE — CHAMPION!", "🥈 2ND PLACE!", "🥉 3RD PLACE — PODIUM!"];
-    const finishTitle = this.raceMode === "TIME_TRIAL" ? "⏱ TIME TRIAL COMPLETE" : trophies[pos - 1] || `🏁 FINISHED P${pos}`;
+    const finishTitle = trophies[pos - 1] || `🏁 FINISHED P${pos}`;
     document.getElementById("results-trophy").textContent = finishTitle;
     document.getElementById("results-track-title").textContent = `${this.trackInstance.def.zhName} — ${this.lapCount} LAPS`;
-    document.getElementById("results-reward").textContent = `+ CR ${reward.toLocaleString()} (TOTAL CR ${this.save.credits.toLocaleString()})`;
+
+    document.getElementById("results-breakdown").innerHTML = `
+      <div class="rb-row"><span>完賽名次獎金 (第 ${pos} 名)</span><b>+${posPrize.toLocaleString()} Cr</b></div>
+      <div class="rb-row ${lapBonus > 0 ? "bonus" : "muted"}">
+        <span>${lapBonus > 0 ? "⚡ 打破賽道個人最快圈速！" : "賽道最快圈速獎勵（未破紀錄）"}</span>
+        <b>${lapBonus > 0 ? `+${lapBonus.toLocaleString()} Cr` : "+0 Cr"}</b>
+      </div>
+      <div class="rb-row ${cleanBonus > 0 ? "bonus" : "muted"}">
+        <span>${cleanBonus > 0 ? "✨ 零碰撞乾淨完賽獎勵！" : `零碰撞獎勵（本場碰撞 ${this.playerCar.collisionCount} 次）`}</span>
+        <b>${cleanBonus > 0 ? `+${cleanBonus.toLocaleString()} Cr` : "+0 Cr"}</b>
+      </div>
+    `;
+    document.getElementById("results-reward").textContent = `總獲得 +${reward.toLocaleString()} Cr ｜ 最新餘額：${this.save.credits.toLocaleString()} Cr`;
 
     const tbody = document.getElementById("results-tbody");
     tbody.innerHTML = "";

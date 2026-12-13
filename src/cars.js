@@ -5,9 +5,57 @@ function hexToRgb(hex) {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
+export const UPGRADE_BASE_COSTS = [0, 5000, 10000, 18000, 30000]; // index 1 = Lv.1->Lv.2, ..., 4 = Lv.4->Lv.5
+
+export const UPGRADE_PARTS = [
+  { key: "engine", label: "引擎 ENGINE", hint: "極速" },
+  { key: "drivetrain", label: "傳動/渦輪 DRIVETRAIN", hint: "加速" },
+  { key: "brakes", label: "煞車 BRAKES", hint: "制動" },
+  { key: "tires", label: "輪胎懸掛 TIRES & GRIP", hint: "抓地" },
+];
+
+export function defaultUpgrades() {
+  return { engine: 1, drivetrain: 1, brakes: 1, tires: 1 };
+}
+
+export function getUpgradeCost(carDef, currentLevel) {
+  if (currentLevel >= 5) return 0;
+  const base = UPGRADE_BASE_COSTS[currentLevel] || 30000;
+  return Math.round(base * (carDef.tuneMult || 1));
+}
+
+export function getTunedCarStats(carDef, upgrades = null) {
+  const u = { ...defaultUpgrades(), ...(upgrades || {}) };
+  const engLv = Math.max(1, Math.min(5, u.engine)) - 1;
+  const drvLv = Math.max(1, Math.min(5, u.drivetrain)) - 1;
+  const brkLv = Math.max(1, Math.min(5, u.brakes)) - 1;
+  const tirLv = Math.max(1, Math.min(5, u.tires)) - 1;
+
+  const topMult = 1 + engLv * 0.04;      // up to +16%
+  const accelMult = 1 + drvLv * 0.07;    // up to +28%
+  const brakeMult = 1 + brkLv * 0.08;    // up to +32%
+  const gripMult = 1 + tirLv * 0.055;    // up to +22%
+  const steerMult = 1 + tirLv * 0.05;    // up to +20%
+
+  return {
+    actualPS: Math.round(carDef.actualHP * (1 + engLv * 0.05 + drvLv * 0.03)),
+    topSpeedKmh: Math.round(carDef.topSpeedKmh * topMult),
+    physics: {
+      ...carDef.physics,
+      topSpeedMs: carDef.physics.topSpeedMs * topMult,
+      accel: carDef.physics.accel * accelMult,
+      brakePower: carDef.physics.brakePower * brakeMult,
+      grip: carDef.physics.grip * gripMult,
+      steerResponse: steerMult,
+    },
+  };
+}
+
 export const CAR_DEFS = [
   {
     id: "r34_gtr",
+    price: 45000,
+    tuneMult: 1.5,
     name: "Nissan Skyline GT-R V-Spec II",
     zhName: "日產 Skyline GT-R (BNR34)",
     year: 2002,
@@ -41,6 +89,8 @@ export const CAR_DEFS = [
   },
   {
     id: "r35_nismo",
+    price: 130000,
+    tuneMult: 2,
     name: "Nissan GT-R NISMO",
     zhName: "日產 GT-R NISMO (R35)",
     year: 2024,
@@ -75,6 +125,8 @@ export const CAR_DEFS = [
   },
   {
     id: "supra_a80",
+    price: 0,
+    tuneMult: 1,
     name: "Toyota Supra RZ",
     zhName: "豐田 Supra RZ (A80)",
     year: 1997,
@@ -107,6 +159,8 @@ export const CAR_DEFS = [
   },
   {
     id: "nsx_r",
+    price: 45000,
+    tuneMult: 1.5,
     name: "Honda NSX Type R",
     zhName: "本田 NSX Type R (NA2)",
     year: 2002,
@@ -140,6 +194,8 @@ export const CAR_DEFS = [
   },
   {
     id: "rx7_fd",
+    price: 0,
+    tuneMult: 1,
     name: "Mazda RX-7 Spirit R",
     zhName: "萬事得 RX-7 Spirit R (FD3S)",
     year: 2002,
@@ -172,6 +228,8 @@ export const CAR_DEFS = [
   },
   {
     id: "subaru_22b",
+    price: 0,
+    tuneMult: 1,
     name: "Subaru Impreza 22B-STI",
     zhName: "富士 Impreza 22B STI",
     year: 1998,
@@ -204,6 +262,8 @@ export const CAR_DEFS = [
   },
   {
     id: "evo6_tme",
+    price: 0,
+    tuneMult: 1,
     name: "Mitsubishi Lancer Evo VI T.M.E.",
     zhName: "三菱 Lancer Evo VI (CP9A)",
     year: 2000,
@@ -237,6 +297,8 @@ export const CAR_DEFS = [
   },
   {
     id: "porsche_gt3rs",
+    price: 130000,
+    tuneMult: 2,
     name: "Porsche 911 GT3 RS (992)",
     zhName: "保時捷 911 GT3 RS",
     year: 2023,
@@ -269,6 +331,8 @@ export const CAR_DEFS = [
   },
   {
     id: "ferrari_f40",
+    price: 130000,
+    tuneMult: 2,
     name: "Ferrari F40",
     zhName: "法拉利 F40",
     year: 1987,
@@ -300,6 +364,8 @@ export const CAR_DEFS = [
   },
   {
     id: "countach_qv",
+    price: 130000,
+    tuneMult: 2,
     name: "Lamborghini Countach LP5000 QV",
     zhName: "林寶堅尼 Countach QV",
     year: 1985,
@@ -332,6 +398,8 @@ export const CAR_DEFS = [
   },
   {
     id: "mclaren_f1_lm",
+    price: 130000,
+    tuneMult: 2,
     name: "McLaren F1 LM",
     zhName: "麥拿倫 F1 LM",
     year: 1995,
@@ -364,6 +432,8 @@ export const CAR_DEFS = [
   },
   {
     id: "viper_gts",
+    price: 45000,
+    tuneMult: 1.5,
     name: "Dodge Viper GTS",
     zhName: "道奇 Viper GTS (SR II)",
     year: 1996,
@@ -396,6 +466,8 @@ export const CAR_DEFS = [
   },
   {
     id: "ford_gt40",
+    price: 130000,
+    tuneMult: 2,
     name: "Ford GT40 Mk II",
     zhName: "福特 GT40 Mk II",
     year: 1966,
@@ -428,6 +500,8 @@ export const CAR_DEFS = [
   },
   {
     id: "toyota_gt_one",
+    price: 130000,
+    tuneMult: 2,
     name: "Toyota GT-One (TS020)",
     zhName: "豐田 GT-One TS020",
     year: 1999,
@@ -460,6 +534,8 @@ export const CAR_DEFS = [
   },
   {
     id: "f1_2026_proto",
+    price: 300000,
+    tuneMult: 3,
     name: "Apex-26 F1 Prototype (2026 Spec)",
     zhName: "2026年F1原型車 (Apex-26)",
     year: 2026,

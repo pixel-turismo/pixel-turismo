@@ -7,7 +7,7 @@
   <title>www.pixel-turismo.com</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="apple-touch-icon" href="assets/logo.svg" />
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -52,7 +52,10 @@
       <div class="topbar">
         <button id="btn-garage-back" class="gt-btn small">◀ 返回</button>
         <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />GARAGE &amp; DEALERSHIP // 15 輛傳奇車庫</div>
-        <div id="credits-display" class="credits-pill">CR 50,000</div>
+        <div class="topbar-right-group">
+          <button id="btn-garage-backup" class="gt-btn small">💾 存檔備份</button>
+          <div id="credits-display" class="credits-pill">CR 15,000</div>
+        </div>
       </div>
 
       <div class="garage-layout">
@@ -84,14 +87,19 @@
 
           <div class="stat-bars">
             <div class="bar-row"><span>加速 ACCEL</span><div class="bar-track"><div id="bar-accel" class="bar-fill"></div></div></div>
+            <div class="bar-row"><span>極速 SPEED</span><div class="bar-track"><div id="bar-speed" class="bar-fill"></div></div></div>
+            <div class="bar-row"><span>制動 BRAKE</span><div class="bar-track"><div id="bar-brake" class="bar-fill"></div></div></div>
             <div class="bar-row"><span>抓地 GRIP</span><div class="bar-track"><div id="bar-grip" class="bar-fill"></div></div></div>
             <div class="bar-row"><span>下壓 AERO</span><div class="bar-track"><div id="bar-aero" class="bar-fill"></div></div></div>
           </div>
+
+          <div id="tuning-panel" class="tuning-panel"></div>
 
           <div id="f1-2026-note" class="f1-note hidden">
             ⚡ <b>2026 FIA F1 新規原型車特性</b>：直道自動開啟 <b>X-MODE</b> 低風阻尾翼、進彎切換 <b>Z-MODE</b> 高下壓力，按住 <b>SPACE</b> 啟動 350kW <b>MOM 電能超車加速</b>！
           </div>
 
+          <button id="btn-buy-car" class="gt-btn buy-btn full hidden">🔓 購買解鎖</button>
           <button id="btn-select-car-next" class="gt-btn primary full">選擇此車並前往賽道 ▶</button>
         </div>
       </div>
@@ -175,6 +183,19 @@
             <option value="on">永遠顯示 (Always On)</option>
             <option value="off">關閉 (Off)</option>
           </select>
+        </div>
+        <div class="setting-row">
+          <label>轉向／搖桿靈敏度 <b id="set-sens-val">1.0×</b></label>
+          <input type="range" id="set-sens" min="0.6" max="1.5" step="0.05" value="1.0" />
+        </div>
+        <div class="save-backup-box">
+          <div class="save-backup-title">💾 本地存檔備份 (Base64 存檔碼)</div>
+          <textarea id="save-code-input" class="save-code-input" rows="3" placeholder="點擊『匯出存檔碼』產生字串，或貼上其他裝置的存檔碼後按『匯入存檔碼』..."></textarea>
+          <div class="save-backup-actions">
+            <button id="btn-export-save" class="gt-btn small" type="button">📤 匯出存檔碼</button>
+            <button id="btn-import-save" class="gt-btn small" type="button">📥 匯入存檔碼</button>
+          </div>
+          <div id="save-status-msg" class="save-status-msg"></div>
         </div>
         <button id="btn-settings-close" class="gt-btn primary full">儲存並返回</button>
       </div>
@@ -265,7 +286,8 @@
           </thead>
           <tbody id="results-tbody"></tbody>
         </table>
-        <div id="results-reward" class="results-reward">+ CR 15,000</div>
+        <div id="results-breakdown" class="results-breakdown"></div>
+        <div id="results-reward" class="results-reward">+ CR 25,000</div>
         <div class="results-actions">
           <button id="btn-res-retry" class="gt-btn primary">↻ 再賽一場</button>
           <button id="btn-res-tracks" class="gt-btn">🗺 更換賽道</button>
@@ -275,6 +297,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=3"></script>
+  <script type="module" src="src/main.js?v=5"></script>
 </body>
 </html>

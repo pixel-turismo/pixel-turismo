@@ -217,6 +217,12 @@ html, body, #app {
   color: #e6eefc;
 }
 
+.topbar-right-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .credits-pill {
   font-size: 13px;
   font-weight: 800;
@@ -273,6 +279,91 @@ html, body, #app {
   border-color: #1ae0f0;
   border-left: 4px solid #1ae0f0;
   background: rgba(14, 44, 58, 0.94);
+}
+
+.car-item.locked {
+  opacity: 0.78;
+}
+.car-item-tag.locked {
+  background: rgba(239, 59, 69, 0.16);
+  color: #ff8c94;
+}
+
+.tuning-panel {
+  border-top: 1px solid #2b3b5e;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tuning-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #ffd15c;
+}
+.tune-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 6px;
+  background: rgba(18, 26, 46, 0.78);
+  border: 1px solid #2d3e63;
+  padding: 5px 8px;
+}
+.tune-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: #dce6f7;
+}
+.tune-name small {
+  color: #8ea3c9;
+  font-weight: 400;
+}
+.tune-pips {
+  display: flex;
+  gap: 3px;
+}
+.tune-pip {
+  width: 8px;
+  height: 10px;
+  background: #1a253d;
+  border: 1px solid #3c5280;
+}
+.tune-pip.on {
+  background: #38e4ff;
+  border-color: #9bf3ff;
+}
+.tune-btn {
+  background: #1a3366;
+  border: 1px solid #4c7ad9;
+  color: #eef4ff;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 4px 7px;
+  cursor: pointer;
+  min-width: 82px;
+}
+.tune-btn:hover:not(:disabled) {
+  background: #274a91;
+  border-color: #82b4ff;
+}
+.tune-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.gt-btn.buy-btn {
+  border-color: #ffd15c;
+  border-left-color: #ffd15c;
+  background: linear-gradient(180deg, rgba(168, 122, 18, 0.92), rgba(105, 74, 10, 0.96));
+  color: #fff8df;
+  text-align: center;
+}
+.gt-btn.buy-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .car-item-title {
@@ -580,6 +671,66 @@ html, body, #app {
   border: 1px solid #485e8c;
   padding: 5px 8px;
   font-family: inherit;
+}
+
+.save-backup-box {
+  border-top: 1px solid #2b3b5e;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.save-backup-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #82b4ff;
+}
+.save-code-input {
+  width: 100%;
+  background: #080d18;
+  border: 1px solid #3c5280;
+  color: #dce6f7;
+  font-family: inherit;
+  font-size: 11px;
+  padding: 6px 8px;
+  resize: vertical;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.save-backup-actions {
+  display: flex;
+  gap: 8px;
+}
+.save-backup-actions .gt-btn {
+  flex: 1;
+  text-align: center;
+}
+.save-status-msg {
+  font-size: 11px;
+  color: #69f0ae;
+  min-height: 14px;
+}
+
+.results-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(16, 24, 42, 0.86);
+  border: 1px solid #354a75;
+  padding: 10px 14px;
+  font-size: 12px;
+}
+.rb-row {
+  display: flex;
+  justify-content: space-between;
+  color: #cfd9eb;
+}
+.rb-row.bonus {
+  color: #69f0ae;
+  font-weight: 700;
+}
+.rb-row.muted {
+  color: #7d8fb0;
 }
 
 /* IN-RACE HUD */
