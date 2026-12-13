@@ -10,7 +10,7 @@ import {
   getUpgradeCost,
 } from "./cars.js";
 import { CarEntity, computeAIInput, enforceTrackBounds, resolveCarCollisions, stepCarPhysics } from "./physics.js";
-import { RetroAudio } from "./audio.js";
+import { RetroAudio } from "./audio.js?v=8";
 import {
   LICENSE_TIERS,
   LICENSE_TESTS,
@@ -219,8 +219,8 @@ class PixelTurismoApp {
     this.renderer.dither = s.dither !== false;
     this.renderer.scanlines = s.scanlines !== false;
     const vol = typeof s.volume === "number" && isFinite(s.volume) ? Math.max(0, Math.min(1, s.volume)) : 0.75;
-    this.audio.setVolume(vol);
-    this.audio.setMuted(!!s.muted);
+    this.audio?.setVolume?.(vol);
+    this.audio?.setMuted?.(!!s.muted);
     this.touchMode = s.touchMode || "auto";
     this.steerSensitivity = typeof s.steerSensitivity === "number" ? s.steerSensitivity : 1.0;
     this.camMode = (s.camMode || 0) % this.camNames.length;
@@ -360,7 +360,7 @@ class PixelTurismoApp {
     document.getElementById("set-vol").oninput = (e) => {
       const pct = Number(e.target.value);
       document.getElementById("set-vol-val").textContent = `${pct}%`;
-      this.audio.setVolume(pct / 100);
+      this.audio?.setVolume?.(pct / 100);
     };
 
     document.getElementById("btn-export-save").onclick = async () => {
@@ -412,8 +412,8 @@ class PixelTurismoApp {
       this.renderer.scanlines = document.getElementById("set-scanlines").checked;
       const muted = document.getElementById("set-mute").checked;
       const vol = (Number(document.getElementById("set-vol").value) || 0) / 100;
-      this.audio.setVolume(vol);
-      this.audio.setMuted(muted);
+      this.audio?.setVolume?.(vol);
+      this.audio?.setMuted?.(muted);
       document.getElementById("btn-mute-hud").textContent = muted ? "🔇" : "🔊";
       this.touchMode = document.getElementById("set-touch").value;
       this.steerSensitivity = Number(document.getElementById("set-sens").value) || 1.0;
