@@ -11,6 +11,7 @@ import {
 } from "./cars.js";
 import { CarEntity, computeAIInput, enforceTrackBounds, resolveCarCollisions, stepCarPhysics } from "./physics.js";
 import { RetroAudio } from "./audio.js?v=9";
+import { IdleGuard } from "./idleGuard.js";
 import {
   LICENSE_TIERS,
   LICENSE_TESTS,
@@ -1260,7 +1261,39 @@ class PixelTurismoApp {
     };
   }
 
+  _initIdleGuard() {
+    if (this._idleGuard) return;
+    this._idleGuard = new IdleGuard({
+      idleMs: 3 * 60 * 1000,
+      onAudioMuteChange: async (muted) => {
+        if (typeof this.audio?.setMuted === "function") {
+          this.audio.setMuted(muted);
+        }
+        const ctx = this.audio?.ctx || this.audio?.audioCtx;
+        if (ctx) {
+          if (muted && ctx.state === "running") {
+            try { await ctx.suspend(); } catch (_) {}
+          } else if (!muted && ctx.state === "suspended") {
+            try { await ctx.resume(); } catch (_) {}
+          }
+        }
+      },
+      onIdleChange: ({ paused }) => {
+        if (!paused) {
+          this.lastFrameTime = performance.now();
+        }
+      }
+    });
+    this._idleGuard.start();
+  }
+
   _loop(now) {
+    this._initIdleGuard();
+    if (this._idleGuard?.shouldPause) {
+      this.lastFrameTime = now;
+      requestAnimationFrame((t) => this._loop(t));
+      return;
+    }
     const dt = Math.min(0.04, Math.max(0.001, (now - this.lastFrameTime) / 1000));
     this.lastFrameTime = now;
 
