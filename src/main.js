@@ -931,21 +931,32 @@ class PixelTurismoApp {
       const tierTests = LICENSE_TESTS.filter((t) => t.tier === tier.id);
       const cleared = tierTests.filter((t) => (MEDAL_RANK[this.save.licenses[t.id]?.medal] || 0) >= 1).length;
       const passed = hasPassedTier(this.save.licenses, tier.id);
+      if (!this.selectedLicenseTier) {
+        const firstIncomplete = LICENSE_TIERS.find((t) => !hasPassedTier(this.save.licenses, t.id));
+        this.selectedLicenseTier = firstIncomplete ? firstIncomplete.id : LICENSE_TIERS[0].id;
+      }
+      const isSelected = this.selectedLicenseTier === tier.id;
       const card = document.createElement("div");
-      card.className = "tier-summary-card" + (passed ? " passed" : "");
+      card.className = "tier-summary-card" + (passed ? " passed" : "") + (isSelected ? " active" : "");
+      card.style.cursor = "pointer";
       card.innerHTML = `
         <div class="tier-summary-head">
           <span class="tier-badge" style="color:${tier.badgeColor}">${tier.name} · ${tier.enName}</span>
           <span class="tier-status">${passed ? `✅ 已取得 (${cleared}/3)` : `挑戰中 ${cleared}/3`}</span>
         </div>
-        <div class="tier-unlock-info">🔓 ${tier.unlocksDesc}</div>
+        <div class="tier-unlock-info">${passed ? "🔓" : "🔒"} ${tier.unlocksDesc}</div>
       `;
+      card.onclick = () => {
+        this.selectedLicenseTier = tier.id;
+        if (this.audio?.ensureContext) this.audio.ensureContext();
+        this._renderLicenseCenter();
+      };
       tiersBar.appendChild(card);
-    });
+      });
 
-    const grid = document.getElementById("license-grid");
-    grid.innerHTML = "";
-    LICENSE_TESTS.forEach((test) => {
+      const grid = document.getElementById("license-grid");
+      grid.innerHTML = "";
+      LICENSE_TESTS.filter((test) => test.tier === this.selectedLicenseTier).forEach((test) => {
       const tier = tierMap.get(test.tier);
       const tr = TRACK_DEFS.find((t) => t.id === test.trackId);
       const car = CAR_DEFS.find((c) => c.id === test.carId);

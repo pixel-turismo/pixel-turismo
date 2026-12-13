@@ -1544,3 +1544,33 @@ html, body, #app {
     grid-template-columns: 1fr;
   }
 }
+
+/* LICENSE CENTER TABS REFINEMENT */
+.tier-summary-card {
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+  opacity: 0.72;
+}
+.tier-summary-card:hover {
+  opacity: 0.95;
+  transform: translateY(-1px);
+}
+.tier-summary-card.active {
+  opacity: 1;
+  border-color: #4da3ff !important;
+  background: linear-gradient(180deg, rgba(28, 54, 96, 0.95), rgba(14, 24, 44, 0.95)) !important;
+  box-shadow: 0 0 16px rgba(77, 163, 255, 0.28);
+}
+.license-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+.license-card {
+  padding: 18px;
+  gap: 10px;
+}
+@media (max-width: 900px) {
+  .license-grid {
+    grid-template-columns: 1fr;
+  }
+}
