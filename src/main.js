@@ -949,7 +949,7 @@ class PixelTurismoApp {
       card.onclick = () => {
         this.selectedLicenseTier = tier.id;
         if (this.audio?.ensureContext) this.audio.ensureContext();
-        this._renderLicenseCenter();
+        this._populateLicenseCenter();
       };
       tiersBar.appendChild(card);
       });
