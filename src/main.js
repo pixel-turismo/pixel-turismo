@@ -10,7 +10,7 @@ import {
   getUpgradeCost,
 } from "./cars.js";
 import { CarEntity, computeAIInput, enforceTrackBounds, resolveCarCollisions, stepCarPhysics } from "./physics.js";
-import { RetroAudio } from "./audio.js?v=8";
+import { RetroAudio } from "./audio.js?v=9";
 import {
   LICENSE_TIERS,
   LICENSE_TESTS,

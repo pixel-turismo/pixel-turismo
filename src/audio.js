@@ -66,11 +66,17 @@ export class RetroAudio {
 
     this.engineFilter = ctx.createBiquadFilter();
     this.engineFilter.type = "lowpass";
-    this.engineFilter.frequency.value = 550;
-    this.engineFilter.Q.value = 2.2;
+    this.engineFilter.frequency.value = 320;
+    this.engineFilter.Q.value = 1.2;
+
+    // +6 dB low-shelf warmth at 120 Hz for deep exhaust body
+    this.engineBassBoost = ctx.createBiquadFilter();
+    this.engineBassBoost.type = "lowshelf";
+    this.engineBassBoost.frequency.value = 120;
+    this.engineBassBoost.gain.value = 6;
 
     this.engineDrive = ctx.createWaveShaper();
-    this.engineDrive.curve = this._makeSaturationCurve(14);
+    this.engineDrive.curve = this._makeSaturationCurve(8);
     this.engineDrive.oversample = "2x";
 
     this.oscSub = ctx.createOscillator();
@@ -104,7 +110,8 @@ export class RetroAudio {
     this.gain3.connect(this.engineDrive);
 
     this.engineDrive.connect(this.engineFilter);
-    this.engineFilter.connect(this.engineGain);
+    this.engineFilter.connect(this.engineBassBoost);
+    this.engineBassBoost.connect(this.engineGain);
     this.engineGain.connect(this.masterGain);
 
     this.oscSub.start();
@@ -127,8 +134,8 @@ export class RetroAudio {
     this.screechSrc.loop = true;
     this.screechFilter = ctx.createBiquadFilter();
     this.screechFilter.type = "bandpass";
-    this.screechFilter.frequency.value = 1480;
-    this.screechFilter.Q.value = 4.2;
+    this.screechFilter.frequency.value = 1020;
+    this.screechFilter.Q.value = 1.9;
     this.screechGain = ctx.createGain();
     this.screechGain.gain.value = 0;
     this.screechSrc.connect(this.screechFilter);
@@ -172,26 +179,26 @@ export class RetroAudio {
   _getEngineProfile(engineType) {
     switch (engineType) {
       case "f1_2026":
-        return { baseFreq: 128, span: 3.3, h2: 1.5, h3: 2.0, sub: 0.2, metal: 0.26, cutMin: 560, cutSpan: 2800, q: 3.4 };
+        return { baseFreq: 54, span: 2.95, h2: 1.5, h3: 2.0, sub: 0.34, metal: 0.1, cutMin: 270, cutSpan: 680, q: 1.5 };
       case "rotary":
-        return { baseFreq: 94, span: 3.2, h2: 1.33, h3: 2.0, sub: 0.25, metal: 0.22, cutMin: 460, cutSpan: 2200, q: 2.8 };
+        return { baseFreq: 50, span: 2.9, h2: 1.33, h3: 2.0, sub: 0.38, metal: 0.08, cutMin: 260, cutSpan: 660, q: 1.4 };
       case "flat6_na":
       case "v6_na":
-        return { baseFreq: 76, span: 3.2, h2: 1.5, h3: 2.01, sub: 0.28, metal: 0.28, cutMin: 440, cutSpan: 2450, q: 3.0 };
+        return { baseFreq: 48, span: 2.85, h2: 1.5, h3: 2.0, sub: 0.42, metal: 0.09, cutMin: 255, cutSpan: 670, q: 1.35 };
       case "v12_na":
-        return { baseFreq: 84, span: 3.25, h2: 1.5, h3: 2.5, sub: 0.26, metal: 0.24, cutMin: 480, cutSpan: 2600, q: 2.9 };
+        return { baseFreq: 50, span: 2.9, h2: 1.5, h3: 2.0, sub: 0.4, metal: 0.09, cutMin: 260, cutSpan: 680, q: 1.35 };
       case "v10_na":
       case "v8_na":
-        return { baseFreq: 48, span: 3.1, h2: 1.5, h3: 1.25, sub: 0.56, metal: 0.14, cutMin: 280, cutSpan: 1750, q: 2.0 };
+        return { baseFreq: 40, span: 2.6, h2: 1.5, h3: 1.25, sub: 0.64, metal: 0.06, cutMin: 250, cutSpan: 560, q: 1.1 };
       case "boxer_turbo":
       case "i4_turbo":
-        return { baseFreq: 54, span: 3.0, h2: 1.48, h3: 1.98, sub: 0.48, metal: 0.12, cutMin: 310, cutSpan: 1850, q: 2.2 };
+        return { baseFreq: 43, span: 2.68, h2: 1.48, h3: 1.98, sub: 0.56, metal: 0.06, cutMin: 250, cutSpan: 600, q: 1.2 };
       case "v8_turbo":
-        return { baseFreq: 60, span: 3.05, h2: 1.5, h3: 2.0, sub: 0.45, metal: 0.16, cutMin: 340, cutSpan: 2050, q: 2.4 };
+        return { baseFreq: 44, span: 2.75, h2: 1.5, h3: 2.0, sub: 0.54, metal: 0.07, cutMin: 250, cutSpan: 630, q: 1.25 };
       case "i6_turbo":
       case "v6_turbo":
       default:
-        return { baseFreq: 62, span: 3.05, h2: 1.5, h3: 2.0, sub: 0.4, metal: 0.15, cutMin: 340, cutSpan: 1950, q: 2.4 };
+        return { baseFreq: 45, span: 2.8, h2: 1.5, h3: 2.0, sub: 0.5, metal: 0.07, cutMin: 250, cutSpan: 640, q: 1.25 };
     }
   }
 
@@ -218,54 +225,55 @@ export class RetroAudio {
     const load = car.throttleInput ?? 0;
     const prof = this._getEngineProfile(car.def.engineType);
 
-    const freq = prof.baseFreq * (0.85 + rpmFrac * prof.span);
+    // Main engine pitch lowered ~35% (idle ~45-55 Hz, redline capped <= 220 Hz)
+    const freq = Math.min(220, prof.baseFreq * (0.88 + rpmFrac * prof.span));
     this.oscSub.frequency.setTargetAtTime(freq * 0.5, t, 0.02);
     this.osc1.frequency.setTargetAtTime(freq, t, 0.02);
     this.osc2.frequency.setTargetAtTime(freq * prof.h2, t, 0.02);
     this.osc3.frequency.setTargetAtTime(freq * prof.h3, t, 0.02);
 
     this.gainSub.gain.setTargetAtTime(prof.sub, t, 0.04);
-    this.gain3.gain.setTargetAtTime(prof.metal * (0.4 + 0.6 * rpmFrac), t, 0.04);
+    this.gain3.gain.setTargetAtTime(prof.metal * (0.35 + 0.65 * rpmFrac), t, 0.04);
 
-    // Cutoff opens sharply with both RPM and throttle load
-    const cutoff = prof.cutMin + rpmFrac * prof.cutSpan * (0.55 + load * 0.55);
+    // Tight low-pass cutoff (250 Hz idle up to 950 Hz redline) to remove harsh treble buzz
+    const cutoff = Math.min(950, prof.cutMin + rpmFrac * prof.cutSpan * (0.55 + load * 0.45));
     this.engineFilter.frequency.setTargetAtTime(cutoff, t, 0.025);
-    this.engineFilter.Q.setTargetAtTime(prof.q + load * 1.2, t, 0.04);
+    this.engineFilter.Q.setTargetAtTime(prof.q + load * 0.35, t, 0.04);
 
     const isCutting = t < this.shiftCutUntil;
-    const targetEngGain = isCutting ? 0.035 : (0.11 + rpmFrac * 0.13 + load * 0.075);
+    const targetEngGain = isCutting ? 0.04 : (0.14 + rpmFrac * 0.14 + load * 0.08);
     this.engineGain.gain.setTargetAtTime(targetEngGain, t, isCutting ? 0.01 : 0.028);
 
-    // Turbo spool whistle or 2026 F1 MGU-K electric whine
+    // Subtle Turbo spool whistle (<= 1,800 Hz & <= 15% of engine gain) or 2026 F1 MGU-K whine
     if (car.def.isF12026) {
-      const whineFreq = 640 + rpmFrac * 1500 + (car.momActive ? 480 : 0);
-      const whineVol = car.momActive ? 0.095 : 0.03 + rpmFrac * 0.025;
+      const whineFreq = Math.min(1800, 480 + rpmFrac * 950 + (car.momActive ? 260 : 0));
+      const whineVol = Math.min(targetEngGain * 0.15, car.momActive ? 0.032 : 0.012 + rpmFrac * 0.012);
       this.whineOsc.frequency.setTargetAtTime(whineFreq, t, 0.03);
       this.whineGain.gain.setTargetAtTime(whineVol, t, 0.03);
     } else if (car.def.engineType.includes("turbo") || car.def.engineType === "rotary") {
       const boost = Math.max(0, car.boostPressure || 0);
-      const whineFreq = 1150 + boost * 2450 + rpmFrac * 400;
-      const whineVol = boost > 0.15 ? (boost - 0.15) * 0.045 : 0;
+      const whineFreq = Math.min(1760, 680 + boost * 820 + rpmFrac * 180);
+      const whineVol = boost > 0.18 ? Math.min(targetEngGain * 0.13, (boost - 0.18) * 0.024) : 0;
       this.whineOsc.frequency.setTargetAtTime(whineFreq, t, 0.035);
       this.whineGain.gain.setTargetAtTime(whineVol, t, 0.035);
     } else {
       this.whineGain.gain.setTargetAtTime(0, t, 0.04);
     }
 
-    // Tire screech / gravel rumble / kerb buzz
+    // Tire scrub (Q 1.5-2.5, 900-1,200 Hz, gentle volume) / gravel rumble / kerb buzz
     const spd = Math.abs(car.speed);
     if (car.onGravel && spd > 5) {
-      this.screechFilter.frequency.setTargetAtTime(340 + Math.min(400, spd * 8), t, 0.03);
+      this.screechFilter.frequency.setTargetAtTime(320 + Math.min(360, spd * 7), t, 0.03);
       this.screechFilter.Q.setTargetAtTime(1.4, t, 0.03);
-      this.screechGain.gain.setTargetAtTime(Math.min(0.18, spd * 0.005), t, 0.03);
+      this.screechGain.gain.setTargetAtTime(Math.min(0.14, spd * 0.004), t, 0.03);
     } else if (car.slipRatio > 0.24 && spd > 6) {
-      this.screechFilter.frequency.setTargetAtTime(1320 + car.slipRatio * 520, t, 0.03);
-      this.screechFilter.Q.setTargetAtTime(4.8, t, 0.03);
-      this.screechGain.gain.setTargetAtTime(Math.min(0.17, (car.slipRatio - 0.24) * 0.28), t, 0.03);
+      this.screechFilter.frequency.setTargetAtTime(920 + Math.min(260, car.slipRatio * 240), t, 0.03);
+      this.screechFilter.Q.setTargetAtTime(1.9, t, 0.03);
+      this.screechGain.gain.setTargetAtTime(Math.min(0.085, (car.slipRatio - 0.24) * 0.14), t, 0.03);
     } else if (car.onKerb && spd > 10) {
-      this.screechFilter.frequency.setTargetAtTime(190, t, 0.02);
-      this.screechFilter.Q.setTargetAtTime(2.5, t, 0.02);
-      this.screechGain.gain.setTargetAtTime(0.05, t, 0.02);
+      this.screechFilter.frequency.setTargetAtTime(180, t, 0.02);
+      this.screechFilter.Q.setTargetAtTime(2.0, t, 0.02);
+      this.screechGain.gain.setTargetAtTime(0.045, t, 0.02);
     } else {
       this.screechGain.gain.setTargetAtTime(0, t, 0.04);
     }
@@ -313,27 +321,24 @@ export class RetroAudio {
     if (t - this.lastBovAt < 0.35) return;
     this.lastBovAt = t;
 
-    // Turbo compressor surge flutter + wastegate hiss
+    // Soft, short pneumatic air-release puff (filtered noise, no high-pitch sine)
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
     const bp = this.ctx.createBiquadFilter();
     bp.type = "bandpass";
-    bp.frequency.setValueAtTime(3400, t);
-    bp.frequency.exponentialRampToValueAtTime(1600, t + 0.24);
-    bp.Q.value = 5.5;
+    bp.frequency.setValueAtTime(1450, t);
+    bp.frequency.exponentialRampToValueAtTime(620, t + 0.16);
+    bp.Q.value = 1.9;
 
     const g = this.ctx.createGain();
-    const peak = 0.08 * Math.min(1, pressure);
+    const peak = 0.045 * Math.min(1, pressure);
     g.gain.setValueAtTime(peak, t);
-    g.gain.setValueAtTime(peak * 0.25, t + 0.05);
-    g.gain.setValueAtTime(peak * 0.8, t + 0.09);
-    g.gain.setValueAtTime(peak * 0.2, t + 0.14);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
 
     src.connect(bp);
     bp.connect(g);
     g.connect(this.masterGain);
-    src.start(t, Math.random() * 0.5, 0.3);
+    src.start(t, Math.random() * 0.5, 0.18);
   }
 
   triggerCollision(strength = 0.6) {
