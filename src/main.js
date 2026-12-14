@@ -924,47 +924,82 @@ class PixelTurismoApp {
   _populateLicenseCenter() {
     document.getElementById("license-credits-pill").textContent = `CR ${this.save.credits.toLocaleString()}`;
 
+    const isTierUnlockedAt = (idx) => {
+      if (idx <= 0) return true;
+      const prevTier = LICENSE_TIERS[idx - 1];
+      return hasPassedTier(this.save.licenses, prevTier.id);
+    };
+
+    const selectedIdx = LICENSE_TIERS.findIndex((t) => t.id === this.selectedLicenseTier);
+    if (selectedIdx < 0 || !isTierUnlockedAt(selectedIdx)) {
+      let latestUnlockedIdx = 0;
+      for (let i = 0; i < LICENSE_TIERS.length; i++) {
+        if (isTierUnlockedAt(i)) {
+          latestUnlockedIdx = i;
+        } else {
+          break;
+        }
+      }
+      this.selectedLicenseTier = LICENSE_TIERS[latestUnlockedIdx]?.id || LICENSE_TIERS[0]?.id;
+    }
+
     const tiersBar = document.getElementById("license-tiers-bar");
     tiersBar.innerHTML = "";
     const tierMap = new Map();
-    LICENSE_TIERS.forEach((tier) => {
+    LICENSE_TIERS.forEach((tier, idx) => {
       tierMap.set(tier.id, tier);
       const tierTests = LICENSE_TESTS.filter((t) => t.tier === tier.id);
       const cleared = tierTests.filter((t) => (MEDAL_RANK[this.save.licenses[t.id]?.medal] || 0) >= 1).length;
       const passed = hasPassedTier(this.save.licenses, tier.id);
-      if (!this.selectedLicenseTier) {
-        const firstIncomplete = LICENSE_TIERS.find((t) => !hasPassedTier(this.save.licenses, t.id));
-        this.selectedLicenseTier = firstIncomplete ? firstIncomplete.id : LICENSE_TIERS[0].id;
-      }
-      const isSelected = this.selectedLicenseTier === tier.id;
+      const prevTier = idx > 0 ? LICENSE_TIERS[idx - 1] : null;
+      const unlocked = isTierUnlockedAt(idx);
+      const isSelected = unlocked && this.selectedLicenseTier === tier.id;
+
       const card = document.createElement("div");
-      card.className = "tier-summary-card" + (passed ? " passed" : "") + (isSelected ? " active" : "");
-      card.style.cursor = "pointer";
+      card.className =
+        "tier-summary-card" +
+        (passed ? " passed" : "") +
+        (isSelected ? " active" : "") +
+        (!unlocked ? " locked" : "");
+      card.style.cursor = unlocked ? "pointer" : "not-allowed";
+      const statusText = !unlocked
+        ? `🔒 需先通過 ${prevTier.name}`
+        : passed
+          ? `✅ 已取得 (${cleared}/3)`
+          : `挑戰中 ${cleared}/3`;
       card.innerHTML = `
         <div class="tier-summary-head">
           <span class="tier-badge" style="color:${tier.badgeColor}">${tier.name} · ${tier.enName}</span>
-          <span class="tier-status">${passed ? `✅ 已取得 (${cleared}/3)` : `挑戰中 ${cleared}/3`}</span>
+          <span class="tier-status">${statusText}</span>
         </div>
-        <div class="tier-unlock-info">${passed ? "🔓" : "🔒"} ${tier.unlocksDesc}</div>
+        <div class="tier-unlock-info">${!unlocked ? `🔒 請先取得「${prevTier.name}」全部測驗` : `${passed ? "🔓" : "🔒"} ${tier.unlocksDesc}`}</div>
       `;
       card.onclick = () => {
-        this.selectedLicenseTier = tier.id;
         if (this.audio?.ensureContext) this.audio.ensureContext();
+        if (!unlocked) {
+          this.audio.playBeep(210, 0.16);
+          return;
+        }
+        this.selectedLicenseTier = tier.id;
         this._populateLicenseCenter();
       };
       tiersBar.appendChild(card);
-      });
+    });
 
-      const grid = document.getElementById("license-grid");
-      grid.innerHTML = "";
-      LICENSE_TESTS.filter((test) => test.tier === this.selectedLicenseTier).forEach((test) => {
+    const activeTierIdx = LICENSE_TIERS.findIndex((t) => t.id === this.selectedLicenseTier);
+    const gridUnlocked = isTierUnlockedAt(activeTierIdx);
+    const prevTierForGrid = activeTierIdx > 0 ? LICENSE_TIERS[activeTierIdx - 1] : null;
+
+    const grid = document.getElementById("license-grid");
+    grid.innerHTML = "";
+    LICENSE_TESTS.filter((test) => test.tier === this.selectedLicenseTier).forEach((test) => {
       const tier = tierMap.get(test.tier);
       const tr = TRACK_DEFS.find((t) => t.id === test.trackId);
       const car = CAR_DEFS.find((c) => c.id === test.carId);
       const rec = this.save.licenses[test.id] || { medal: "none", bestTime: null };
       const medalClass = rec.medal !== "none" ? ` medal-${rec.medal}` : "";
       const card = document.createElement("div");
-      card.className = "license-card";
+      card.className = "license-card" + (!gridUnlocked ? " locked" : "");
       card.innerHTML = `
         <div class="license-card-head">
           <span class="lic-code" style="background:${tier.badgeColor}">${test.code}</span>
@@ -984,11 +1019,15 @@ class PixelTurismoApp {
         </div>
         <div class="lic-best-row">
           <span>BEST: ${rec.bestTime !== null ? formatTime(rec.bestTime) : "--:--.---"}</span>
-          <span class="lic-start-tag">開始測驗 ▶</span>
+          <span class="lic-start-tag${!gridUnlocked ? " locked" : ""}">${gridUnlocked ? "開始測驗 ▶" : `🔒 需先通過 ${prevTierForGrid.name}`}</span>
         </div>
       `;
       card.onclick = () => {
-        this.audio.ensureContext();
+        if (this.audio?.ensureContext) this.audio.ensureContext();
+        if (!gridUnlocked) {
+          this.audio.playBeep(210, 0.16);
+          return;
+        }
         this._startLicenseTest(test.id);
       };
       grid.appendChild(card);
@@ -1094,6 +1133,14 @@ class PixelTurismoApp {
   _startLicenseTest(testId) {
     const test = LICENSE_TESTS.find((t) => t.id === testId);
     if (!test) return;
+    const tierIdx = LICENSE_TIERS.findIndex((t) => t.id === test.tier);
+    if (tierIdx > 0 && !hasPassedTier(this.save.licenses, LICENSE_TIERS[tierIdx - 1].id)) {
+      this.audio.playBeep(210, 0.16);
+      this.state = "LICENSE";
+      this._populateLicenseCenter();
+      this._showScreen("LICENSE");
+      return;
+    }
 
     this.audio.stopMenuBGM();
     this.audio.startEngine();
@@ -1782,8 +1829,9 @@ class PixelTurismoApp {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life -= dt;
-      if (p.life <= 0) this.particles.splice(i, 1);
-      else {
+      if (p.life <= 0) {
+        this.particles.splice(i, 1);
+      } else {
         p.pos[0] += p.vel[0] * dt;
         p.pos[1] += p.vel[1] * dt;
         p.pos[2] += p.vel[2] * dt;
