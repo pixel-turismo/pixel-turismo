@@ -702,7 +702,7 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   body.addBox(0, 0.22, 0, bodyWidth * 0.96, 0.14, bodyLen * 0.98, carbon);
 
   // Main body shell (keep side width slightly tucked in around rear wheels so tires sit cleanly outside)
-  const bodySideScale = carDef.bodyStyle === "lemans_gt1" ? 0.91 : 0.95;
+  const bodySideScale = carDef.bodyStyle === "lemans_gt1" ? 0.88 : 0.94;
   body.addPrism(
     0,
     0.26,
@@ -852,7 +852,7 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   }
 
   const wheelMesh = buildWheelMesh(gl, 0.32, 0.25, [0.11, 0.11, 0.13], rim);
-  const rearWheelX = hw * (carDef.bodyStyle === "lemans_gt1" ? 0.89 : 0.87);
+  const rearWheelX = hw * (carDef.bodyStyle === "lemans_gt1" ? 0.90 : 0.86);
   return {
     body: body.build(gl),
     brakeLights: brakeLights.build(gl),
