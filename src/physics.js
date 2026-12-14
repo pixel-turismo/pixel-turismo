@@ -211,19 +211,20 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
   else if (throttle > 0.8 && (car.def.drivetrain === "4WD" || car.def.drivetrain === "FF")) trailBite = 0.95;
 
   const dirSign = vFwd >= -0.2 ? 1 : -1;
-  const turnAuthority = Math.min(1, Math.abs(vFwd) / 6.5);
-  const handbrakeTurnBoost = handbrake && !car.def.isF12026 ? 1.38 : 1.0;
-  const requestedYaw = (car.steerAngle * 2.95 * turnAuthority * handbrakeTurnBoost * trailBite * dirSign) / (1 + Math.abs(vFwd) * 0.0055);
+  const turnAuthority = Math.min(1, Math.abs(vFwd) / 5.5);
+  const canDrift = handbrake && !car.def.isF12026 && Math.abs(vFwd) > 7;
+  const handbrakeTurnBoost = canDrift ? 1.68 : 1.0;
+  const requestedYaw = (car.steerAngle * 3.15 * turnAuthority * handbrakeTurnBoost * trailBite * dirSign) / (1 + Math.abs(vFwd) * 0.0042);
   const reqLatAccel = Math.abs(vFwd * requestedYaw);
-  const maxLatAccel = totalGrip * 16.5;
+  const maxLatAccel = totalGrip * (canDrift ? 12.5 : 16.5);
   let yawRate = requestedYaw;
   car.scrubLoad = 0;
 
   if (reqLatAccel > maxLatAccel && Math.abs(vFwd) > 6) {
     const overload = reqLatAccel / maxLatAccel;
-    const satFactor = (1 + 0.22 * Math.tanh(overload - 1)) / overload;
+    const satFactor = (1 + 0.28 * Math.tanh(overload - 1)) / overload;
     yawRate = requestedYaw * satFactor;
-    car.scrubLoad = Math.min(1, (overload - 0.75) * 1.15);
+    car.scrubLoad = Math.min(1, (overload - 0.7) * 1.25);
   } else if (Math.abs(car.steerAngle) > 0.04 && Math.abs(vFwd) > 8) {
     car.scrubLoad = Math.min(0.65, (reqLatAccel / Math.max(1, maxLatAccel)) * 0.65);
   }
@@ -231,20 +232,26 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
   car.heading += yawRate * dt;
   const newFwd = [Math.sin(car.heading), 0, Math.cos(car.heading)];
   const newRight = [Math.cos(car.heading), 0, -Math.sin(car.heading)];
-  const latSlipDamp = handbrake && !car.def.isF12026 ? 2.5 : 6.0 * totalGrip;
+  const latSlipDamp = canDrift ? 1.35 : 6.0 * totalGrip;
   const worldVel = Vec3.add(Vec3.scale(forward, vFwd), Vec3.scale(right, vLat));
   let nextFwd = Vec3.dot(worldVel, newFwd);
   let nextLat = Vec3.dot(worldVel, newRight);
+
+  if (canDrift && Math.abs(steerIn) > 0.15) {
+    nextLat -= Math.sign(steerIn) * Math.min(14, Math.abs(nextFwd) * 0.24) * Math.abs(steerIn) * dt * 5.5;
+  }
+
   nextLat *= Math.exp(-latSlipDamp * dt);
 
   const slip = Math.abs(nextLat) / (Math.abs(nextFwd) + 4);
-  car.slipRatio = Math.min(1, Math.max(slip * 1.45, car.scrubLoad * 0.72));
+  car.slipRatio = Math.min(1, Math.max(slip * 1.65, canDrift ? 0.55 : car.scrubLoad * 0.72));
 
   if (Math.abs(nextFwd) > 2.5) {
     const cornerLoad = Math.min(2.6, reqLatAccel / 12);
-    const steerScrub = Math.sin(Math.abs(car.steerAngle)) * cornerLoad * (7.5 + totalGrip * 3.2);
+    const steerScrub = Math.sin(Math.abs(car.steerAngle)) * cornerLoad * (canDrift ? 4.2 : 7.5 + totalGrip * 3.2);
     const inducedAeroDrag = (phys.downforce + extraDownforce) * Math.abs(car.steerAngle) * Math.abs(nextFwd) * 0.14;
-    const slipDrag = Math.max(0, slip - 0.04) * (10.5 + totalGrip * 6.5) + Math.abs(nextLat * yawRate) * 0.35;
+    const slipDragMult = canDrift ? 0.52 : 1.0;
+    const slipDrag = (Math.max(0, slip - 0.04) * (10.5 + totalGrip * 6.5) + Math.abs(nextLat * yawRate) * 0.35) * slipDragMult;
     nextFwd -= Math.sign(nextFwd) * Math.min(Math.abs(nextFwd) * 0.45, (steerScrub + inducedAeroDrag + slipDrag) * dt);
   }
 
