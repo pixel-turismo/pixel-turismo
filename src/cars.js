@@ -852,7 +852,7 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   }
 
   const wheelMesh = buildWheelMesh(gl, 0.32, 0.25, [0.11, 0.11, 0.13], rim);
-  const rearWheelX = hw * (carDef.bodyStyle === "lemans_gt1" ? 0.91 : 0.89);
+  const rearWheelX = hw * (carDef.bodyStyle === "lemans_gt1" ? 0.90 : 0.88);
   return {
     body: body.build(gl),
     brakeLights: brakeLights.build(gl),
