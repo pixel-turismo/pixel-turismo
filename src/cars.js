@@ -699,10 +699,10 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   const hz = bodyLen * 0.5;
 
   // Lower chassis skirt + splitter
-  body.addBox(0, 0.22, 0, bodyWidth * 0.96, 0.14, bodyLen * 0.98, carbon);
+  body.addBox(0, 0.22, hz * 0.16, bodyWidth * 0.94, 0.14, bodyLen * 0.68, carbon);
 
   // Main body shell (keep side width slightly tucked in around rear wheels so tires sit cleanly outside)
-  const bodySideScale = carDef.bodyStyle === "lemans_gt1" ? 0.84 : 0.86;
+  const bodySideScale = carDef.bodyStyle === "lemans_gt1" ? 0.82 : 0.84;
   body.addPrism(
     0,
     0.26,
