@@ -2080,17 +2080,7 @@ class PixelTurismoApp {
     ctx.clearRect(0, 0, w, h);
 
     // Translucent GT Cluster Backing Plate
-    const isMob = (window.innerWidth <= 900 || window.innerHeight <= 520);
-    const sc = isMob ? 0.78 : 1.0;
-    ctx.save();
-    if (isMob) {
-      const cw = ctx.canvas.width || window.innerWidth;
-      const ch = ctx.canvas.height || window.innerHeight;
-      // Place beside BRAKE / GAS cluster near bottom-right
-      ctx.translate(Math.max(12, cw - 455), Math.max(12, ch - 172));
-      ctx.scale(sc, sc);
-    }
-    ctx.fillStyle = "rgba(8, 13, 24, 0.86)";
+        ctx.fillStyle = "rgba(8, 13, 24, 0.86)";
     ctx.strokeStyle = "#3f5887";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -2276,7 +2266,6 @@ class PixelTurismoApp {
     ctx.fillStyle = shiftHot ? "#ffffff" : "#6f86ad";
     ctx.font = "900 10px monospace";
     ctx.fillText(shiftHot ? "⚡ SHIFT NOW" : "SHIFT LIGHT", rx + rw * 0.5, 164);
-        ctx.restore();
 
     // Powertrain badge (reflects active garage upgrades when not in License mode)
     const activePS =

@@ -1155,11 +1155,11 @@ html, body, #app {
   font-size: 10px;
 }
 .hud.touch-active #tachoCanvas {
-  right: auto;
-  left: 53%;
-  bottom: max(10px, env(safe-area-inset-bottom));
-  transform: translateX(-46%);
-  width: clamp(148px, 34vw, 224px);
+  left: auto;
+  right: clamp(188px, 27vw, 242px);
+  bottom: max(8px, env(safe-area-inset-bottom));
+  transform: none;
+  width: clamp(176px, 23vw, 206px);
   height: auto;
 }
 .hud.touch-active .hud-tip {
@@ -1171,10 +1171,12 @@ html, body, #app {
     bottom: max(84px, calc(env(safe-area-inset-bottom) + 74px));
   }
   .hud.touch-active #tachoCanvas {
-    left: 54%;
-    bottom: max(6px, env(safe-area-inset-bottom));
-    transform: translateX(-42%);
-    width: 146px;
+    left: auto;
+    right: clamp(166px, 34vw, 196px);
+    bottom: max(8px, env(safe-area-inset-bottom));
+    transform: none;
+    width: 168px;
+    height: auto;
   }
 }
 
