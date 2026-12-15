@@ -699,21 +699,20 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   const hz = bodyLen * 0.5;
 
   // Lower chassis skirt + splitter
-  body.addBox(0, 0.22, hz * 0.16, bodyWidth * 0.94, 0.14, bodyLen * 0.68, carbon);
+  body.addBox(0, 0.22, 0, bodyWidth * 0.96, 0.14, bodyLen * 0.98, carbon);
 
- // Keep the rear body sides narrower than the rear tires so the wheels read clearly outside the body.
-  const bodySideScale = carDef.bodyStyle === "lemans_gt1" ? 0.72 : 0.74;
+  // Main body shell (slightly tapered front hood)
   body.addPrism(
     0,
     0.26,
     0.26 + bodyHeight,
-    -hw * bodySideScale,
+    -hw,
     -hz,
-    hw * bodySideScale,
+    hw,
     0.55,
-    -hw * (bodySideScale * 0.94),
+    -hw * 0.94,
     -hz + 0.08,
-    hw * (bodySideScale * 0.94),
+    hw * 0.94,
     0.55,
     primary
   );
@@ -785,6 +784,7 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(0, roofY1 + 0.08, cabinZ0 + 0.45, 0.28, 0.16, 0.55, accent);
   }
   if (carDef.bodyStyle === "lemans_gt1") {
+    // Sculpted front & rear fender blisters + shark fin
     body.addBox(-hw * 0.68, 0.62, 1.35, 0.48, 0.24, 1.05, primary);
     body.addBox(hw * 0.68, 0.62, 1.35, 0.48, 0.24, 1.05, primary);
     body.addBox(0, roofY1 + 0.02, -1.35, 0.06, 0.36, 0.95, accent);
@@ -852,17 +852,16 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   }
 
   const wheelMesh = buildWheelMesh(gl, 0.32, 0.25, [0.11, 0.11, 0.13], rim);
-  const rearWheelX = hw * (carDef.bodyStyle === "lemans_gt1" ? 0.91 : 0.89);
   return {
     body: body.build(gl),
     brakeLights: brakeLights.build(gl),
     activeWing: null,
     wheel: wheelMesh,
     wheelPositions: [
-      [-hw * 0.88, 0.32, hz * 0.62, true],
-      [hw * 0.88, 0.32, hz * 0.62, true],
-      [-rearWheelX, 0.32, -hz * 0.62, false],
-      [rearWheelX, 0.32, -hz * 0.62, false],
+      [-hw * 0.86, 0.32, hz * 0.62, true],
+      [hw * 0.86, 0.32, hz * 0.62, true],
+      [-hw * 0.86, 0.32, -hz * 0.62, false],
+      [hw * 0.86, 0.32, -hz * 0.62, false],
     ],
   };
 }
