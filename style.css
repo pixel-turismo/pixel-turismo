@@ -1210,9 +1210,9 @@ body {
 .hud.touch-active #tachoCanvas {
   left: 50%;
   right: auto;
-  bottom: max(10px, env(safe-area-inset-bottom));
+  bottom: calc(16px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  width: clamp(152px, 24vw, 224px);
+  width: clamp(152px, 22vw, 216px);
   aspect-ratio: 300 / 214;
   height: auto;
 }
@@ -1322,8 +1322,12 @@ body {
     grid-template-rows: 1fr;
   }
   .steer-pad {
+    bottom: calc(12px + env(safe-area-inset-bottom));
     width: clamp(92px, 24dvh, 114px);
     height: clamp(92px, 24dvh, 114px);
+  }
+  .touch-right {
+    bottom: calc(12px + env(safe-area-inset-bottom));
   }
   .tc-btn.gas {
     width: clamp(68px, 18dvh, 84px);
@@ -1334,7 +1338,8 @@ body {
     height: clamp(52px, 14dvh, 64px);
   }
   .hud.touch-active #tachoCanvas {
-    width: clamp(144px, 22vw, 186px);
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    width: clamp(150px, 21vw, 196px);
   }
 }
 
