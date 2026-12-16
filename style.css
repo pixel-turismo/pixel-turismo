@@ -7,18 +7,46 @@
   -webkit-touch-callout: none;
 }
 
-html, body, #app {
+html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
-  background: #080a0f;
+  background: #05070c;
   color: #eef2f8;
   font-family: "JetBrains Mono", "SF Mono", "Menlo", "PingFang TC", "Microsoft JhengHei", monospace;
   overscroll-behavior: none;
 }
 
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+  overflow: hidden;
+  background: #080a0f;
+}
+
+/* Keep ultrawide monitors framed cleanly near 16:9 without stretching */
+@media (min-aspect-ratio: 19/10) and (min-width: 1200px) {
+  #app {
+    width: min(100vw, calc(100dvh * 16 / 9));
+    height: 100dvh;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.85);
+    border-left: 1px solid #1b2438;
+    border-right: 1px solid #1b2438;
+  }
+}
+
 #gameCanvas {
-  position: fixed;
+  position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -29,11 +57,15 @@ html, body, #app {
 }
 
 .overlay-screen {
-  position: fixed;
+  position: absolute;
   inset: 0;
   display: none;
   flex-direction: column;
-  padding: 20px 28px;
+  padding:
+    max(16px, env(safe-area-inset-top))
+    max(20px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
   background: linear-gradient(180deg, rgba(6, 10, 20, 0.72) 0%, rgba(6, 10, 20, 0.28) 55%, rgba(6, 10, 20, 0.85) 100%);
   z-index: 10;
 }
@@ -767,7 +799,7 @@ html, body, #app {
 
 /* IN-RACE HUD */
 .hud {
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 20;
@@ -775,11 +807,11 @@ html, body, #app {
 
 .hud-top-left {
   position: absolute;
-  top: 16px;
-  left: 18px;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: clamp(6px, 1.2vw, 14px);
 }
 
 .pos-box {
@@ -819,7 +851,7 @@ html, body, #app {
 
 .hud-top-center {
   position: absolute;
-  top: 16px;
+  top: max(12px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -879,8 +911,8 @@ html, body, #app {
 
 .hud-top-right {
   position: absolute;
-  top: 16px;
-  right: 18px;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -932,25 +964,26 @@ html, body, #app {
 }
 
 #minimapCanvas {
-  width: 142px;
-  height: 142px;
+  width: clamp(92px, 12vw, 142px);
+  height: clamp(92px, 12vw, 142px);
   background: rgba(8, 12, 22, 0.78);
   border: 1px solid #3c4f78;
 }
 
 #tachoCanvas {
   position: absolute;
-  right: 18px;
-  bottom: 18px;
-  width: 300px;
-  height: 214px;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: clamp(220px, 22vw, 300px);
+  aspect-ratio: 300 / 214;
+  height: auto;
 }
 
 .hud-tip {
   position: absolute;
-  bottom: 12px;
-  left: 20px;
-  right: 336px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: max(18px, env(safe-area-inset-left));
+  right: calc(clamp(220px, 22vw, 300px) + 34px);
   text-align: left;
   font-size: 11px;
   color: #b7c4dc;
@@ -960,7 +993,7 @@ html, body, #app {
 }
 
 .finish-cinema {
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
   display: flex;
@@ -1037,10 +1070,10 @@ html, body, #app {
 
 .steer-pad {
   position: absolute;
-  left: max(20px, env(safe-area-inset-left));
-  bottom: max(22px, env(safe-area-inset-bottom));
-  width: 118px;
-  height: 118px;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: clamp(102px, 19vmin, 168px);
+  height: clamp(102px, 19vmin, 168px);
   background: radial-gradient(circle, rgba(22, 34, 62, 0.82) 0%, rgba(10, 16, 30, 0.88) 100%);
   border: 2px solid #5a77b5;
   border-radius: 50%;
@@ -1070,8 +1103,8 @@ html, body, #app {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 50px;
-  height: 50px;
+  width: 42%;
+  height: 42%;
   transform: translate(-50%, -50%);
   background: radial-gradient(circle at 35% 35%, #7ff2ff 0%, #2b8cff 65%, #16489c 100%);
   border: 2px solid #d4f8ff;
@@ -1086,18 +1119,18 @@ html, body, #app {
 
 .touch-right {
   position: absolute;
-  right: max(18px, env(safe-area-inset-right));
-  bottom: max(64px, calc(env(safe-area-inset-bottom) + 60px));
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
+  gap: clamp(6px, 1.2vmin, 12px);
   pointer-events: auto;
   touch-action: none;
 }
 .pedal-row {
   display: flex;
-  gap: 10px;
+  gap: clamp(8px, 1.5vmin, 14px);
   align-items: flex-end;
 }
 .tc-btn {
@@ -1107,18 +1140,18 @@ html, body, #app {
   color: #fff;
   font-family: inherit;
   font-weight: 800;
-  font-size: 13px;
+  font-size: clamp(11px, 2vmin, 15px);
   line-height: 1.15;
   touch-action: none;
 }
 .tc-btn small {
-  font-size: 10px;
+  font-size: clamp(9px, 1.4vmin, 12px);
   opacity: 0.85;
 }
 .tc-btn.gas {
   border-color: #38d67a;
-  width: 90px;
-  height: 84px;
+  width: clamp(72px, 13.5vmin, 122px);
+  height: clamp(66px, 12.5vmin, 112px);
 }
 .tc-btn.gas.pressed {
   background: rgba(34, 148, 80, 0.72);
@@ -1126,8 +1159,8 @@ html, body, #app {
 }
 .tc-btn.brake {
   border-color: #ef3b45;
-  width: 76px;
-  height: 68px;
+  width: clamp(62px, 11.5vmin, 104px);
+  height: clamp(56px, 10.5vmin, 94px);
 }
 .tc-btn.brake.pressed {
   background: rgba(196, 36, 46, 0.72);
@@ -1136,47 +1169,54 @@ html, body, #app {
 .tc-btn.boost {
   border-color: #1ae0f0;
   color: #b8faff;
-  width: 112px;
-  height: 40px;
-  font-size: 11px;
+  width: clamp(94px, 17vmin, 148px);
+  height: clamp(34px, 6vmin, 52px);
+  font-size: clamp(10px, 1.7vmin, 14px);
 }
 .tc-btn.boost.pressed {
   background: rgba(20, 140, 175, 0.78);
   box-shadow: 0 0 14px rgba(26, 224, 240, 0.7);
 }
 
-/* When touch controls are active, keep minimap top-right & place GT gauge at bottom center-right clear of pedals/joystick */
+/* Touch mode: keep minimap top-right & place GT gauge cleanly clear of joystick, pedals, and center car */
 .hud.touch-active #minimapCanvas {
-  width: 96px;
-  height: 96px;
+  width: clamp(76px, 11vw, 108px);
+  height: clamp(76px, 11vw, 108px);
 }
 .hud.touch-active .timing-box {
   padding: 5px 8px;
-  font-size: 10px;
+  font-size: clamp(9px, 1.3vw, 11px);
 }
 .hud.touch-active #tachoCanvas {
-  left: auto;
-  right: clamp(188px, 27vw, 242px);
-  bottom: max(8px, env(safe-area-inset-bottom));
-  transform: none;
-  width: clamp(176px, 23vw, 206px);
+  left: 50%;
+  right: auto;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: clamp(152px, 24vw, 224px);
+  aspect-ratio: 300 / 214;
   height: auto;
 }
 .hud.touch-active .hud-tip {
   display: none;
 }
 
-@media (max-width: 600px) {
-  .hud.touch-active .touch-right {
-    bottom: max(84px, calc(env(safe-area-inset-bottom) + 74px));
+/* Phone Portrait: place gauge neatly above joystick/pedals and below center car */
+@media (orientation: portrait) and (max-width: 720px) {
+  .hud-top-left {
+    flex-direction: column;
+    gap: 5px;
+  }
+  .hud-right-telemetry {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
   }
   .hud.touch-active #tachoCanvas {
-    left: auto;
-    right: clamp(166px, 34vw, 196px);
-    bottom: max(8px, env(safe-area-inset-bottom));
-    transform: none;
-    width: 168px;
-    height: auto;
+    left: 50%;
+    right: auto;
+    bottom: max(142px, calc(env(safe-area-inset-bottom) + 132px));
+    transform: translateX(-50%);
+    width: clamp(158px, 44vw, 210px);
   }
 }
 
@@ -1192,7 +1232,11 @@ html, body, #app {
 
 @media (max-width: 960px) {
   .overlay-screen {
-    padding: 12px 14px;
+    padding:
+      max(10px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
     overflow-y: auto;
   }
   .hud-tip {
@@ -1210,16 +1254,16 @@ html, body, #app {
     grid-template-columns: 1fr;
   }
   .hud-top-left {
-    top: 10px;
-    left: 10px;
-    gap: 8px;
+    top: max(8px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    gap: 6px;
   }
-  .pos-num { font-size: 26px; }
+  .pos-num { font-size: clamp(22px, 5vw, 28px); }
   .lap-box { font-size: 11px; padding: 5px 8px; }
   .hud-top-right {
-    top: 10px;
-    right: 10px;
-    max-width: 56vw;
+    top: max(8px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    max-width: 58vw;
   }
   .hud-actions-row {
     gap: 5px;
@@ -1233,14 +1277,18 @@ html, body, #app {
     padding: 5px 8px;
   }
   #minimapCanvas {
-    width: 104px;
-    height: 104px;
+    width: clamp(78px, 16vw, 104px);
+    height: clamp(78px, 16vw, 104px);
   }
 }
 
 @media (max-height: 520px) {
   .overlay-screen {
-    padding: 10px 14px;
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(14px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
   }
   .title-menu {
     gap: 6px;
@@ -1254,56 +1302,51 @@ html, body, #app {
     grid-template-rows: 1fr;
   }
   .steer-pad {
-    width: 104px;
-    height: 104px;
-  }
-  .steer-knob {
-    width: 44px;
-    height: 44px;
+    width: clamp(92px, 24dvh, 114px);
+    height: clamp(92px, 24dvh, 114px);
   }
   .tc-btn.gas {
-    width: 78px;
-    height: 68px;
+    width: clamp(68px, 18dvh, 84px);
+    height: clamp(60px, 16dvh, 74px);
   }
   .tc-btn.brake {
-    width: 66px;
-    height: 58px;
+    width: clamp(58px, 15dvh, 72px);
+    height: clamp(52px, 14dvh, 64px);
+  }
+  .hud.touch-active #tachoCanvas {
+    width: clamp(144px, 22vw, 186px);
   }
 }
 
 /* Tablet / iPad Touch Controls Enlargement */
 @media (min-width: 720px) and (min-height: 540px) {
   .steer-pad {
-    left: max(28px, env(safe-area-inset-left));
-    bottom: max(28px, env(safe-area-inset-bottom));
-    width: 170px;
-    height: 170px;
-  }
-  .steer-knob {
-    width: 72px;
-    height: 72px;
+    left: max(24px, env(safe-area-inset-left));
+    bottom: max(24px, env(safe-area-inset-bottom));
+    width: clamp(144px, 18vmin, 174px);
+    height: clamp(144px, 18vmin, 174px);
   }
   .touch-right {
-    right: max(28px, env(safe-area-inset-right));
-    bottom: max(28px, env(safe-area-inset-bottom));
+    right: max(24px, env(safe-area-inset-right));
+    bottom: max(24px, env(safe-area-inset-bottom));
     gap: 12px;
   }
   .pedal-row {
     gap: 14px;
   }
   .tc-btn.gas {
-    width: 124px;
-    height: 114px;
+    width: clamp(104px, 13vmin, 126px);
+    height: clamp(96px, 12vmin, 116px);
     font-size: 16px;
   }
   .tc-btn.brake {
-    width: 106px;
-    height: 96px;
+    width: clamp(90px, 11vmin, 108px);
+    height: clamp(82px, 10vmin, 98px);
     font-size: 15px;
   }
   .tc-btn.boost {
-    width: 150px;
-    height: 54px;
+    width: clamp(132px, 16vmin, 154px);
+    height: clamp(46px, 6vmin, 54px);
     font-size: 14px;
   }
   .tc-btn small {

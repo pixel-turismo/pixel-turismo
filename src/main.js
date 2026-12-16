@@ -1,5 +1,5 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js";
-import { MeshBuilder, RetroRenderer } from "./renderer.js";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=10";
 import { TRACK_DEFS, buildTrackInstance } from "./tracks.js";
 import {
   CAR_DEFS,
@@ -207,6 +207,7 @@ class PixelTurismoApp {
     this._populateTracks();
     this._populateLicenseCenter();
     this._updateTitleCaption();
+    this._handleViewportResize();
 
     this.lastFrameTime = performance.now();
     requestAnimationFrame((t) => this._loop(t));
@@ -280,6 +281,7 @@ class PixelTurismoApp {
       document.getElementById("screen-license-result").classList.add("active");
     } else if (name === "RACING") {
       hud.classList.remove("hidden");
+      this._handleViewportResize();
     }
   }
 
@@ -692,6 +694,15 @@ class PixelTurismoApp {
     };
     window.addEventListener("pointerdown", firstGestureUnlock, { passive: true });
     window.addEventListener("touchstart", firstGestureUnlock, { passive: true });
+    window.addEventListener("resize", () => this._handleViewportResize());
+    window.addEventListener("orientationchange", () => {
+      this._handleViewportResize();
+      setTimeout(() => this._handleViewportResize(), 120);
+      setTimeout(() => this._handleViewportResize(), 320);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", () => this._handleViewportResize());
+    }
     window.addEventListener("keydown", (e) => {
       this.audio.ensureContext();
       if (this.state === "RACING") {
@@ -2014,10 +2025,32 @@ class PixelTurismoApp {
     this._drawTacho(p);
   }
 
+  _syncHudCanvasDPR(canvas, ctx, logicalW, logicalH) {
+    if (!canvas || !ctx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = canvas.clientWidth || logicalW;
+    const ch = canvas.clientHeight || logicalH;
+    const pw = Math.max(logicalW, Math.round(cw * dpr));
+    const ph = Math.max(logicalH, Math.round(ch * dpr));
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+    ctx.setTransform(pw / logicalW, 0, 0, ph / logicalH, 0, 0);
+  }
+
+  _handleViewportResize() {
+    this.renderer?.resizeCanvas?.();
+    this._syncHudCanvasDPR(this.minimapCanvas, this.minimapCtx, 142, 142);
+    this._syncHudCanvasDPR(this.tachoCanvas, this.tachoCtx, 300, 214);
+    this._syncTouchVisibility();
+  }
+
   _drawMinimap() {
     const ctx = this.minimapCtx;
-    const w = this.minimapCanvas.width;
-    const h = this.minimapCanvas.height;
+    const w = 142;
+    const h = 142;
+    this._syncHudCanvasDPR(this.minimapCanvas, ctx, w, h);
     ctx.clearRect(0, 0, w, h);
 
     const spline = this.trackInstance.spline;
@@ -2075,8 +2108,9 @@ class PixelTurismoApp {
 
   _drawTacho(car) {
     const ctx = this.tachoCtx;
-    const w = this.tachoCanvas.width;
-    const h = this.tachoCanvas.height;
+    const w = 300;
+    const h = 214;
+    this._syncHudCanvasDPR(this.tachoCanvas, ctx, w, h);
     ctx.clearRect(0, 0, w, h);
 
     // Translucent GT Cluster Backing Plate

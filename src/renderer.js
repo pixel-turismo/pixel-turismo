@@ -573,6 +573,8 @@ export class RetroRenderer {
     if (!gl) throw new Error("WebGL2 is required");
     this.gl = gl;
 
+    this.baseW = 640;
+    this.baseH = 400;
     this.internalW = 640;
     this.internalH = 400;
     this.ps1Snap = true;
@@ -602,9 +604,12 @@ export class RetroRenderer {
   }
 
   setResolution(w, h) {
+    this.baseW = w;
+    this.baseH = h;
     this.internalW = w;
     this.internalH = h;
     this._initFBO();
+    this.resizeCanvas();
   }
 
   _initFBO() {
@@ -636,12 +641,25 @@ export class RetroRenderer {
 
   resizeCanvas() {
     const rect = this.canvas.getBoundingClientRect();
+    const cw = Math.max(1, this.canvas.clientWidth || rect.width || 640);
+    const ch = Math.max(1, this.canvas.clientHeight || rect.height || 400);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(320, Math.floor(rect.width * dpr));
-    const h = Math.max(200, Math.floor(rect.height * dpr));
+    const w = Math.max(320, Math.round(cw * dpr));
+    const h = Math.max(200, Math.round(ch * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
+    }
+
+    // Match internal retro FBO aspect ratio to actual viewport so pixels stay square without stretching
+    const aspect = Math.max(0.4, Math.min(2.2, cw / ch));
+    const budget = (this.baseW || 640) * (this.baseH || 400);
+    const targetW = Math.min(w, Math.max(220, Math.round(Math.sqrt(budget * aspect))));
+    const targetH = Math.min(h, Math.max(200, Math.round(Math.sqrt(budget / aspect))));
+    if (Math.abs(targetW - this.internalW) >= 2 || Math.abs(targetH - this.internalH) >= 2) {
+      this.internalW = targetW;
+      this.internalH = targetH;
+      this._initFBO();
     }
   }
 
@@ -671,8 +689,9 @@ export class RetroRenderer {
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
 
-    const aspect = this.internalW / this.internalH;
-    this.proj = Mat4.perspective((fovDeg * Math.PI) / 180, aspect, 0.75, 820.0);
+    const aspect = (this.canvas.width / Math.max(1, this.canvas.height)) || (this.internalW / this.internalH);
+    const effectiveFov = aspect < 1.0 ? Math.min(82, fovDeg + (1.0 - aspect) * 26) : fovDeg;
+    this.proj = Mat4.perspective((effectiveFov * Math.PI) / 180, aspect, 0.75, 820.0);
     this.view = Mat4.lookAt(cameraEye, cameraTarget, [0, 1, 0]);
 
     gl.useProgram(this.sceneProg);
