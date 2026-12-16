@@ -1338,8 +1338,9 @@ body {
     height: clamp(52px, 14dvh, 64px);
   }
   .hud.touch-active #tachoCanvas {
-    bottom: calc(16px + env(safe-area-inset-bottom));
-    width: clamp(150px, 21vw, 196px);
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    width: clamp(104px, 14.5vw, 134px);
+    opacity: 0.92;
   }
 }
 
