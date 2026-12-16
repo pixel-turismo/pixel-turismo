@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" shape-rendering="crispEdges">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#172442" />
+      <stop offset="100%" stop-color="#090e1a" />
+    </linearGradient>
+    <linearGradient id="redGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff4550" />
+      <stop offset="100%" stop-color="#c41622" />
+    </linearGradient>
+    <linearGradient id="blueGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#58b4ff" />
+      <stop offset="100%" stop-color="#1f63db" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Retro Shield Crest -->
+  <polygon points="16,10 112,10 118,16 118,84 64,120 10,84 10,16" fill="#3d8bff" />
+  <polygon points="20,14 108,14 114,20 114,82 64,115 14,82 14,20" fill="url(#bgGrad)" />
+  <polygon points="22,16 106,16 110,20 110,80 64,111 18,80 18,20" fill="none" stroke="#ef2b37" stroke-width="2" />
+
+  <!-- Top Pixel Checkered Racing Banner -->
+  <g transform="translate(26, 20)">
+    <rect x="0" y="0" width="8" height="6" fill="#f0f4fa" />
+    <rect x="8" y="0" width="8" height="6" fill="#161d2e" />
+    <rect x="16" y="0" width="8" height="6" fill="#f0f4fa" />
+    <rect x="24" y="0" width="8" height="6" fill="#161d2e" />
+    <rect x="32" y="0" width="8" height="6" fill="#f0f4fa" />
+    <rect x="40" y="0" width="8" height="6" fill="#161d2e" />
+    <rect x="48" y="0" width="8" height="6" fill="#f0f4fa" />
+    <rect x="56" y="0" width="8" height="6" fill="#161d2e" />
+    <rect x="64" y="0" width="8" height="6" fill="#f0f4fa" />
+    <rect x="72" y="0" width="4" height="6" fill="#161d2e" />
+
+    <rect x="0" y="6" width="8" height="6" fill="#161d2e" />
+    <rect x="8" y="6" width="8" height="6" fill="#f0f4fa" />
+    <rect x="16" y="6" width="8" height="6" fill="#161d2e" />
+    <rect x="24" y="6" width="8" height="6" fill="#f0f4fa" />
+    <rect x="32" y="6" width="8" height="6" fill="#161d2e" />
+    <rect x="40" y="6" width="8" height="6" fill="#f0f4fa" />
+    <rect x="48" y="6" width="8" height="6" fill="#161d2e" />
+    <rect x="56" y="6" width="8" height="6" fill="#f0f4fa" />
+    <rect x="64" y="6" width="8" height="6" fill="#161d2e" />
+    <rect x="72" y="6" width="4" height="6" fill="#f0f4fa" />
+  </g>
+
+  <!-- Tachometer Gold Arc -->
+  <path d="M 30 76 A 36 36 0 0 1 98 76" fill="none" stroke="#283a63" stroke-width="5" />
+  <path d="M 30 76 A 36 36 0 0 1 88 52" fill="none" stroke="#1ae0f0" stroke-width="5" />
+  <path d="M 88 52 A 36 36 0 0 1 98 76" fill="none" stroke="#ff3844" stroke-width="5" />
+
+  <!-- Pixel Monogram: P (Red) + T (Blue) -->
+  <!-- P -->
+  <polygon points="32,46 58,46 62,50 62,64 58,68 42,68 42,82 32,82" fill="url(#redGrad)" />
+  <rect x="42" y="54" width="10" height="7" fill="#0d1424" />
+  <!-- Speed Slash -->
+  <polygon points="56,82 64,46 70,46 62,82" fill="#ffd15c" />
+  <!-- T -->
+  <polygon points="68,46 96,46 96,55 87,55 87,82 77,82 77,55 68,55" fill="url(#blueGrad)" />
+
+  <!-- Pixel GT / F1 Front Silhouette Accent -->
+  <rect x="40" y="90" width="48" height="4" fill="#f0f4fa" />
+  <rect x="48" y="86" width="32" height="4" fill="#1ae0f0" />
+  <rect x="36" y="94" width="56" height="3" fill="#ef2b37" />
+  <rect x="54" y="100" width="20" height="4" fill="#ffd15c" />
+</svg>
