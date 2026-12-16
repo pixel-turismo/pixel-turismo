@@ -47,13 +47,13 @@ export const LICENSE_TESTS = [
     carId: "rx7_fd",
     colorIdx: 0,
     type: "BRAKE_STOP",
-    startPos: [-165, 0],
-    targetPos: [120, 0],
-    stopZoneLen: 70, // [targetDist .. targetDist + 70m]
+    startFrac: 0.960,
+    endFrac: 0.055,
+    stopZoneLen: 75, // [targetDist .. targetDist + 75m]
     startSpeedMs: 0,
-    bronze: 15.8,
-    silver: 13.4,
-    gold: 11.8,
+    bronze: 14.8,
+    silver: 12.5,
+    gold: 11.0,
   },
   {
     id: "B2",
@@ -66,12 +66,12 @@ export const LICENSE_TESTS = [
     carId: "supra_a80",
     colorIdx: 0,
     type: "SECTOR_TIME",
-    startPos: [265, -210],
-    targetPos: [115, -295],
+    startFrac: 0.342,
+    endFrac: 0.415,
     startSpeedMs: 44,
-    bronze: 9.4,
+    bronze: 9.6,
     silver: 8.1,
-    gold: 7.2,
+    gold: 7.0,
   },
   {
     id: "B3",
@@ -84,12 +84,12 @@ export const LICENSE_TESTS = [
     carId: "subaru_22b",
     colorIdx: 0,
     type: "SECTOR_TIME",
-    startPos: [40, -252],
-    targetPos: [-165, -238],
+    startFrac: 0.560,
+    endFrac: 0.690,
     startSpeedMs: 46,
-    bronze: 18.0,
-    silver: 15.8,
-    gold: 14.3,
+    bronze: 17.8,
+    silver: 15.4,
+    gold: 13.8,
   },
 
   // === NATIONAL A ===
@@ -104,12 +104,12 @@ export const LICENSE_TESTS = [
     carId: "r34_gtr",
     colorIdx: 0,
     type: "SECTOR_TIME",
-    startPos: [-140, 120],
-    targetPos: [-255, 78],
+    startFrac: 0.412,
+    endFrac: 0.500,
     startSpeedMs: 50,
-    bronze: 14.6,
-    silver: 12.8,
-    gold: 11.5,
+    bronze: 15.0,
+    silver: 13.0,
+    gold: 11.6,
   },
   {
     id: "A2",
@@ -122,12 +122,12 @@ export const LICENSE_TESTS = [
     carId: "nsx_r",
     colorIdx: 0,
     type: "SECTOR_TIME",
-    startPos: [75, -70],
-    targetPos: [-65, -270],
+    startFrac: 0.078,
+    endFrac: 0.185,
     startSpeedMs: 54,
-    bronze: 7.4,
-    silver: 6.3,
-    gold: 5.5,
+    bronze: 12.2,
+    silver: 10.4,
+    gold: 9.1,
   },
   {
     id: "A3",
@@ -140,12 +140,12 @@ export const LICENSE_TESTS = [
     carId: "ferrari_f40",
     colorIdx: 0,
     type: "SECTOR_TIME",
-    startPos: [315, -155],
-    targetPos: [-95, -168],
+    startFrac: 0.300,
+    endFrac: 0.655,
     startSpeedMs: 56,
-    bronze: 24.5,
-    silver: 21.8,
-    gold: 19.6,
+    bronze: 38.5,
+    silver: 34.2,
+    gold: 31.2,
   },
 
   // === SUPER LICENSE ===
@@ -160,12 +160,12 @@ export const LICENSE_TESTS = [
     carId: "porsche_gt3rs",
     colorIdx: 0,
     type: "SECTOR_TIME",
-    startPos: [-260, 254],
-    targetPos: [82, 58],
+    startFrac: 0.720,
+    endFrac: 0.895,
     startSpeedMs: 58,
-    bronze: 11.4,
-    silver: 9.8,
-    gold: 8.7,
+    bronze: 17.5,
+    silver: 15.2,
+    gold: 13.6,
   },
   {
     id: "S2",
@@ -179,9 +179,9 @@ export const LICENSE_TESTS = [
     colorIdx: 0,
     type: "FULL_LAP",
     startSpeedMs: 0,
-    bronze: 74.0,
-    silver: 66.5,
-    gold: 60.5,
+    bronze: 108.0,
+    silver: 97.5,
+    gold: 90.0,
   },
   {
     id: "S3",
@@ -195,9 +195,9 @@ export const LICENSE_TESTS = [
     colorIdx: 0,
     type: "FULL_LAP",
     startSpeedMs: 0,
-    bronze: 50.0,
-    silver: 44.5,
-    gold: 40.5,
+    bronze: 88.0,
+    silver: 79.0,
+    gold: 72.5,
   },
 ];
 
@@ -242,8 +242,14 @@ export function resolveLicenseTestGeometry(spline, testDef) {
     };
   }
 
-  const startS = findClosestSampleS(spline, testDef.startPos[0], testDef.startPos[1]);
-  const endS = findClosestSampleS(spline, testDef.targetPos[0], testDef.targetPos[1]);
+  const startS =
+    typeof testDef.startFrac === "number"
+      ? ((testDef.startFrac % 1) + 1) % 1 * spline.totalLength
+      : findClosestSampleS(spline, testDef.startPos[0], testDef.startPos[1]);
+  const endS =
+    typeof testDef.endFrac === "number"
+      ? ((testDef.endFrac % 1) + 1) % 1 * spline.totalLength
+      : findClosestSampleS(spline, testDef.targetPos[0], testDef.targetPos[1]);
   const dist = (endS - startS + spline.totalLength) % spline.totalLength;
 
   if (testDef.type === "BRAKE_STOP") {

@@ -8,15 +8,17 @@ export class MeshBuilder {
     this.uvs = [];
   }
 
-  // Tile coordinates in 4x4 texture atlas
+  // Tile coordinates in 4x8 (256x512) power-of-two texture atlas
   static tileUV(tx, ty, u0 = 0, v0 = 0, u1 = 1, v1 = 1) {
-    const s = 0.25;
-    const pad = 0.006;
+    const sx = 0.25;
+    const sy = 0.125;
+    const padX = 0.006;
+    const padY = 0.003;
     return [
-      tx * s + pad + u0 * (s - 2 * pad),
-      ty * s + pad + v0 * (s - 2 * pad),
-      tx * s + pad + u1 * (s - 2 * pad),
-      ty * s + pad + v1 * (s - 2 * pad),
+      tx * sx + padX + u0 * (sx - 2 * padX),
+      ty * sy + padY + v0 * (sy - 2 * padY),
+      tx * sx + padX + u1 * (sx - 2 * padX),
+      ty * sy + padY + v1 * (sy - 2 * padY),
     ];
   }
 
@@ -208,11 +210,12 @@ export class MeshBuilder {
 }
 
 function createAtlasTexture(gl) {
-  const size = 256;
+  const width = 256;
+  const height = 512;
   const tile = 64;
   const cvs = document.createElement("canvas");
-  cvs.width = size;
-  cvs.height = size;
+  cvs.width = width;
+  cvs.height = height;
   const ctx = cvs.getContext("2d");
 
   const putTile = (tx, ty, fn) => {
@@ -374,6 +377,82 @@ function createAtlasTexture(gl) {
   drawDistBand("300", 2, 18);
   drawDistBand("200", 23, 18);
   drawDistBand("100", 44, 18);
+
+  // (0,4) Monza Italian Tricolore Kerb (Red / White / Green)
+  putTile(0, 4, (x, y) => {
+    const band = Math.floor((y * 3) / 64) % 3;
+    const n = Math.floor(hash(x, y) * 10);
+    const bevel = x < 4 || x > 59 ? -18 : 0;
+    if (band === 0) return `rgb(${216 - n + bevel},${36 + n},${42 + n})`;
+    if (band === 1) return `rgb(${240 - n + bevel},${242 - n + bevel},${244 - n + bevel})`;
+    return `rgb(${28 + n},${152 - n + bevel},${72 + n})`;
+  });
+
+  // (1,4) Silverstone British Kerb (Red / White / Royal Blue)
+  putTile(1, 4, (x, y) => {
+    const band = Math.floor((y * 3) / 64) % 3;
+    const n = Math.floor(hash(x, y) * 10);
+    if (band === 0) return `rgb(${214 - n},${38 + n},${52 + n})`;
+    if (band === 1) return `rgb(${240 - n},${242 - n},${246 - n})`;
+    return `rgb(${28 + n},${78 + n},${176 - n})`;
+  });
+
+  // (2,4) Spa-Francorchamps Belgian Kerb (Red / Gold-Yellow / Black)
+  putTile(2, 4, (x, y) => {
+    const band = Math.floor((y * 3) / 64) % 3;
+    const n = Math.floor(hash(x, y) * 9);
+    if (band === 0) return `rgb(${224 - n},${38 + n},${38 + n})`;
+    if (band === 1) return `rgb(${246 - n},${198 - n},${26 + n})`;
+    return `rgb(${34 + n},${36 + n},${42 + n})`;
+  });
+
+  // (3,4) Monaco Corrugated Galvanized Silver Armco Guardrail
+  putTile(3, 4, (x, y) => {
+    if (x % 32 < 3) return "#545b66"; // vertical steel I-post
+    const wave = Math.round(Math.sin((y / 64) * Math.PI * 6) * 26);
+    const base = 176 + wave + Math.floor(hash(x, y) * 8);
+    const v = Math.max(95, Math.min(235, base));
+    if (y > 26 && y < 38 && Math.floor(x / 16) % 2 === 0) {
+      return `rgb(${Math.min(245, v + 25)},${Math.max(40, v - 110)},${Math.max(35, v - 125)})`;
+    }
+    return `rgb(${v},${v + 3},${v + 8})`;
+  });
+
+  // (0,5) Monte-Carlo Belle-Epoque Casino & Hotel Facade
+  putTile(0, 5, (x, y) => {
+    if (y < 8) return "#2d7a68"; // copper patina mansard cornice
+    if (y < 12 || (y > 32 && y < 36)) return "#d8c394"; // gilt stone molding
+    const col = x % 16;
+    const row = y < 32 ? y - 12 : y - 36;
+    if (col >= 4 && col <= 11 && row >= 4 && row <= 15) {
+      return (x + y) % 5 === 0 ? "#ffe08c" : "#302820"; // warm lit arched windows
+    }
+    const n = Math.floor(hash(x, y) * 8);
+    return `rgb(${232 - n},${216 - n},${182 - n})`;
+  });
+
+  // (1,5) Silverstone "The Wing" / Hangar Modern Glass-Steel Facade
+  putTile(1, 5, (x, y) => {
+    if (y < 7 || x % 16 < 2) return "#dce3ee";
+    const sheen = Math.floor(((x + y) % 24) * 1.4);
+    return `rgb(${32 + sheen},${56 + sheen},${86 + sheen})`;
+  });
+
+  // (2,5) Monaco Rainier III Swimming Pool (Turquoise Lane Water)
+  putTile(2, 5, (x, y) => {
+    if (x < 3 || x > 60 || y < 3 || y > 60) return "#eef4fa";
+    if (x % 12 === 6 && y > 6 && y < 58) return "#185888"; // lane marker line
+    const rip = Math.floor(Math.sin(x * 0.4 + y * 0.35) * 14);
+    return `rgb(${28 + Math.max(0, rip)},${188 + rip},${226 + Math.min(25, rip)})`;
+  });
+
+  // (3,5) Monza 1955 Historic Ribbed Concrete Banking (Sopraelevata)
+  putTile(3, 5, (x, y) => {
+    if (x % 16 === 0 || y % 21 === 0) return "#666a6e"; // expansion joints
+    const n = Math.floor(hash(x, y) * 18);
+    const moss = y > 50 ? 12 : 0;
+    return `rgb(${152 + n - moss},${154 + n},${148 + n - moss})`;
+  });
 
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -691,7 +770,7 @@ export class RetroRenderer {
 
     const aspect = (this.canvas.width / Math.max(1, this.canvas.height)) || (this.internalW / this.internalH);
     const effectiveFov = aspect < 1.0 ? Math.min(82, fovDeg + (1.0 - aspect) * 26) : fovDeg;
-    this.proj = Mat4.perspective((effectiveFov * Math.PI) / 180, aspect, 0.75, 820.0);
+    this.proj = Mat4.perspective((effectiveFov * Math.PI) / 180, aspect, 0.75, 1600.0);
     this.view = Mat4.lookAt(cameraEye, cameraTarget, [0, 1, 0]);
 
     gl.useProgram(this.sceneProg);

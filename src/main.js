@@ -1,6 +1,6 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=10";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=13";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=13";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,
@@ -9,7 +9,7 @@ import {
   getTunedCarStats,
   getUpgradeCost,
 } from "./cars.js?v=12";
-import { CarEntity, computeAIInput, enforceTrackBounds, resolveCarCollisions, stepCarPhysics } from "./physics.js";
+import { CarEntity, computeAIInput, enforceTrackBounds, resolveCarCollisions, stepCarPhysics } from "./physics.js?v=13";
 import { RetroAudio } from "./audio.js?v=9";
 import { IdleGuard } from "./idleGuard.js";
 import {
@@ -22,7 +22,7 @@ import {
   hasPassedTier,
   isTrackUnlocked,
   resolveLicenseTestGeometry,
-} from "./licenses.js";
+} from "./licenses.js?v=13";
 
 const STORAGE_KEY = "pixel_turismo_save_v1";
 const LEGACY_STORAGE_KEY = "pixel_turismo_gt98_save_v1";
@@ -1046,23 +1046,48 @@ class PixelTurismoApp {
   }
 
   _buildTrackSVG(trackDef) {
-    const spline = new ClosedSplineTrack(trackDef.points, 180);
+    const spline = new ClosedSplineTrack(trackDef.points, 420);
     const b = spline.bounds;
     const w = b.maxX - b.minX || 1;
     const h = b.maxZ - b.minZ || 1;
-    const pad = 12;
+    const pad = 10;
     const scale = Math.min((160 - pad * 2) / w, (100 - pad * 2) / h);
     const ox = (160 - w * scale) * 0.5 - b.minX * scale;
     const oy = (100 - h * scale) * 0.5 - b.minZ * scale;
 
-    const pts = spline.samples.map((s) => `${(s.pos[0] * scale + ox).toFixed(1)},${(s.pos[2] * scale + oy).toFixed(1)}`).join(" ");
+    const pts = spline.samples
+      .map((s) => `${(s.pos[0] * scale + ox).toFixed(1)},${(s.pos[2] * scale + oy).toFixed(1)}`)
+      .join(" ");
+
+    let ovalSvg = "";
+    if (Array.isArray(trackDef.historicOval)) {
+      const ovPts = trackDef.historicOval
+        .map((p) => `${(p.x * scale + ox).toFixed(1)},${(p.z * scale + oy).toFixed(1)}`)
+        .join(" ");
+      ovalSvg = `<polygon points="${ovPts}" fill="none" stroke="#36486b" stroke-width="1.2" stroke-dasharray="2,2" opacity="0.7" />`;
+    }
+
+    const bridgeSamples = spline.samples.filter((s) => s.bridge);
+    let bridgeSvg = "";
+    if (bridgeSamples.length > 2) {
+      const bPts = bridgeSamples
+        .map((s) => `${(s.pos[0] * scale + ox).toFixed(1)},${(s.pos[2] * scale + oy).toFixed(1)}`)
+        .join(" ");
+      bridgeSvg = `
+        <polyline points="${bPts}" fill="none" stroke="#060a14" stroke-width="5.2" stroke-linecap="round" />
+        <polyline points="${bPts}" fill="none" stroke="#7cc2ff" stroke-width="2.7" stroke-linecap="round" />`;
+    }
+
     const start = spline.samples[0].pos;
     const sx = (start[0] * scale + ox).toFixed(1);
     const sy = (start[2] * scale + oy).toFixed(1);
 
     return `<svg viewBox="0 0 160 100" width="100%" height="100%">
-      <polygon points="${pts}" fill="none" stroke="#3d8bff" stroke-width="3.2" stroke-linejoin="round" />
-      <circle cx="${sx}" cy="${sy}" r="3.6" fill="#ff3844" stroke="#fff" stroke-width="1" />
+      ${ovalSvg}
+      <polygon points="${pts}" fill="none" stroke="#0c1528" stroke-width="4.4" stroke-linejoin="round" />
+      <polygon points="${pts}" fill="none" stroke="#3d8bff" stroke-width="2.5" stroke-linejoin="round" />
+      ${bridgeSvg}
+      <circle cx="${sx}" cy="${sy}" r="3.4" fill="#ff3844" stroke="#fff" stroke-width="1" />
     </svg>`;
   }
 
@@ -1926,8 +1951,21 @@ class PixelTurismoApp {
       this.camTarget = Vec3.lerp(this.camTarget, desiredTarget, 0.35);
     }
 
-    this.renderer.beginFrame(this.trackInstance.def.theme, this.camPos, this.camTarget, fov);
+    const baseTheme = this.trackInstance.def.theme;
+    const activeTheme = sSample.tunnel
+      ? {
+          ...baseTheme,
+          fogColor: [0.18, 0.20, 0.25],
+          fogStart: 85,
+          fogEnd: 340,
+        }
+      : baseTheme;
+
+    this.renderer.beginFrame(activeTheme, this.camPos, this.camTarget, fov);
     this.renderer.drawMesh(this.trackInstance.mesh, Mat4.identity());
+    if (this.trackInstance.tunnelLightsMesh && this.trackInstance.tunnelLightsMesh.vertexCount > 0) {
+      this.renderer.drawMesh(this.trackInstance.tunnelLightsMesh, Mat4.identity(), true);
+    }
     if (this.trackInstance.gantryLights) {
       const glLights = this.trackInstance.gantryLights;
       const showGreen = this.raceStarted && this.bannerTimer > 0 && this.raceTime < 1.2;
@@ -2062,8 +2100,10 @@ class PixelTurismoApp {
     const ox = (w - bw * scale) * 0.5 - b.minX * scale;
     const oy = (h - bh * scale) * 0.5 - b.minZ * scale;
 
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
     ctx.beginPath();
-    for (let i = 0; i < spline.samples.length; i += 4) {
+    for (let i = 0; i < spline.samples.length; i += 3) {
       const sp = spline.samples[i].pos;
       const x = sp[0] * scale + ox;
       const y = sp[2] * scale + oy;
@@ -2071,9 +2111,39 @@ class PixelTurismoApp {
       else ctx.lineTo(x, y);
     }
     ctx.closePath();
-    ctx.strokeStyle = "#4f74b8";
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#0a1224";
+    ctx.lineWidth = 5.4;
     ctx.stroke();
+    ctx.strokeStyle = "#5282cc";
+    ctx.lineWidth = 3.0;
+    ctx.stroke();
+
+    // Re-stroke figure-8 overpass bridge cleanly over underpass (Suzuka)
+    let inBridge = false;
+    ctx.beginPath();
+    for (let i = 0; i < spline.samples.length; i += 2) {
+      const s = spline.samples[i];
+      if (s.bridge) {
+        const x = s.pos[0] * scale + ox;
+        const y = s.pos[2] * scale + oy;
+        if (!inBridge) {
+          ctx.moveTo(x, y);
+          inBridge = true;
+        } else {
+          ctx.lineTo(x, y);
+        }
+      } else {
+        inBridge = false;
+      }
+    }
+    if (inBridge || spline.samples.some((s) => s.bridge)) {
+      ctx.strokeStyle = "#080e1c";
+      ctx.lineWidth = 5.8;
+      ctx.stroke();
+      ctx.strokeStyle = "#88c8ff";
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+    }
 
     // Start line marker
     const s0 = spline.samples[0].pos;

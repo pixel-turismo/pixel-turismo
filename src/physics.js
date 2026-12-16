@@ -197,6 +197,10 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
   }
 
   const prevVFwd = vFwd;
+  const slopeY = spline.sampleAtS(car.trackS).tangent[1] || 0;
+  if (Math.abs(vFwd) > 1.5 || throttle > 0.1) {
+    accelForce -= slopeY * 6.0;
+  }
   accelForce -= vFwd * Math.abs(vFwd) * aeroDrag + vFwd * rollingRes;
   vFwd += accelForce * dt;
   if (car.braking && prevVFwd > 0 && vFwd < 0) vFwd = 0;
@@ -392,12 +396,33 @@ export function computeAIInput(car, track, allCars, dt) {
   car.aiLaneTimer -= dt;
   if (car.aiLaneTimer <= 0) {
     car.aiLaneTimer = 2 + Math.random() * 2.5;
-    car.aiTargetOffset = (Math.random() - 0.5) * 4.5;
+    car.aiTargetOffset = (Math.random() - 0.5) * 3.6;
   }
 
-  let laneOffset = car.aiTargetOffset;
+  const gripFactor = car.def.physics.grip + car.def.physics.downforce * 0.45;
+  const pace = Math.min(1.0, Math.max(0.8, 0.84 + (car.aiSkill - 0.9) * 0.72));
+  const brakeDecel = Math.max(12, (car.def.physics.brakePower || 36) * 0.43);
+  const rampBuffer = 8 + Math.max(0, car.speed) * 0.22;
+  let safeSpeed = car.def.physics.topSpeedMs * Math.min(1.03, car.aiSkill);
+  let immediateCurv = 0;
+  let nearCurv = 0;
+
+  for (const d of [0, 6, 12, 20, 30, 42, 56, 72, 90, 112, 138, 168, 202, 240]) {
+    const cv = Math.max(0.0015, Math.abs(spline.sampleAtS(car.trackS + d).curvature));
+    if (d <= 20) immediateCurv = Math.max(immediateCurv, cv);
+    if (d <= 48) nearCurv = Math.max(nearCurv, cv);
+    const vGrip = Math.sqrt((14.6 * gripFactor) / cv);
+    const vSteer = 1.32 / cv;
+    const cornerV = Math.min(vGrip, vSteer) * pace;
+    const effDist = Math.max(0, d - rampBuffer);
+    const allowV = effDist <= 0 ? cornerV : Math.sqrt(cornerV * cornerV + 2 * brakeDecel * effDist);
+    if (allowV < safeSpeed) safeSpeed = allowV;
+  }
+
+  let laneOffset = car.aiTargetOffset * (nearCurv > 0.013 ? 0.0 : nearCurv > 0.007 ? 0.25 : 1.0);
   for (const other of allCars) {
     if (other === car) continue;
+    if (Math.abs(other.pos[1] - car.pos[1]) > 3.0) continue;
     const dPos = Vec3.sub(other.pos, car.pos);
     if (Vec3.len(dPos) < 11) {
       const sCurr = spline.sampleAtS(car.trackS);
@@ -405,36 +430,39 @@ export function computeAIInput(car, track, allCars, dt) {
       if (fwdDot > 0 && fwdDot < 10) {
         const latOther = Vec3.dot(Vec3.sub(other.pos, sCurr.pos), sCurr.right);
         const latSelf = Vec3.dot(Vec3.sub(car.pos, sCurr.pos), sCurr.right);
-        laneOffset = latOther > latSelf ? latOther - 3.6 : latOther + 3.6;
+        laneOffset = latOther > latSelf ? latOther - 3.2 : latOther + 3.2;
       }
     }
   }
 
-  const lookDist = 14 + Math.max(0, car.speed) * 0.28;
+  const lookDist =
+    immediateCurv > 0.024
+      ? 5.5 + Math.max(0, car.speed) * 0.09
+      : nearCurv > 0.013
+        ? 8.5 + Math.max(0, car.speed) * 0.14
+        : 13.0 + Math.max(0, car.speed) * 0.22;
   const targetSample = spline.sampleAtS(car.trackS + lookDist);
-  const clampedOffset = Math.max(-targetSample.w * 0.36, Math.min(targetSample.w * 0.36, laneOffset));
+  const maxOffsetFrac = nearCurv > 0.013 ? 0.14 : 0.28;
+  const clampedOffset = Math.max(-targetSample.w * maxOffsetFrac, Math.min(targetSample.w * maxOffsetFrac, laneOffset));
   const targetPt = Vec3.add(targetSample.pos, Vec3.scale(targetSample.right, clampedOffset));
   const toTarget = Vec3.sub(targetPt, car.pos);
   const desiredHeading = Math.atan2(toTarget[0], toTarget[2]);
   let headingErr = desiredHeading - car.heading;
   while (headingErr > Math.PI) headingErr -= Math.PI * 2;
   while (headingErr < -Math.PI) headingErr += Math.PI * 2;
-  const steer = Math.max(-1, Math.min(1, headingErr * 2.2));
+  const steerGain = immediateCurv > 0.022 ? 3.0 : 2.35;
+  const steer = Math.max(-1, Math.min(1, headingErr * steerGain));
 
-  let maxCurv = 0;
-  for (const d of [22, 48, 82, 128]) maxCurv = Math.max(maxCurv, Math.abs(spline.sampleAtS(car.trackS + d).curvature));
-
-  const gripFactor = car.def.physics.grip + car.def.physics.downforce * 0.45;
-  const cornerPace = Math.max(0.85, 0.88 + (car.aiSkill - 0.9) * 1.35);
-  const safeSpeed = Math.min(car.def.physics.topSpeedMs * car.aiSkill, ((3.55 * cornerPace) * Math.sqrt(gripFactor)) / Math.sqrt(Math.max(0.0025, maxCurv)));
   let throttle = 1;
   let brake = 0;
-  if (car.speed > safeSpeed * 1.06) {
+  if (car.speed > safeSpeed * 1.015) {
     throttle = 0;
-    brake = Math.min(1, (car.speed - safeSpeed) / 9);
-  } else if (car.speed > safeSpeed * 0.96) throttle = 0.52;
+    brake = Math.min(1, 0.25 + (car.speed - safeSpeed) / 5.5);
+  } else if (car.speed > safeSpeed * 0.95) {
+    throttle = 0.45;
+  }
 
-  return { throttle, brake, steer, handbrake: false, boost: car.def.isF12026 && maxCurv < 0.008 && car.ersBattery > 0.45 && throttle > 0.9 };
+  return { throttle, brake, steer, handbrake: false, boost: car.def.isF12026 && nearCurv < 0.008 && car.ersBattery > 0.45 && throttle > 0.9 };
 }
 
 export function enforceTrackBounds(car, track) {
