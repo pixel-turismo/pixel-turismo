@@ -697,6 +697,26 @@ body {
   border: 1px solid #38d67a;
   padding: 6px 12px;
 }
+.prize-preview-pill {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f3d27a;
+  background: rgba(38, 28, 10, 0.85);
+  border: 1px solid #d4a644;
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.prize-preview-pill b {
+  color: #ffe27a;
+  font-size: 14px;
+  font-weight: 900;
+}
+.prize-preview-pill small {
+  color: #cbb57c;
+  font-size: 11px;
+}
 
 /* MODALS */
 .modal-box {

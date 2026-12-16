@@ -133,10 +133,12 @@ export class MeshBuilder {
   }
 
   // Low-poly cylinder along X axis (for wheels)
-  addWheel(cx, cy, cz, radius, width, segs = 10, tireColor = [0.12, 0.12, 0.14], rimColor = [0.78, 0.8, 0.84]) {
+  addWheel(cx, cy, cz, radius, width, segs = 10, tireColor = [0.12, 0.12, 0.14], rimColor = [0.78, 0.8, 0.84], deepDish = false) {
     const x0 = cx - width * 0.5;
     const x1 = cx + width * 0.5;
-    const rimR = radius * 0.58;
+    const rimR = radius * (deepDish ? 0.61 : 0.58);
+    const dishX1 = deepDish ? x1 - width * 0.14 : x1;
+    const dishX0 = deepDish ? x0 + width * 0.14 : x0;
     const [u0, v0, u1, v1] = MeshBuilder.tileUV(2, 2);
 
     for (let i = 0; i < segs; i++) {
@@ -169,10 +171,18 @@ export class MeshBuilder {
       this.addQuad([x1, ry0, rz0], [x1, y00, z00], [x1, y01, z01], [x1, ry1, rz1], tireColor, [2, 2], [0, 0, 1, 1], [1, 0, 0]);
       this.addQuad([x0, y00, z00], [x0, ry0, rz0], [x0, ry1, rz1], [x0, y01, z01], tireColor, [2, 2], [0, 0, 1, 1], [-1, 0, 0]);
 
-      // Rim cap
-      const spokeShade = i % 2 === 0 ? rimColor : [rimColor[0] * 0.72, rimColor[1] * 0.72, rimColor[2] * 0.72];
-      this.addTri([x1, cy, cz], [x1, ry0, rz0], [x1, ry1, rz1], [1, 0, 0], spokeShade, spokeShade, spokeShade, [u0, v0], [u1, v0], [u1, v1]);
-      this.addTri([x0, cy, cz], [x0, ry1, rz1], [x0, ry0, rz0], [-1, 0, 0], spokeShade, spokeShade, spokeShade, [u0, v0], [u1, v0], [u1, v1]);
+      if (deepDish) {
+        // Polished outer deep-dish lip barrel
+        const lipShade = [0.68, 0.70, 0.75];
+        this.addQuad([dishX1, ry0, rz0], [x1, ry0, rz0], [x1, ry1, rz1], [dishX1, ry1, rz1], lipShade, [2, 2]);
+        this.addQuad([x0, ry0, rz0], [dishX0, ry0, rz0], [dishX0, ry1, rz1], [x0, ry1, rz1], lipShade, [2, 2]);
+      }
+
+      // Rim cap (alternating dark gaps form crisp 8 spokes when segs = 16)
+      const spokeDark = deepDish ? 0.36 : 0.72;
+      const spokeShade = i % 2 === 0 ? rimColor : [rimColor[0] * spokeDark, rimColor[1] * spokeDark, rimColor[2] * spokeDark];
+      this.addTri([dishX1, cy, cz], [dishX1, ry0, rz0], [dishX1, ry1, rz1], [1, 0, 0], spokeShade, spokeShade, spokeShade, [u0, v0], [u1, v0], [u1, v1]);
+      this.addTri([dishX0, cy, cz], [dishX0, ry1, rz1], [dishX0, ry0, rz0], [-1, 0, 0], spokeShade, spokeShade, spokeShade, [u0, v0], [u1, v0], [u1, v1]);
     }
   }
 

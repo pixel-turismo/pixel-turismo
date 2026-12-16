@@ -1,5 +1,5 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=14";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=15";
 import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=14";
 import {
   CAR_DEFS,
@@ -8,7 +8,7 @@ import {
   defaultUpgrades,
   getTunedCarStats,
   getUpgradeCost,
-} from "./cars.js?v=12";
+} from "./cars.js?v=15";
 import {
   CarEntity,
   computeAIInput,
@@ -16,8 +16,8 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=14";
-import { RetroAudio } from "./audio.js?v=9";
+} from "./physics.js?v=15";
+import { RetroAudio } from "./audio.js?v=15";
 import { IdleGuard } from "./idleGuard.js";
 import {
   LICENSE_TIERS,
@@ -30,6 +30,37 @@ import {
   isTrackUnlocked,
   resolveLicenseTestGeometry,
 } from "./licenses.js?v=13";
+
+export const BASE_RACE_PRIZE = 22500; // 3 LAPS + AMATEUR + 5 AI baseline (20,000-25,000 Cr)
+export const DIFF_MULTIPLIERS = {
+  AMATEUR: { label: "AMATEUR", mult: 1.0, skill: 0.96 },
+  PRO: { label: "PRO", mult: 1.4, skill: 1.03 },
+  GT_LEGEND: { label: "GT LEGEND", mult: 2.0, skill: 1.10 },
+};
+export const LAP_MULTIPLIERS = { 3: 1.0, 5: 1.5, 7: 2.0, 10: 2.8 };
+export const AI_COUNT_MULTIPLIERS = { 5: 1.0, 8: 1.2, 10: 1.4 };
+
+export function computeDynamicRacePrize(laps, aiTier = "PRO", aiCount = 5, pos = 1) {
+  const diffInfo = DIFF_MULTIPLIERS[aiTier] || DIFF_MULTIPLIERS.PRO;
+  const lapMult = LAP_MULTIPLIERS[laps] || Math.max(1.0, laps / 3);
+  const aiMult = AI_COUNT_MULTIPLIERS[aiCount] || Math.max(1.0, 1.0 + (aiCount - 5) * 0.08);
+  const totalMult = diffInfo.mult * lapMult * aiMult;
+  const championPrize = Math.round(BASE_RACE_PRIZE * totalMult);
+  const posShare =
+    pos === 1 ? 1.0 : pos === 2 ? 0.60 : pos === 3 ? 0.35 : pos === 4 ? 0.20 : pos === 5 ? 0.15 : 0.12;
+  const posPrize = Math.round(championPrize * posShare);
+  return {
+    basePrize: BASE_RACE_PRIZE,
+    diffLabel: diffInfo.label,
+    diffMult: diffInfo.mult,
+    lapMult,
+    aiMult,
+    totalMult,
+    championPrize,
+    posShare,
+    posPrize,
+  };
+}
 
 const STORAGE_KEY = "pixel_turismo_save_v1";
 const LEGACY_STORAGE_KEY = "pixel_turismo_gt98_save_v1";
@@ -167,6 +198,7 @@ class PixelTurismoApp {
     this.selectedTrackIdx = 0; // Monza (Starter Track)
     this.lapCount = 3;
     this.aiDifficulty = 1.03;
+    this.aiTier = "PRO";
     this.aiCount = 5;
     this.sameCarMode = false;
     this.finishCinemaTimer = 0;
@@ -176,7 +208,9 @@ class PixelTurismoApp {
     this.turntableDragging = false;
     this.lastDragX = 0;
     this.titleShowcaseTimer = 0;
-    this.titleShowcaseCars = [0, 14, 13, 10]; // R34, 2026 F1 Proto, GT-One, McLaren F1 LM
+    this.titleShowcaseCars = ["ae86_trueno", "r34_gtr", "f1_2026_proto", "toyota_gt_one", "mclaren_f1_lm"]
+      .map((id) => CAR_DEFS.findIndex((c) => c.id === id))
+      .filter((i) => i >= 0);
     this.titleShowcasePos = 0;
 
     this.keys = {};
@@ -406,7 +440,7 @@ class PixelTurismoApp {
         this._populateLicenseCenter();
         this._syncTouchVisibility();
         msg.style.color = "#69f0ae";
-        msg.textContent = `✅ 存檔匯入成功！(CR ${this.save.credits.toLocaleString()} · 已解鎖 ${this.save.unlockedCars.length}/15 車)`;
+        msg.textContent = `✅ 存檔匯入成功！(CR ${this.save.credits.toLocaleString()} · 已解鎖 ${this.save.unlockedCars.length}/${CAR_DEFS.length} 車)`;
       } catch (err) {
         msg.style.color = "#ff6b78";
         msg.textContent = `❌ 匯入失敗：${err.message}`;
@@ -484,6 +518,7 @@ class PixelTurismoApp {
         document.querySelectorAll(".lap-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         this.lapCount = Number(btn.dataset.laps);
+        this._updatePrizePreview();
       };
     });
 
@@ -492,6 +527,8 @@ class PixelTurismoApp {
         document.querySelectorAll(".diff-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         this.aiDifficulty = Number(btn.dataset.diff);
+        this.aiTier = btn.dataset.tier || "PRO";
+        this._updatePrizePreview();
       };
     });
 
@@ -500,6 +537,7 @@ class PixelTurismoApp {
         document.querySelectorAll(".ai-count-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         this.aiCount = Number(btn.dataset.count);
+        this._updatePrizePreview();
       };
     });
 
@@ -893,7 +931,9 @@ class PixelTurismoApp {
     document.getElementById("diff-group").classList.toggle("hidden", isTT);
     document.getElementById("ai-count-group").classList.toggle("hidden", isTT);
     document.getElementById("ai-spec-group").classList.toggle("hidden", isTT);
+    document.getElementById("prize-preview-pill")?.classList.toggle("hidden", isTT);
     document.getElementById("tt-unlimited-pill").classList.toggle("hidden", !isTT);
+    if (!isTT) this._updatePrizePreview();
 
     if (!isTrackUnlocked(TRACK_DEFS[this.selectedTrackIdx], this.save.licenses)) {
       const firstUnlocked = TRACK_DEFS.findIndex((t) => isTrackUnlocked(t, this.save.licenses));
@@ -1135,7 +1175,8 @@ class PixelTurismoApp {
       const pool = this._pickOpponents(this.selectedCarIdx, this.aiCount, this.sameCarMode);
       pool.forEach((opp, slot) => {
         const ai = new CarEntity(CAR_DEFS[opp.carIdx], opp.colorIdx, false, slot);
-        ai.aiSkill = this.aiDifficulty + (this.aiCount - 1 - slot) * 0.012;
+        ai.aiTier = this.aiTier || "PRO";
+        ai.aiSkill = this.aiDifficulty + (this.aiCount - 1 - slot) * 0.008;
         ai.placeOnGrid(this.trackInstance.spline, slot, totalGrid, trackDef);
         this.cars.push(ai);
       });
@@ -1270,6 +1311,15 @@ class PixelTurismoApp {
     this._showScreen("RACING");
   }
 
+  _updatePrizePreview() {
+    const valEl = document.getElementById("prize-preview-val");
+    const multEl = document.getElementById("prize-preview-mult");
+    if (!valEl || !multEl) return;
+    const p = computeDynamicRacePrize(this.lapCount, this.aiTier, this.aiCount, 1);
+    valEl.textContent = p.championPrize.toLocaleString();
+    multEl.textContent = `(${p.diffLabel} ${p.diffMult.toFixed(1)}× · ${this.lapCount}圈 ${p.lapMult.toFixed(1)}× · ${this.aiCount} AI ${p.aiMult.toFixed(1)}×)`;
+  }
+
   _pickOpponents(playerIdx, count = 5, sameCar = false) {
     if (sameCar) {
       const colors = CAR_DEFS[playerIdx].colors;
@@ -1295,9 +1345,10 @@ class PixelTurismoApp {
       carIdx: x.idx,
       colorIdx: Math.floor(Math.random() * CAR_DEFS[x.idx].colors.length),
     }));
-    // Ensure 2026 F1 Prototype appears as boss rival if player is in top tier (GT-One / F1 LM / GT3 RS)
-    if (count >= 3 && playerIdx >= 10 && playerIdx !== 14 && !chosen.some((c) => c.carIdx === 14)) {
-      chosen[0] = { carIdx: 14, colorIdx: 0 };
+    // Ensure 2026 F1 Prototype appears as boss rival only when player drives top-tier hyper/Le Mans cars
+    const f1Idx = CAR_DEFS.findIndex((c) => c.id === "f1_2026_proto");
+    if (count >= 3 && f1Idx >= 0 && playerPower >= 85 && playerIdx !== f1Idx && !chosen.some((c) => c.carIdx === f1Idx)) {
+      chosen[0] = { carIdx: f1Idx, colorIdx: 0 };
     }
     return chosen;
   }
@@ -1316,6 +1367,7 @@ class PixelTurismoApp {
     if (!this.playerCar || !this.trackInstance) return;
     const s = this.trackInstance.spline.sampleAtS(this.playerCar.trackS);
     this.playerCar.pos = [...s.pos];
+    this.playerCar.pos[1] = getRoadSurfaceY(s, 0, this.trackInstance.def) + 0.015;
     this.playerCar.vel = [0, 0, 0];
     this.playerCar.speed = 0;
     this.playerCar.heading = Math.atan2(s.tangent[0], s.tangent[2]);
@@ -1524,7 +1576,7 @@ class PixelTurismoApp {
       }
 
       const prevLap = car.lap;
-      stepCarPhysics(car, input, this.trackInstance, dt, this.raceTime, this.particles);
+      stepCarPhysics(car, input, this.trackInstance, dt, this.raceTime, this.particles, this.cars);
 
       if (car.isPlayer && car.lap > prevLap) {
         if (this.raceMode === "LICENSE") {
@@ -1788,8 +1840,9 @@ class PixelTurismoApp {
       this.save.bestPositions[trackId] = pos;
     }
 
-    // Grand Prix Prize Settlement (25,000 Cr base + bonuses)
-    const posPrize = pos === 1 ? 25000 : pos === 2 ? 17500 : pos === 3 ? 12500 : 6000;
+    // Dynamic Grand Prix Prize Settlement (scaled by Difficulty × Laps × AI Count + Finishing Position)
+    const prizeInfo = computeDynamicRacePrize(this.lapCount, this.aiTier, this.aiCount, pos);
+    const posPrize = prizeInfo.posPrize;
     const lapBonus = wasNewBestLap ? 8000 : 0;
     const cleanBonus = this.playerCar.collisionCount === 0 ? 4000 : 0;
     const reward = posPrize + lapBonus + cleanBonus;
@@ -1800,10 +1853,12 @@ class PixelTurismoApp {
     const trophies = ["🏆 1ST PLACE — CHAMPION!", "🥈 2ND PLACE!", "🥉 3RD PLACE — PODIUM!"];
     const finishTitle = trophies[pos - 1] || `🏁 FINISHED P${pos}`;
     document.getElementById("results-trophy").textContent = finishTitle;
-    document.getElementById("results-track-title").textContent = `${this.trackInstance.def.zhName} — ${this.lapCount} LAPS`;
+    document.getElementById("results-track-title").textContent = `${this.trackInstance.def.zhName} — ${this.lapCount} LAPS (${prizeInfo.diffLabel})`;
 
     document.getElementById("results-breakdown").innerHTML = `
-      <div class="rb-row"><span>完賽名次獎金 (第 ${pos} 名)</span><b>+${posPrize.toLocaleString()} Cr</b></div>
+      <div class="rb-row"><span>基礎冠軍獎金基準 (3 LAPS · AMATEUR · 5 AI)</span><b>${prizeInfo.basePrize.toLocaleString()} Cr</b></div>
+      <div class="rb-row"><span>賽事動態加成 (${prizeInfo.diffLabel} ${prizeInfo.diffMult.toFixed(1)}× · ${this.lapCount}圈 ${prizeInfo.lapMult.toFixed(1)}× · ${this.aiCount} AI ${prizeInfo.aiMult.toFixed(1)}×)</span><b>獎金池 ${prizeInfo.championPrize.toLocaleString()} Cr</b></div>
+      <div class="rb-row"><span>完賽名次分配 (第 ${pos} 名 · ${Math.round(prizeInfo.posShare * 100)}%)</span><b>+${posPrize.toLocaleString()} Cr</b></div>
       <div class="rb-row ${lapBonus > 0 ? "bonus" : "muted"}">
         <span>${lapBonus > 0 ? "⚡ 打破賽道個人最快圈速！" : "賽道最快圈速獎勵（未破紀錄）"}</span>
         <b>${lapBonus > 0 ? `+${lapBonus.toLocaleString()} Cr` : "+0 Cr"}</b>
@@ -1863,7 +1918,7 @@ class PixelTurismoApp {
       if (car.isPlayer) car.aiSkill = 0.72;
       const input = computeAIInput(car, this.trackInstance, this.cars, dt);
       car.aiSkill = origSkill;
-      stepCarPhysics(car, input, this.trackInstance, dt, this.raceTime, this.particles);
+      stepCarPhysics(car, input, this.trackInstance, dt, this.raceTime, this.particles, this.cars);
     }
 
     resolveCarCollisions(this.cars);

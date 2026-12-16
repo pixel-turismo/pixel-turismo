@@ -296,6 +296,43 @@ export const CAR_DEFS = [
     description: "Tommi Mäkinen 冠軍特別版！4G63T 渦輪引擎搭配 AYC 主動舵角控制，攻克連續 S 彎利器。",
   },
   {
+    id: "ae86_trueno",
+    price: 20000,
+    tuneMult: 1,
+    name: "Toyota Sprinter Trueno GT-APEX (AE86)",
+    zhName: "豐田 Sprinter Trueno GT-APEX (AE86)",
+    year: 1983,
+    origin: "JAPAN",
+    category: "TOUGE LEGEND",
+    drivetrain: "FR",
+    powerHP: 130,
+    actualHP: 130,
+    weightKg: 940,
+    topSpeedKmh: 205,
+    redlineRPM: 7800,
+    engineType: "i4_na",
+    bodyStyle: "ae86_hatch",
+    wingStyle: "lip",
+    wheelSpokes: 8,
+    accentHex: "#16181e",
+    colors: [
+      { name: "High-Tech Two-Tone (Panda)", hex: "#f4f6fa", accent: "#16181e", rim: "#2c3038" },
+      { name: "Crimson & Black Two-Tone", hex: "#cc2228", accent: "#16181e", rim: "#2c3038" },
+      { name: "Sparkling Silver / Black", hex: "#aeb7c6", accent: "#16181e", rim: "#9ea6b2" },
+    ],
+    physics: {
+      accel: 15.8,
+      topSpeedMs: 57.0,
+      grip: 1.06,
+      downforce: 0.08,
+      driftFactor: 0.72,
+      brakePower: 29.5,
+      gears: 5,
+      steerResponse: 1.16,
+    },
+    description: "940 kg 極輕量 FR 經典山道戰車！搭載 4A-GE 高轉雙凸引擎與標誌性黑白熊貓塗裝、經典跳燈及 8 輻深唇輪圈，指哪打哪、甩尾動態極為順滑。",
+  },
+  {
     id: "porsche_gt3rs",
     price: 130000,
     tuneMult: 2,
@@ -693,6 +730,14 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     cabinZ0 = -1.15;
     cabinZ1 = 0.75;
     noseHeight = 0.62;
+  } else if (carDef.bodyStyle === "ae86_hatch") {
+    bodyLen = 4.18;
+    bodyWidth = 1.72;
+    bodyHeight = 0.56;
+    cabinHeight = 0.49;
+    cabinZ0 = -1.62;
+    cabinZ1 = 0.46;
+    noseHeight = 0.48;
   }
 
   const hw = bodyWidth * 0.5;
@@ -722,6 +767,11 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     wheelWidth = 0.225;
     frontTrackMult = 0.90;
     rearTrackMult = 0.925;
+  } else if (carDef.bodyStyle === "ae86_hatch") {
+    wheelRadius = 0.295;
+    wheelWidth = 0.205;
+    frontTrackMult = 0.90;
+    rearTrackMult = 0.92;
   } else {
     wheelRadius = 0.31;
     wheelWidth = 0.215;
@@ -775,25 +825,46 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   body.addBox(-(rearX + wheelWidth * 0.2), lipY, zR, 0.07, 0.045, 0.62, lipColor);
   body.addBox(rearX + wheelWidth * 0.2, lipY, zR, 0.07, 0.045, 0.62, lipColor);
 
-  // Cabin / Greenhouse
+  // Cabin / Greenhouse (AE86 uses crisp fastback Liftback hatch tapering cleanly toward tail)
   const roofY0 = 0.26 + bodyHeight - 0.04;
   const roofY1 = roofY0 + cabinHeight;
   const roofCol = carDef.blackRoof ? carbon : primary;
+  const isAE86 = carDef.bodyStyle === "ae86_hatch";
   body.addPrism(
     0,
     roofY0,
     roofY1,
-    -hw * 0.82,
+    -hw * (isAE86 ? 0.85 : 0.82),
     cabinZ0,
-    hw * 0.82,
+    hw * (isAE86 ? 0.85 : 0.82),
     cabinZ1,
-    -hw * 0.66,
-    cabinZ0 + 0.35,
-    hw * 0.66,
-    cabinZ1 - 0.42,
+    -hw * (isAE86 ? 0.72 : 0.66),
+    isAE86 ? -0.92 : cabinZ0 + 0.35,
+    hw * (isAE86 ? 0.72 : 0.66),
+    cabinZ1 - (isAE86 ? 0.32 : 0.42),
     darkGlass,
     roofCol
   );
+
+  // Toyota AE86 Panda Two-Tone Bumpers, Beltline Cladding, Pop-Up Headlights & Rear Lip Spoiler
+  if (isAE86) {
+    // Classic Black Panda Two-Tone lower rocker cladding + beltline stripe along continuous solid sides
+    body.addBox(0, 0.29, 0, bodyWidth + 0.02, 0.14, bodyLen - 0.04, accent);
+    body.addBox(-hw - 0.012, 0.56, -0.05, 0.03, 0.06, bodyLen - 0.12, accent);
+    body.addBox(hw + 0.012, 0.56, -0.05, 0.03, 0.06, bodyLen - 0.12, accent);
+    // Front & Rear Black Polyurethane Bumpers + Front Chin Lip
+    body.addBox(0, 0.36, hz + 0.03, bodyWidth + 0.03, 0.20, 0.18, accent);
+    body.addBox(0, 0.23, hz + 0.05, bodyWidth + 0.01, 0.07, 0.14, carbon);
+    body.addBox(0, 0.37, -hz - 0.03, bodyWidth + 0.03, 0.22, 0.18, accent);
+    // Classic Raised Pop-Up Headlights (跳燈)
+    body.addBox(-hw * 0.64, 0.26 + noseHeight + 0.05, hz - 0.34, 0.30, 0.12, 0.24, primary);
+    body.addBox(hw * 0.64, 0.26 + noseHeight + 0.05, hz - 0.34, 0.30, 0.12, 0.24, primary);
+    body.addBox(-hw * 0.64, 0.26 + noseHeight + 0.05, hz - 0.21, 0.24, 0.09, 0.04, headlight);
+    body.addBox(hw * 0.64, 0.26 + noseHeight + 0.05, hz - 0.21, 0.24, 0.09, 0.04, headlight);
+    // Black Rear Ducktail Lip Spoiler + Hatch Louver Strip
+    body.addBox(0, 0.26 + bodyHeight + 0.06, -hz + 0.16, bodyWidth * 0.90, 0.09, 0.22, accent);
+    body.addBox(0, 0.26 + bodyHeight - 0.02, -hz + 0.01, bodyWidth * 0.88, 0.18, 0.04, carbon);
+  }
 
   // Porsche 911 sloped fastback rear + iconic raised round headlight pods + roof strakes
   if (carDef.bodyStyle === "porsche_911") {
@@ -877,9 +948,14 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(0, deckY + 0.44, rearZ - 0.1, bodyWidth * 0.96, 0.07, 0.36, primary);
   }
 
-  // Headlights
-  body.addBox(-hw * 0.64, 0.26 + noseHeight * 0.62, hz - 0.02, 0.32, 0.13, 0.06, headlight);
-  body.addBox(hw * 0.64, 0.26 + noseHeight * 0.62, hz - 0.02, 0.32, 0.13, 0.06, headlight);
+  // Headlights (skip flush bumper headlights on pop-up AE86, instead use front amber turn indicators)
+  if (carDef.bodyStyle === "ae86_hatch") {
+    body.addBox(-hw * 0.68, 0.36, hz + 0.12, 0.24, 0.06, 0.03, [0.95, 0.58, 0.12]);
+    body.addBox(hw * 0.68, 0.36, hz + 0.12, 0.24, 0.06, 0.03, [0.95, 0.58, 0.12]);
+  } else {
+    body.addBox(-hw * 0.64, 0.26 + noseHeight * 0.62, hz - 0.02, 0.32, 0.13, 0.06, headlight);
+    body.addBox(hw * 0.64, 0.26 + noseHeight * 0.62, hz - 0.02, 0.32, 0.13, 0.06, headlight);
+  }
 
   // Taillights (Iconic GT-R quad round with dark bezel or wide GT strip)
   const tailY = 0.26 + bodyHeight * 0.65;
@@ -894,7 +970,8 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     brakeLights.addBox(hw * 0.62, tailY, -hz - 0.01, 0.34, 0.12, 0.05, [1.0, 0.14, 0.14]);
   }
 
-  const wheelMesh = buildWheelMesh(gl, wheelRadius, wheelWidth, [0.11, 0.11, 0.13], rim);
+  const wheelSegs = carDef.wheelSpokes === 8 ? 16 : 12;
+  const wheelMesh = buildWheelMesh(gl, wheelRadius, wheelWidth, [0.11, 0.11, 0.13], rim, wheelSegs, carDef.wheelSpokes === 8);
   return {
     body: body.build(gl),
     brakeLights: brakeLights.build(gl),
@@ -909,8 +986,8 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   };
 }
 
-function buildWheelMesh(gl, radius, width, tireCol, rimCol) {
+function buildWheelMesh(gl, radius, width, tireCol, rimCol, segs = 12, deepDish = false) {
   const mb = new MeshBuilder();
-  mb.addWheel(0, 0, 0, radius, width, 12, tireCol, rimCol);
+  mb.addWheel(0, 0, 0, radius, width, segs, tireCol, rimCol, deepDish);
   return mb.build(gl);
 }

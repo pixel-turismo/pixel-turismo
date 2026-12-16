@@ -190,6 +190,8 @@ export class RetroAudio {
       case "v10_na":
       case "v8_na":
         return { baseFreq: 40, span: 2.6, h2: 1.5, h3: 1.25, sub: 0.64, metal: 0.06, cutMin: 250, cutSpan: 560, q: 1.1 };
+      case "i4_na":
+        return { baseFreq: 46, span: 2.85, h2: 1.5, h3: 2.0, sub: 0.48, metal: 0.08, cutMin: 260, cutSpan: 650, q: 1.35 };
       case "boxer_turbo":
       case "i4_turbo":
         return { baseFreq: 43, span: 2.68, h2: 1.48, h3: 1.98, sub: 0.56, metal: 0.06, cutMin: 250, cutSpan: 600, q: 1.2 };

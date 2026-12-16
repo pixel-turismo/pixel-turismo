@@ -87,9 +87,9 @@ export const LICENSE_TESTS = [
     startFrac: 0.560,
     endFrac: 0.690,
     startSpeedMs: 46,
-    bronze: 17.8,
-    silver: 15.4,
-    gold: 13.8,
+    bronze: 18.2,
+    silver: 15.9,
+    gold: 14.0,
   },
 
   // === NATIONAL A ===
@@ -107,9 +107,9 @@ export const LICENSE_TESTS = [
     startFrac: 0.412,
     endFrac: 0.500,
     startSpeedMs: 50,
-    bronze: 15.0,
-    silver: 13.0,
-    gold: 11.6,
+    bronze: 15.5,
+    silver: 13.5,
+    gold: 12.0,
   },
   {
     id: "A2",

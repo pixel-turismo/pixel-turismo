@@ -72,8 +72,10 @@ export class CarEntity {
     this.lastHitTime = -10;
     this.tunedPhysics = null;
     this.aiTargetOffset = 0;
+    this.aiTier = null; // "AMATEUR" | "PRO" | "GT_LEGEND"
     this.aiSkill = 0.92 + Math.random() * 0.1;
     this.aiLaneTimer = Math.random() * 3;
+    this.slipstreamActive = 0;
   }
 
   placeOnGrid(spline, slotIndex, totalGrid = 6, trackDef = null) {
@@ -119,7 +121,7 @@ export class CarEntity {
   }
 }
 
-export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
+export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCars = null) {
   const spline = track.spline;
   const phys = car.tunedPhysics || car.def.physics;
   const barrierOffset = track.def.barrierOffset ?? 4.5;
@@ -127,6 +129,7 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
   // Keep the final collision safety pass synced with the exact track and offsets.
   car._trackSpline = spline;
   car._trackBarrierOffset = barrierOffset;
+  car._trackDef = track.def;
 
   const throttle = Math.max(0, Math.min(1, input.throttle || 0));
   const brake = Math.max(0, Math.min(1, input.brake || 0));
@@ -156,9 +159,30 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
   let vLat = Vec3.dot(car.vel, right);
 
   car.momActive = false;
+  car.slipstreamActive = 0;
   let boostMult = 1.0;
   let dragMult = 1.0;
   let extraDownforce = 0;
+
+  if (allCars && vFwd > 20) {
+    for (let i = 0; i < allCars.length; i++) {
+      const other = allCars[i];
+      if (other === car || Math.abs(other.pos[1] - car.pos[1]) > 2.5) continue;
+      const dx = other.pos[0] - car.pos[0];
+      const dz = other.pos[2] - car.pos[2];
+      const fwdDot = dx * forward[0] + dz * forward[2];
+      if (fwdDot > 3.5 && fwdDot < 34.0) {
+        const latDiff = Math.abs(dx * right[0] + dz * right[2]);
+        if (latDiff < 2.6) {
+          const strength = (1.0 - (fwdDot - 3.5) / 30.5) * (1.0 - latDiff / 2.6);
+          if (strength > car.slipstreamActive) car.slipstreamActive = strength;
+        }
+      }
+    }
+    if (car.slipstreamActive > 0) {
+      dragMult *= 1.0 - car.slipstreamActive * 0.24;
+    }
+  }
 
   if (car.def.isF12026) {
     const absSteer = Math.abs(steerIn);
@@ -185,7 +209,11 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
   const maxSteer = 0.62 - speedNorm * 0.34;
   car.steerAngle += ((steerIn * maxSteer) - car.steerAngle) * Math.min(1, dt * (car.isPlayer ? 6.5 : 8.5) * (phys.steerResponse || 1));
 
-  const topSpeed = phys.topSpeedMs * (car.aeroMode === "X" ? 1.07 : 1.0) * (car.momActive ? 1.06 : 1.0);
+  const topSpeed =
+    phys.topSpeedMs *
+    (car.aeroMode === "X" ? 1.07 : 1.0) *
+    (car.momActive ? 1.06 : 1.0) *
+    (1 + car.slipstreamActive * 0.045);
   const aeroDrag = 0.00016 * dragMult * (1 + phys.downforce * 0.1);
   const rollingRes = car.onGravel ? 4.2 : car.offRoad ? 2.2 : 0.012;
 
@@ -227,17 +255,19 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
   const downforceGrip = (phys.downforce + extraDownforce) * Math.min(1.35, (vFwd * vFwd) / 4500);
   const totalGrip = gripBase + downforceGrip;
 
+  const df = phys.driftFactor ?? 0.90;
   let trailBite = 1.0;
-  if (car.braking) trailBite = car.brakeLevel < 0.72 ? 1.12 : 0.88;
+  if (car.braking) trailBite = car.brakeLevel < 0.72 ? (1.12 + (1 - df) * 0.14) : 0.88;
   else if (throttle > 0.8 && (car.def.drivetrain === "4WD" || car.def.drivetrain === "FF")) trailBite = 0.95;
 
   const dirSign = vFwd >= -0.2 ? 1 : -1;
   const turnAuthority = Math.min(1, Math.abs(vFwd) / 5.5);
   const canDrift = handbrake && !car.def.isF12026 && Math.abs(vFwd) > 7;
-  const handbrakeTurnBoost = canDrift ? 1.68 : 1.0;
+  const heavyTrailDrift = !canDrift && car.braking && car.brakeLevel > 0.55 && Math.abs(steerIn) > 0.35 && df < 0.82 && Math.abs(vFwd) > 14;
+  const handbrakeTurnBoost = canDrift ? (1.58 + (1 - df) * 0.68) : 1.0;
   const requestedYaw = (car.steerAngle * 3.15 * turnAuthority * handbrakeTurnBoost * trailBite * dirSign) / (1 + Math.abs(vFwd) * 0.0042);
   const reqLatAccel = Math.abs(vFwd * requestedYaw);
-  const maxLatAccel = totalGrip * (canDrift ? 12.5 : 16.5);
+  const maxLatAccel = totalGrip * (canDrift ? 12.2 : 16.5);
   let yawRate = requestedYaw;
   car.scrubLoad = 0;
 
@@ -253,13 +283,18 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
   car.heading += yawRate * dt;
   const newFwd = [Math.sin(car.heading), 0, Math.cos(car.heading)];
   const newRight = [Math.cos(car.heading), 0, -Math.sin(car.heading)];
-  const latSlipDamp = canDrift ? 1.35 : 6.0 * totalGrip;
+  const latSlipDamp = canDrift
+    ? 1.18 * (0.65 + df * 0.42)
+    : heavyTrailDrift
+      ? 4.6 * totalGrip * (0.76 + df * 0.28)
+      : 6.0 * totalGrip;
   const worldVel = Vec3.add(Vec3.scale(forward, vFwd), Vec3.scale(right, vLat));
   let nextFwd = Vec3.dot(worldVel, newFwd);
   let nextLat = Vec3.dot(worldVel, newRight);
 
   if (canDrift && Math.abs(steerIn) > 0.15) {
-    nextLat -= Math.sign(steerIn) * Math.min(14, Math.abs(nextFwd) * 0.24) * Math.abs(steerIn) * dt * 5.5;
+    const kickScale = 0.22 + (1 - df) * 0.16;
+    nextLat -= Math.sign(steerIn) * Math.min(16, Math.abs(nextFwd) * kickScale) * Math.abs(steerIn) * dt * 5.8;
   }
 
   nextLat *= Math.exp(-latSlipDamp * dt);
@@ -411,56 +446,158 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
 
 export function computeAIInput(car, track, allCars, dt) {
   const spline = track.spline;
+  const phys = car.tunedPhysics || car.def.physics;
   car.aiLaneTimer -= dt;
   if (car.aiLaneTimer <= 0) {
-    car.aiLaneTimer = 2 + Math.random() * 2.5;
-    car.aiTargetOffset = (Math.random() - 0.5) * 3.6;
+    car.aiLaneTimer = 2.0 + Math.random() * 2.4;
+    car.aiTargetOffset = (Math.random() - 0.5) * 2.8;
   }
 
-  const gripFactor = car.def.physics.grip + car.def.physics.downforce * 0.45;
-  const pace = Math.min(1.0, Math.max(0.8, 0.84 + (car.aiSkill - 0.9) * 0.72));
-  const brakeDecel = Math.max(12, (car.def.physics.brakePower || 36) * 0.43);
-  const rampBuffer = 8 + Math.max(0, car.speed) * 0.22;
-  let safeSpeed = car.def.physics.topSpeedMs * Math.min(1.03, car.aiSkill);
+  const tier =
+    car.aiTier ||
+    (car.aiSkill >= 1.07 ? "GT_LEGEND" : car.aiSkill >= 0.99 ? "PRO" : "AMATEUR");
+  // Fine slot-by-slot micro-variation keeps packs spread cleanly without breaking tier separation
+  const slotSpread = Math.max(-0.02, Math.min(0.02, (car.aiSkill - (tier === "GT_LEGEND" ? 1.10 : tier === "PRO" ? 1.03 : 0.96)) * 0.35));
+
+  let throttleCap = 0.875;
+  let brakeMult = 0.72;
+  let cornerMult = 0.84;
+  let apexWeight = 0.14;
+  let huntSlipstream = false;
+  let steerMult = 0.92;
+  let avoidDist = 13.0;
+  let rampBase = 10.5;
+  let rampVel = 0.23;
+
+  if (tier === "PRO") {
+    throttleCap = Math.min(0.96, 0.945 + slotSpread * 0.25);
+    brakeMult = 0.91 + slotSpread;
+    cornerMult = 0.935 + slotSpread;
+    apexWeight = 0.54;
+    huntSlipstream = false;
+    steerMult = 1.0;
+    avoidDist = 11.0;
+    rampBase = 6.8;
+    rampVel = 0.15;
+  } else if (tier === "GT_LEGEND") {
+    throttleCap = 1.0;
+    brakeMult = 1.01 + slotSpread;
+    cornerMult = 1.02 + slotSpread;
+    apexWeight = 0.72;
+    huntSlipstream = true;
+    steerMult = 1.08;
+    avoidDist = 9.5;
+    rampBase = 3.8;
+    rampVel = 0.098;
+  } else {
+    throttleCap = Math.max(0.85, Math.min(0.90, 0.875 + slotSpread * 0.4));
+    brakeMult = 0.72 + slotSpread * 0.6;
+    cornerMult = 0.84 + slotSpread * 0.6;
+  }
+
+  // Dynamic weight/downforce/power scaling across 130 PS AE86 -> 1020 PS 2026 F1
+  const weightKg = car.def.weightKg || 1350;
+  const weightBrakeBonus = Math.max(0.88, Math.min(1.12, 1300 / weightKg)) * 0.15 + 0.85;
+  const curSpd = Math.max(0, car.speed);
+  const rampBuffer = rampBase + curSpd * rampVel;
+  let safeSpeed = phys.topSpeedMs * (tier === "GT_LEGEND" ? 1.04 : tier === "PRO" ? 0.99 : 0.93);
   let immediateCurv = 0;
   let nearCurv = 0;
+  let nearSignedCurv = 0;
+  let leadSignedCurv = 0;
 
-  for (const d of [0, 6, 12, 20, 30, 42, 56, 72, 90, 112, 138, 168, 202, 240]) {
-    const cv = Math.max(0.0015, Math.abs(spline.sampleAtS(car.trackS + d).curvature));
+  const lookDists = [0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72, 80, 88, 96, 106, 118, 132, 148, 168, 192, 220, 252];
+  for (const d of lookDists) {
+    const rawCv = spline.sampleAtS(car.trackS + d).curvature;
+    const cv = Math.max(0.0014, Math.abs(rawCv));
     if (d <= 20) immediateCurv = Math.max(immediateCurv, cv);
-    if (d <= 48) nearCurv = Math.max(nearCurv, cv);
-    const vGrip = Math.sqrt((14.6 * gripFactor) / cv);
-    const vSteer = 1.32 / cv;
-    const cornerV = Math.min(vGrip, vSteer) * pace;
+    if (d <= 48) {
+      nearCurv = Math.max(nearCurv, cv);
+      if (Math.abs(rawCv) > Math.abs(nearSignedCurv)) nearSignedCurv = rawCv;
+    }
+    if (d >= 20 && d <= 80 && Math.abs(rawCv) > Math.abs(leadSignedCurv)) leadSignedCurv = rawCv;
+
+    // Speed-dependent aerodynamic downforce & steering envelope matched to actual car physics
+    const estV = Math.min(phys.topSpeedMs, Math.max(16, Math.sqrt((16.5 * (phys.grip + phys.downforce * 0.5)) / cv)));
+    const dynDownforce = (phys.downforce || 0.2) * Math.min(1.35, (estV * estV) / 4500);
+    const dynGrip = phys.grip + dynDownforce;
+    const vGrip = Math.sqrt((15.4 * dynGrip) / cv);
+    const vSteer = 1.38 / cv;
+    const hairpinMargin = cv > 0.042 ? 0.84 : 1.0;
+    const cornerV = Math.min(vGrip, vSteer) * cornerMult * hairpinMargin;
+
+    const effBrake = Math.max(11.0, ((phys.brakePower || 34) * 0.44 * brakeMult * weightBrakeBonus) + (estV * estV) * 0.00014);
     const effDist = Math.max(0, d - rampBuffer);
-    const allowV = effDist <= 0 ? cornerV : Math.sqrt(cornerV * cornerV + 2 * brakeDecel * effDist);
+    const allowV = effDist <= 0 ? cornerV : Math.sqrt(cornerV * cornerV + 2 * effBrake * effDist);
     if (allowV < safeSpeed) safeSpeed = allowV;
   }
 
-  let laneOffset = car.aiTargetOffset * (nearCurv > 0.013 ? 0.0 : nearCurv > 0.007 ? 0.25 : 1.0);
-  for (const other of allCars) {
-    if (other === car) continue;
-    if (Math.abs(other.pos[1] - car.pos[1]) > 3.0) continue;
-    const dPos = Vec3.sub(other.pos, car.pos);
-    if (Vec3.len(dPos) < 11) {
-      const sCurr = spline.sampleAtS(car.trackS);
-      const fwdDot = Vec3.dot(dPos, sCurr.tangent);
-      if (fwdDot > 0 && fwdDot < 10) {
-        const latOther = Vec3.dot(Vec3.sub(other.pos, sCurr.pos), sCurr.right);
-        const latSelf = Vec3.dot(Vec3.sub(car.pos, sCurr.pos), sCurr.right);
-        laneOffset = latOther > latSelf ? latOther - 3.2 : latOther + 3.2;
+  // Out-in-out Apex racing line scaled cleanly by street/circuit barrier clearance
+  const sampleNow = spline.sampleAtS(car.trackS);
+  const hwNow = (sampleNow.w || 14) * 0.5;
+  const barRoom = Math.max(0.24, Math.min(1.0, ((track.def.barrierOffset ?? 4.5) - 0.85) / 2.0));
+  let racingLineOffset = car.aiTargetOffset * barRoom * (nearCurv > 0.011 ? 0.0 : nearCurv > 0.006 ? 0.25 : 0.75);
+  const effApexW = apexWeight * barRoom;
+  if (effApexW > 0.08) {
+    if (Math.abs(nearSignedCurv) > 0.045) {
+      racingLineOffset = -Math.sign(nearSignedCurv) * hwNow * 0.14 * effApexW;
+    } else if (Math.abs(nearSignedCurv) > 0.0065) {
+      racingLineOffset = -Math.sign(nearSignedCurv) * hwNow * 0.34 * effApexW;
+    } else if (Math.abs(leadSignedCurv) > 0.0085) {
+      racingLineOffset = Math.sign(leadSignedCurv) * hwNow * 0.34 * effApexW;
+    }
+  }
+
+  // Slipstream hunting & inside-line overtaking (GT LEGEND) + multi-car avoidance
+  let laneOffset = racingLineOffset;
+  let draftTargetAhead = null;
+  let bestAheadDist = Infinity;
+
+  if (allCars && allCars.length > 1) {
+    for (let i = 0; i < allCars.length; i++) {
+      const other = allCars[i];
+      if (other === car || Math.abs(other.pos[1] - car.pos[1]) > 3.0) continue;
+      const dPos = Vec3.sub(other.pos, car.pos);
+      const dist = Vec3.len(dPos);
+      const fwdDot = Vec3.dot(dPos, sampleNow.tangent);
+      if (fwdDot <= 0) continue;
+
+      if (huntSlipstream && nearCurv < 0.008 && fwdDot > 5.0 && fwdDot < 36.0 && fwdDot < bestAheadDist) {
+        bestAheadDist = fwdDot;
+        draftTargetAhead = other;
       }
+
+      if (dist < avoidDist && fwdDot < avoidDist) {
+        const latOther = Vec3.dot(Vec3.sub(other.pos, sampleNow.pos), sampleNow.right);
+        const latSelf = Vec3.dot(Vec3.sub(car.pos, sampleNow.pos), sampleNow.right);
+        if (Math.abs(latOther - latSelf) < 3.6) {
+          if (huntSlipstream && Math.abs(leadSignedCurv) > 0.006) {
+            // GT LEGEND dives to the inside of upcoming corner to overtake
+            const insideSign = -Math.sign(leadSignedCurv);
+            laneOffset = latOther + insideSign * 3.1;
+          } else {
+            laneOffset = latOther > latSelf ? latOther - 3.3 : latOther + 3.3;
+          }
+        }
+      }
+    }
+
+    if (draftTargetAhead && bestAheadDist >= 9.5) {
+      const latAhead = Vec3.dot(Vec3.sub(draftTargetAhead.pos, sampleNow.pos), sampleNow.right);
+      laneOffset = latAhead;
     }
   }
 
   const lookDist =
-    immediateCurv > 0.024
-      ? 5.5 + Math.max(0, car.speed) * 0.09
-      : nearCurv > 0.013
-        ? 8.5 + Math.max(0, car.speed) * 0.14
-        : 13.0 + Math.max(0, car.speed) * 0.22;
+    immediateCurv > 0.045
+      ? 4.4 + curSpd * 0.075
+      : immediateCurv > 0.024
+        ? 5.5 + curSpd * 0.09
+        : nearCurv > 0.013
+          ? 8.5 + curSpd * 0.14
+          : 13.0 + curSpd * 0.22;
   const targetSample = spline.sampleAtS(car.trackS + lookDist);
-  const maxOffsetFrac = nearCurv > 0.013 ? 0.14 : 0.28;
+  const maxOffsetFrac = immediateCurv > 0.022 ? 0.12 : nearCurv > 0.013 ? 0.24 : 0.34;
   const clampedOffset = Math.max(-targetSample.w * maxOffsetFrac, Math.min(targetSample.w * maxOffsetFrac, laneOffset));
   const targetPt = Vec3.add(targetSample.pos, Vec3.scale(targetSample.right, clampedOffset));
   const toTarget = Vec3.sub(targetPt, car.pos);
@@ -468,19 +605,25 @@ export function computeAIInput(car, track, allCars, dt) {
   let headingErr = desiredHeading - car.heading;
   while (headingErr > Math.PI) headingErr -= Math.PI * 2;
   while (headingErr < -Math.PI) headingErr += Math.PI * 2;
-  const steerGain = immediateCurv > 0.022 ? 3.0 : 2.35;
+  const steerGain = (immediateCurv > 0.022 ? 3.05 : 2.4) * steerMult;
   const steer = Math.max(-1, Math.min(1, headingErr * steerGain));
 
-  let throttle = 1;
+  let throttle = throttleCap;
   let brake = 0;
   if (car.speed > safeSpeed * 1.015) {
     throttle = 0;
-    brake = Math.min(1, 0.25 + (car.speed - safeSpeed) / 5.5);
-  } else if (car.speed > safeSpeed * 0.95) {
-    throttle = 0.45;
+    brake = Math.min(1, (0.28 + (car.speed - safeSpeed) / 5.2) * Math.min(1.15, brakeMult + 0.12));
+  } else if (car.speed > safeSpeed * 0.975) {
+    throttle = Math.min(throttleCap, 0.62);
   }
 
-  return { throttle, brake, steer, handbrake: false, boost: car.def.isF12026 && nearCurv < 0.008 && car.ersBattery > 0.45 && throttle > 0.9 };
+  const boost =
+    car.def.isF12026 &&
+    nearCurv < 0.008 &&
+    car.ersBattery > (tier === "GT_LEGEND" ? 0.25 : tier === "PRO" ? 0.60 : 0.85) &&
+    throttle >= 0.92;
+
+  return { throttle, brake, steer, handbrake: false, boost };
 }
 
 export function enforceTrackBounds(car, track) {
@@ -591,7 +734,7 @@ export function resolveCarCollisions(cars) {
       const sign = Math.sign(proj.lateral);
       const clamped = Vec3.add(proj.sample.pos, Vec3.scale(proj.sample.right, sign * maxLat));
       car.pos[0] = clamped[0];
-      car.pos[1] = proj.sample.pos[1];
+      car.pos[1] = getRoadSurfaceY(proj.sample, proj.lateral, car._trackDef) + 0.015;
       car.pos[2] = clamped[2];
 
       const tangentSpeed = Vec3.dot(car.vel, proj.sample.tangent);

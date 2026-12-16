@@ -7,7 +7,7 @@
   <title>www.pixel-turismo.com</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="apple-touch-icon" href="assets/logo.svg" />
-  <link rel="stylesheet" href="style.css?v=10" />
+  <link rel="stylesheet" href="style.css?v=11" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -24,14 +24,14 @@
             <span class="gt-sub">GT-98 // F1 &amp; LEGENDS EDITION</span>
           </h1>
         </div>
-        <p class="gt-tagline">THE REAL RETRO 3D DRIVING SIMULATOR — 5 F1 CIRCUITS · 15 ICONIC CARS · 2026 F1 PROTOTYPE</p>
+        <p class="gt-tagline">THE REAL RETRO 3D DRIVING SIMULATOR — 5 F1 CIRCUITS · 16 ICONIC CARS · 2026 F1 PROTOTYPE</p>
       </div>
 
       <div class="title-menu">
         <button id="btn-start-race" class="gt-btn primary">🏁 GRAND PRIX / 開始競賽</button>
         <button id="btn-time-trial" class="gt-btn">⏱ TIME TRIAL / 單圈計時挑戰</button>
         <button id="btn-license-center" class="gt-btn">🎓 LICENSE CENTER / 考車牌執照中心</button>
-        <button id="btn-garage" class="gt-btn">🚗 GARAGE / 15 輛名車圖鑑</button>
+        <button id="btn-garage" class="gt-btn">🚗 GARAGE / 16 輛名車圖鑑</button>
         <button id="btn-settings" class="gt-btn">⚙ DISPLAY &amp; AUDIO / 畫質設定</button>
       </div>
 
@@ -52,7 +52,7 @@
     <div id="screen-garage" class="overlay-screen">
       <div class="topbar">
         <button id="btn-garage-back" class="gt-btn small">◀ 返回</button>
-        <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />GARAGE &amp; DEALERSHIP // 15 輛傳奇車庫</div>
+        <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />GARAGE &amp; DEALERSHIP // 16 輛傳奇車庫</div>
         <div class="topbar-right-group">
           <button id="btn-garage-backup" class="gt-btn small">💾 存檔備份</button>
           <div id="credits-display" class="credits-pill">CR 15,000</div>
@@ -126,9 +126,9 @@
           </div>
           <div class="opt-group" id="diff-group">
             <label>AI 難度:</label>
-            <button class="diff-btn" data-diff="0.96">AMATEUR</button>
-            <button class="diff-btn active" data-diff="1.03">PRO</button>
-            <button class="diff-btn" data-diff="1.10">GT LEGEND</button>
+            <button class="diff-btn" data-diff="0.96" data-tier="AMATEUR">AMATEUR</button>
+            <button class="diff-btn active" data-diff="1.03" data-tier="PRO">PRO</button>
+            <button class="diff-btn" data-diff="1.10" data-tier="GT_LEGEND">GT LEGEND</button>
           </div>
           <div class="opt-group" id="ai-count-group">
             <label>電腦數量:</label>
@@ -140,6 +140,9 @@
             <label>電腦車款:</label>
             <button class="ai-spec-btn active" data-same="0">多元對手</button>
             <button class="ai-spec-btn" data-same="1">統一與玩家同款</button>
+          </div>
+          <div id="prize-preview-pill" class="prize-preview-pill">
+            🏆 預計冠軍獎金：<b id="prize-preview-val">31,500</b> cr <small id="prize-preview-mult">(基礎 22,500 × 1.40×)</small>
           </div>
           <div id="tt-unlimited-pill" class="tt-pill hidden">⏱ TIME TRIAL // 無限圈數自由計時（紀錄自動保存）</div>
           <button id="btn-launch-race" class="gt-btn primary">START RACE // 立即開賽 🏁</button>
@@ -340,6 +343,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=14"></script>
+  <script type="module" src="src/main.js?v=15"></script>
 </body>
 </html>
