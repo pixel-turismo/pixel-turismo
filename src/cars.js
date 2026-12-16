@@ -700,17 +700,17 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   const zF = hz * 0.62;
   const zR = -hz * 0.62;
 
-  // Per-bodyStyle wheel sizing & front/rear track offsets so tires sit flush inside arches
+  // Per-bodyStyle wheel sizing & flush X track fitment (no body cutouts!)
   let wheelRadius = 0.31;
-  let wheelWidth = 0.225;
-  let frontTrackMult = 0.80;
-  let rearTrackMult = 0.825;
+  let wheelWidth = 0.22;
+  let frontTrackMult = 0.90;
+  let rearTrackMult = 0.92;
 
   if (carDef.bodyStyle === "lemans_gt1" || carDef.bodyStyle === "lemans_classic") {
-    wheelRadius = 0.295;
-    wheelWidth = 0.225;
-    frontTrackMult = 0.77;
-    rearTrackMult = 0.81;
+    wheelRadius = 0.305;
+    wheelWidth = 0.22;
+    frontTrackMult = 0.89;
+    rearTrackMult = 0.915;
   } else if (
     carDef.bodyStyle === "porsche_911" ||
     carDef.bodyStyle === "wedge_mr" ||
@@ -719,60 +719,61 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     carDef.bodyStyle === "viper"
   ) {
     wheelRadius = 0.31;
-    wheelWidth = 0.23;
-    frontTrackMult = 0.79;
-    rearTrackMult = 0.825;
+    wheelWidth = 0.225;
+    frontTrackMult = 0.90;
+    rearTrackMult = 0.925;
   } else {
-    // JDM / Modern / Curvy coupes & Rally sedans
     wheelRadius = 0.31;
     wheelWidth = 0.215;
-    frontTrackMult = 0.80;
-    rearTrackMult = 0.825;
+    frontTrackMult = 0.90;
+    rearTrackMult = 0.92;
   }
 
-  const archHalfZ = wheelRadius + 0.08;
-  const archTopY = wheelRadius * 2 + 0.025;
-  const frontInnerX = Math.max(0.38, hw * frontTrackMult - wheelWidth * 0.5 - 0.14);
-  const rearInnerX = Math.max(0.42, hw * rearTrackMult - wheelWidth * 0.5 - 0.07);
+  // Lower chassis skirt + splitter (continuous solid floor)
+  body.addBox(0, 0.22, 0, bodyWidth * 0.96, 0.14, bodyLen * 0.98, carbon);
 
-  // Lower chassis splitter, side sills between arches, rear diffuser floor & narrow inner tub floor
-  body.addBox(0, 0.22, (zF + archHalfZ + hz) * 0.5, bodyWidth * 0.96, 0.14, Math.max(0.18, hz - (zF + archHalfZ)), carbon);
-  body.addBox(0, 0.22, (zR + archHalfZ + (zF - archHalfZ)) * 0.5, bodyWidth * 0.96, 0.14, Math.max(0.2, (zF - archHalfZ) - (zR + archHalfZ)), carbon);
-  body.addBox(0, 0.22, (-hz + (zR - archHalfZ)) * 0.5, bodyWidth * 0.96, 0.14, Math.max(0.18, (zR - archHalfZ) + hz), carbon);
-  body.addBox(0, 0.20, 0, Math.min(frontInnerX, rearInnerX) * 1.9, 0.10, bodyLen * 0.94, carbon);
+  // Full continuous main body shell (slightly tapered front hood)
+  body.addPrism(
+    0,
+    0.26,
+    0.26 + bodyHeight,
+    -hw,
+    -hz,
+    hw,
+    0.55,
+    -hw * 0.94,
+    -hz + 0.08,
+    hw * 0.94,
+    0.55,
+    primary
+  );
+  // Sloped front hood
+  body.addPrism(
+    0,
+    0.26,
+    0.26 + noseHeight,
+    -hw * 0.96,
+    0.55,
+    hw * 0.96,
+    hz,
+    -hw * 0.88,
+    0.55,
+    hw * 0.88,
+    hz - 0.12,
+    primary
+  );
 
-  // Helper to emit a body shell slice keeping exact outer hw taper while clearing wheel wells
-  const addBodySpan = (z0, z1, xBot0, xBot1, xTop0, xTop1, topY, topZ1 = z1) => {
-    if (z1 - z0 <= 0.01) return;
-    body.addPrism(0, 0.26, topY, -xBot0, z0, xBot1, z1, -xTop0, z0, xTop1, topZ1, primary);
-  };
-
-  // Helper for wheel-arch zone: dark recessed inner fender tub + full-width upper fender crown
-  const addArchSpan = (z0, z1, innerX, outerBotX, outerTopX, topY) => {
-    const crownBot = Math.min(topY - 0.04, archTopY);
-    body.addBox(0, (0.26 + crownBot) * 0.5, (z0 + z1) * 0.5, innerX * 2, crownBot - 0.26, z1 - z0, [0.06, 0.06, 0.08]);
-    if (topY > crownBot + 0.01) {
-      const midFrac = (crownBot - 0.26) / Math.max(0.05, topY - 0.26);
-      const midX = outerBotX + (outerTopX - outerBotX) * midFrac;
-      body.addPrism(0, crownBot, topY, -midX, z0, midX, z1, -outerTopX, z0, outerTopX, z1, primary);
-    }
-  };
-
-  // Rear main body (-hz .. 0.55) split cleanly around rear wheel arch (zR ± archHalfZ)
-  const topMainY = 0.26 + bodyHeight;
-  const rArch0 = zR - archHalfZ;
-  const rArch1 = zR + archHalfZ;
-  addBodySpan(-hz, rArch0, hw, hw, hw * 0.94, hw * 0.94, topMainY);
-  addArchSpan(rArch0, rArch1, rearInnerX, hw, hw * 0.94, topMainY);
-  addBodySpan(rArch1, 0.55, hw, hw, hw * 0.94, hw * 0.94, topMainY);
-
-  // Sloped front hood (0.55 .. hz) split cleanly around front wheel arch (zF ± archHalfZ)
-  const topNoseY = 0.26 + noseHeight;
-  const fArch0 = Math.max(0.55, zF - archHalfZ);
-  const fArch1 = Math.min(hz, zF + archHalfZ);
-  addBodySpan(0.55, fArch0, hw * 0.96, hw * 0.96, hw * 0.88, hw * 0.88, topNoseY);
-  addArchSpan(fArch0, fArch1, frontInnerX, hw * 0.96, hw * 0.88, topNoseY);
-  addBodySpan(fArch1, hz, hw * 0.96, hw * 0.96, hw * 0.88, hw * 0.88, topNoseY, hz - 0.12);
+  // Subtle thin fender arch lips right above the 4 wheels for crisp flush detail
+  const frontX = hw * frontTrackMult;
+  const rearX = hw * rearTrackMult;
+  const lipY = wheelRadius * 2 + 0.015;
+  const lipColor = carDef.bodyStyle === "lemans_gt1" || carDef.bodyStyle === "hyper_lm" ? carbon : primary;
+  if (carDef.bodyStyle !== "lemans_gt1") {
+    body.addBox(-(frontX + wheelWidth * 0.2), lipY, zF, 0.07, 0.045, 0.60, lipColor);
+    body.addBox(frontX + wheelWidth * 0.2, lipY, zF, 0.07, 0.045, 0.60, lipColor);
+  }
+  body.addBox(-(rearX + wheelWidth * 0.2), lipY, zR, 0.07, 0.045, 0.62, lipColor);
+  body.addBox(rearX + wheelWidth * 0.2, lipY, zR, 0.07, 0.045, 0.62, lipColor);
 
   // Cabin / Greenhouse
   const roofY0 = 0.26 + bodyHeight - 0.04;
@@ -796,7 +797,7 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
 
   // Porsche 911 sloped fastback rear + iconic raised round headlight pods + roof strakes
   if (carDef.bodyStyle === "porsche_911") {
-    body.addPrism(0, 0.63, roofY1 - 0.08, -hw * 0.72, -hz + 0.15, hw * 0.72, cabinZ0 + 0.1, -hw * 0.58, -hz + 0.4, hw * 0.58, cabinZ0 + 0.1, primary);
+    body.addPrism(0, 0.55, roofY1 - 0.08, -hw * 0.72, -hz + 0.15, hw * 0.72, cabinZ0 + 0.1, -hw * 0.58, -hz + 0.4, hw * 0.58, cabinZ0 + 0.1, primary);
     body.addBox(-hw * 0.68, 0.28 + noseHeight, hz - 0.45, 0.34, 0.14, 0.52, primary);
     body.addBox(hw * 0.68, 0.28 + noseHeight, hz - 0.45, 0.34, 0.14, 0.52, primary);
     body.addBox(-0.36, roofY1 + 0.04, -0.25, 0.04, 0.08, 0.9, carbon);
@@ -894,8 +895,6 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   }
 
   const wheelMesh = buildWheelMesh(gl, wheelRadius, wheelWidth, [0.11, 0.11, 0.13], rim);
-  const frontX = hw * frontTrackMult;
-  const rearX = hw * rearTrackMult;
   return {
     body: body.build(gl),
     brakeLights: brakeLights.build(gl),

@@ -8,7 +8,7 @@ import {
   defaultUpgrades,
   getTunedCarStats,
   getUpgradeCost,
-} from "./cars.js?v=11";
+} from "./cars.js?v=12";
 import { CarEntity, computeAIInput, enforceTrackBounds, resolveCarCollisions, stepCarPhysics } from "./physics.js";
 import { RetroAudio } from "./audio.js?v=9";
 import { IdleGuard } from "./idleGuard.js";
