@@ -1,5 +1,20 @@
 import { Vec3 } from "./math.js";
 
+export function getRoadSurfaceY(sample, lateral = 0, trackDef = null) {
+  const hw = (sample.w || 14) * 0.5;
+  const absLat = Math.abs(lateral);
+  let y = sample.pos[1] + (sample.right[1] || 0) * lateral;
+  const kerbThresh = trackDef?.id === "spa" ? 0.0028 : 0.0095;
+  const sharp = Math.abs(sample.curvature || 0) > kerbThresh;
+  if (sharp && absLat > hw && absLat <= hw + 1.25) {
+    const kerbFrac = (absLat - hw) / 1.25;
+    y += 0.07 * (sample.up[1] || 1) * kerbFrac;
+  } else if (!sample.bridge && absLat > hw + 1.25) {
+    y -= 0.04;
+  }
+  return y;
+}
+
 export class CarEntity {
   constructor(carDef, colorIdx, isPlayer = false, startSlot = 0) {
     this.def = carDef;
@@ -61,13 +76,15 @@ export class CarEntity {
     this.aiLaneTimer = Math.random() * 3;
   }
 
-  placeOnGrid(spline, slotIndex, totalGrid = 6) {
+  placeOnGrid(spline, slotIndex, totalGrid = 6, trackDef = null) {
     const row = Math.floor(slotIndex / 2);
     const side = slotIndex % 2 === 0 ? -1 : 1;
     const distBehind = 11 + row * 9.5;
     const s = (spline.totalLength - distBehind + spline.totalLength) % spline.totalLength;
     const sample = spline.sampleAtS(s);
-    this.pos = Vec3.add(sample.pos, Vec3.scale(sample.right, side * 3.1));
+    const lat = side * 3.1;
+    this.pos = Vec3.add(sample.pos, Vec3.scale(sample.right, lat));
+    this.pos[1] = getRoadSurfaceY(sample, lat, trackDef) + 0.015;
     this.vel = [0, 0, 0];
     this.heading = Math.atan2(sample.tangent[0], sample.tangent[2]);
     this.angularVel = 0;
@@ -310,7 +327,8 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles) {
     }
   }
 
-  car.pos[1] = sSample.pos[1] + (car.onKerb && Math.abs(car.speed) > 8 ? Math.sin(raceTime * 55) * 0.03 : 0);
+  const kerbBump = car.onKerb && Math.abs(car.speed) > 8 ? Math.abs(Math.sin(raceTime * 55)) * 0.025 : 0;
+  car.pos[1] = getRoadSurfaceY(sSample, proj.lateral, track.def) + kerbBump + 0.015;
 
   if (particles) {
     if ((car.slipRatio > 0.28 || (handbrake && Math.abs(car.speed) > 8)) && Math.random() < 0.55) {
@@ -481,7 +499,7 @@ export function enforceTrackBounds(car, track) {
     car.vel = Vec3.scale(sSample.tangent, tangentSpeed * 0.9);
     car.speed = tangentSpeed * 0.9;
   }
-  car.pos[1] = sSample.pos[1];
+  car.pos[1] = getRoadSurfaceY(sSample, proj.lateral, track.def) + 0.015;
 }
 
 export function resolveCarCollisions(cars) {

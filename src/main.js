@@ -1,6 +1,6 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=13";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=13";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=14";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=14";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,
@@ -9,7 +9,14 @@ import {
   getTunedCarStats,
   getUpgradeCost,
 } from "./cars.js?v=12";
-import { CarEntity, computeAIInput, enforceTrackBounds, resolveCarCollisions, stepCarPhysics } from "./physics.js?v=13";
+import {
+  CarEntity,
+  computeAIInput,
+  enforceTrackBounds,
+  getRoadSurfaceY,
+  resolveCarCollisions,
+  stepCarPhysics,
+} from "./physics.js?v=14";
 import { RetroAudio } from "./audio.js?v=9";
 import { IdleGuard } from "./idleGuard.js";
 import {
@@ -1122,17 +1129,17 @@ class PixelTurismoApp {
     playerCar.tunedPhysics = getTunedCarStats(playerDef, this.save.upgrades[playerDef.id]).physics;
 
     if (this.raceMode === "TIME_TRIAL") {
-      playerCar.placeOnGrid(this.trackInstance.spline, 0, 1);
+      playerCar.placeOnGrid(this.trackInstance.spline, 0, 1, trackDef);
       this.cars.push(playerCar);
     } else {
       const pool = this._pickOpponents(this.selectedCarIdx, this.aiCount, this.sameCarMode);
       pool.forEach((opp, slot) => {
         const ai = new CarEntity(CAR_DEFS[opp.carIdx], opp.colorIdx, false, slot);
         ai.aiSkill = this.aiDifficulty + (this.aiCount - 1 - slot) * 0.012;
-        ai.placeOnGrid(this.trackInstance.spline, slot, totalGrid);
+        ai.placeOnGrid(this.trackInstance.spline, slot, totalGrid, trackDef);
         this.cars.push(ai);
       });
-      playerCar.placeOnGrid(this.trackInstance.spline, totalGrid - 1, totalGrid);
+      playerCar.placeOnGrid(this.trackInstance.spline, totalGrid - 1, totalGrid, trackDef);
       this.cars.push(playerCar);
     }
     document.getElementById("hud-pos-total").textContent = `/${totalGrid}`;
@@ -1209,6 +1216,7 @@ class PixelTurismoApp {
 
     const startSample = this.trackInstance.spline.sampleAtS(this.licenseGeometry.startS);
     playerCar.pos = [...startSample.pos];
+    playerCar.pos[1] = getRoadSurfaceY(startSample, 0, trackDef) + 0.015;
     playerCar.heading = Math.atan2(startSample.tangent[0], startSample.tangent[2]);
     playerCar.angularVel = 0;
     playerCar.trackS = this.licenseGeometry.startS;
@@ -1441,7 +1449,7 @@ class PixelTurismoApp {
     this.renderer.endFrame();
   }
 
-  _drawCarModel(carDef, meshes, carMat, steerAngle, wheelSpin, braking, activeWingOpen) {
+  _drawCarModel(carDef, meshes, carMat, steerAngle, wheelSpin, braking, activeWingOpen, wheelBaseMat = null) {
     this.renderer.drawMesh(meshes.body, carMat);
     this.renderer.drawMesh(meshes.brakeLights, carMat, braking);
 
@@ -1452,8 +1460,9 @@ class PixelTurismoApp {
       this.renderer.drawMesh(meshes.activeWing, wingM);
     }
 
+    const wAnchor = wheelBaseMat || carMat;
     for (const [wx, wy, wz, isFront] of meshes.wheelPositions) {
-      let m = Mat4.multiply(carMat, Mat4.translation(wx, wy, wz));
+      let m = Mat4.multiply(wAnchor, Mat4.translation(wx, wy, wz));
       if (isFront && Math.abs(steerAngle) > 0.001) {
         m = Mat4.multiply(m, Mat4.rotateY(steerAngle));
       }
@@ -1986,17 +1995,20 @@ class PixelTurismoApp {
 
     for (const car of this.cars) {
       const cs = this.trackInstance.spline.sampleAtS(car.trackS);
-      const cFwd = Vec3.norm([Math.sin(car.heading), cs.tangent[1], Math.cos(car.heading)]);
+      const hX = Math.sin(car.heading);
+      const hZ = Math.cos(car.heading);
+      const slopeAlongHeading = -(hX * cs.up[0] + hZ * cs.up[2]) / Math.max(0.25, cs.up[1]);
+      const cFwd = Vec3.norm([hX, slopeAlongHeading, hZ]);
       const cRight = Vec3.norm(Vec3.cross(cs.up, cFwd));
       const cUp = Vec3.norm(Vec3.cross(cFwd, cRight));
 
-      let carMat = Mat4.fromBasisPos(cRight, cUp, cFwd, car.pos);
-      carMat = Mat4.multiply(carMat, Mat4.rotateZ(car.bodyRoll));
-      carMat = Mat4.multiply(carMat, Mat4.rotateX(car.bodyPitch));
+      const baseMat = Mat4.fromBasisPos(cRight, cUp, cFwd, car.pos);
+      let bodyMat = Mat4.multiply(baseMat, Mat4.rotateZ(car.bodyRoll));
+      bodyMat = Mat4.multiply(bodyMat, Mat4.rotateX(car.bodyPitch));
 
       const carIdx = CAR_DEFS.indexOf(car.def);
       const meshes = this._getCarMeshes(carIdx, car.colorIdx);
-      this._drawCarModel(car.def, meshes, carMat, car.steerAngle, car.wheelSpin, car.braking, car.activeWingOpen);
+      this._drawCarModel(car.def, meshes, bodyMat, car.steerAngle, car.wheelSpin, car.braking, car.activeWingOpen, baseMat);
     }
 
     this.renderer.drawParticles(this.particles);

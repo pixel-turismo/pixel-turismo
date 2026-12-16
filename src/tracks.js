@@ -1353,52 +1353,220 @@ export function buildTrackInstance(gl, trackDef) {
   const defaultBarrierTile = trackDef.barrierTile || [1, 1];
   const barrierOffset = trackDef.barrierOffset ?? 4.5;
 
-  // 1. Continuous Ground Terrain / Harbor Water Grid
+  // 1. Continuous Smooth Terrain Heightfield (Land Circuits) / Harbor Water Grid (Monaco)
   const b = spline.bounds;
-  const pad = 260;
+  const pad = 280;
   const gx0 = b.minX - pad, gx1 = b.maxX + pad;
   const gz0 = b.minZ - pad, gz1 = b.maxZ + pad;
-  let minTrackY = 0;
-  for (let i = 0; i < n; i++) if (samples[i].pos[1] < minTrackY) minTrackY = samples[i].pos[1];
-  const groundY = trackDef.hasHarbor ? -1.45 : Math.min(-0.55, minTrackY - 0.55);
+  let minTrackY = Infinity;
+  let avgTrackY = 0;
+  for (let i = 0; i < n; i++) {
+    if (samples[i].pos[1] < minTrackY) minTrackY = samples[i].pos[1];
+    avgTrackY += samples[i].pos[1];
+  }
+  avgTrackY /= n;
+  const groundY = trackDef.hasHarbor ? -1.45 : Math.min(-0.85, minTrackY - 0.95);
+
+  // Precompute non-bridge road points (every 2nd sample = 700 pts) for fast terrain height & road-clearance queries
+  const landSamples = [];
+  for (let i = 0; i < n; i += 2) {
+    const sp = samples[i];
+    if (sp.bridge) continue;
+    const hw = sp.w * 0.5;
+    const edgeMinY = sp.pos[1] - Math.abs(sp.right[1] || 0) * (hw + 1.5);
+    landSamples.push({
+      x: sp.pos[0],
+      y: sp.pos[1],
+      z: sp.pos[2],
+      edgeMinY,
+      clearR: hw + barrierOffset + 1.5,
+    });
+  }
+  const lsCount = landSamples.length;
+
+  const getTerrainInfo = (x, z) => {
+    if (trackDef.hasHarbor) {
+      return { y: groundY, minDist: 999, minNearbyEdgeY: groundY };
+    }
+    let minD2 = Infinity;
+    let nearestY = groundY;
+    let minNearbyEdgeY = Infinity;
+    let wSum = 0;
+    let yWSum = 0;
+    for (let k = 0; k < lsCount; k++) {
+      const ls = landSamples[k];
+      const dx = x - ls.x;
+      const dz = z - ls.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < minD2) {
+        minD2 = d2;
+        nearestY = ls.y;
+      }
+      if (d2 < 1444) {
+        // within 38m radius: track lowest asphalt/kerb edge so terrain never clips up through road
+        if (ls.edgeMinY < minNearbyEdgeY) minNearbyEdgeY = ls.edgeMinY;
+      }
+      if (d2 < 22500) {
+        const w = 1.0 / (d2 + 260.0);
+        wSum += w;
+        yWSum += ls.y * w;
+      }
+    }
+    const dMin = Math.sqrt(minD2);
+    const smoothRoadY = wSum > 0 ? yWSum / wSum : nearestY;
+    // Gentle rolling outer countryside beyond ~35m from road (higher hills for Spa Ardennes)
+    const hillAmp = trackDef.id === "spa" ? 7.5 : trackDef.id === "suzuka" ? 4.2 : 2.2;
+    const outerRoll =
+      Math.sin(x * 0.0085) * Math.cos(z * 0.0075) * hillAmp +
+      Math.cos(x * 0.004 - z * 0.005) * (hillAmp * 0.6);
+    const farBlend = Math.min(1.0, Math.max(0.0, (dMin - 18.0) / 85.0));
+    const baseOuterY = Math.max(groundY + 0.4, avgTrackY * 0.45) + outerRoll;
+    let y = smoothRoadY * (1.0 - farBlend * 0.72) + baseOuterY * (farBlend * 0.72) - 0.52;
+    if (minNearbyEdgeY < Infinity) {
+      // Guarantee terrain stays cleanly below asphalt & kerbs near every track corridor
+      const cap = minNearbyEdgeY - (dMin < 15.5 ? 0.55 : 0.36);
+      if (y > cap) y = cap;
+    }
+    return { y, minDist: dMin, minNearbyEdgeY };
+  };
+
+  const getTerrainY = (x, z) => getTerrainInfo(x, z).y;
+
   const groundTile = trackDef.hasHarbor ? [0, 2] : [3, 0];
   const groundTint = trackDef.hasHarbor
     ? [0.95, 0.98, 1.0]
-    : [grassColor[0] * 0.86, grassColor[1] * 0.88, grassColor[2] * 0.84];
-  const gridDiv = 14;
-  for (let gx = 0; gx < gridDiv; gx++) {
-    for (let gz = 0; gz < gridDiv; gz++) {
-      const xA = gx0 + ((gx1 - gx0) * gx) / gridDiv;
-      const xB = gx0 + ((gx1 - gx0) * (gx + 1)) / gridDiv;
-      const zA = gz0 + ((gz1 - gz0) * gz) / gridDiv;
-      const zB = gz0 + ((gz1 - gz0) * (gz + 1)) / gridDiv;
-      mb.addQuad([xA, groundY, zA], [xB, groundY, zA], [xB, groundY, zB], [xA, groundY, zB], groundTint, groundTile, [0, 0, 1, 1], [0, 1, 0]);
+    : [grassColor[0] * 0.85, grassColor[1] * 0.87, grassColor[2] * 0.83];
+
+  if (trackDef.hasHarbor) {
+    const gridDiv = 20;
+    for (let gx = 0; gx < gridDiv; gx++) {
+      for (let gz = 0; gz < gridDiv; gz++) {
+        const xA = gx0 + ((gx1 - gx0) * gx) / gridDiv;
+        const xB = gx0 + ((gx1 - gx0) * (gx + 1)) / gridDiv;
+        const zA = gz0 + ((gz1 - gz0) * gz) / gridDiv;
+        const zB = gz0 + ((gz1 - gz0) * (gz + 1)) / gridDiv;
+        mb.addQuad([xA, groundY, zA], [xB, groundY, zA], [xB, groundY, zB], [xA, groundY, zB], groundTint, groundTile, [0, 0, 1, 1], [0, 1, 0]);
+      }
+    }
+  } else {
+    const gridDiv = 64;
+    const vx = new Float32Array(gridDiv + 1);
+    const vz = new Float32Array(gridDiv + 1);
+    for (let i = 0; i <= gridDiv; i++) {
+      vx[i] = gx0 + ((gx1 - gx0) * i) / gridDiv;
+      vz[i] = gz0 + ((gz1 - gz0) * i) / gridDiv;
+    }
+    const hGrid = new Float32Array((gridDiv + 1) * (gridDiv + 1));
+    for (let gx = 0; gx <= gridDiv; gx++) {
+      for (let gz = 0; gz <= gridDiv; gz++) {
+        hGrid[gx * (gridDiv + 1) + gz] = getTerrainY(vx[gx], vz[gz]);
+      }
+    }
+    // Enforce cell-level clearance: if any non-bridge road sample sits near a grid cell, clamp all 4 corners strictly < roadEdgeY - 0.38
+    const cellW = (gx1 - gx0) / gridDiv;
+    const cellH = (gz1 - gz0) / gridDiv;
+    for (let k = 0; k < lsCount; k++) {
+      const ls = landSamples[k];
+      const maxAllow = ls.edgeMinY - 0.40;
+      const gix0 = Math.max(0, Math.floor((ls.x - 24 - gx0) / cellW));
+      const gix1 = Math.min(gridDiv, Math.ceil((ls.x + 24 - gx0) / cellW));
+      const giz0 = Math.max(0, Math.floor((ls.z - 24 - gz0) / cellH));
+      const giz1 = Math.min(gridDiv, Math.ceil((ls.z + 24 - gz0) / cellH));
+      for (let gx = gix0; gx <= gix1; gx++) {
+        for (let gz = giz0; gz <= giz1; gz++) {
+          const idx = gx * (gridDiv + 1) + gz;
+          if (hGrid[idx] > maxAllow) hGrid[idx] = maxAllow;
+        }
+      }
+    }
+    for (let gx = 0; gx < gridDiv; gx++) {
+      for (let gz = 0; gz < gridDiv; gz++) {
+        const xA = vx[gx], xB = vx[gx + 1];
+        const zA = vz[gz], zB = vz[gz + 1];
+        const yAA = hGrid[gx * (gridDiv + 1) + gz];
+        const yBA = hGrid[(gx + 1) * (gridDiv + 1) + gz];
+        const yBB = hGrid[(gx + 1) * (gridDiv + 1) + (gz + 1)];
+        const yAB = hGrid[gx * (gridDiv + 1) + (gz + 1)];
+        const pAA = [xA, yAA, zA];
+        const pBA = [xB, yBA, zA];
+        const pBB = [xB, yBB, zB];
+        const pAB = [xA, yAB, zB];
+        const n1 = Vec3.norm(Vec3.cross(Vec3.sub(pBA, pAA), Vec3.sub(pBB, pAA)));
+        const n2 = Vec3.norm(Vec3.cross(Vec3.sub(pBB, pAA), Vec3.sub(pAB, pAA)));
+        const tile = groundTile;
+        const [u0, v0, u1, v1] = MeshBuilder.tileUV(tile[0], tile[1]);
+        mb.addTri(pAA, pBA, pBB, n1[1] < 0 ? Vec3.scale(n1, -1) : n1, groundTint, groundTint, groundTint, [u0, v0], [u1, v0], [u1, v1]);
+        mb.addTri(pAA, pBB, pAB, n2[1] < 0 ? Vec3.scale(n2, -1) : n2, groundTint, groundTint, groundTint, [u0, v0], [u1, v1], [u0, v1]);
+      }
     }
   }
 
-  // Distant Perimeter Horizon Hills / Skyline
+  // Precompute Suzuka Ferris Wheel coordinates so trees and outer ridges never overlap it
+  let suzukaWheelXZ = null;
+  if (trackDef.id === "suzuka") {
+    const casioS = samples[Math.floor(n * 0.89)];
+    const fwBase = Vec3.add(casioS.pos, Vec3.scale(casioS.right, -(casioS.w * 0.5 + barrierOffset + 34.0)));
+    suzukaWheelXZ = [fwBase[0], fwBase[2]];
+  }
+
+  // 2D clearance check keeping all trackside props safely outside every segment of the circuit & major landmarks
+  const isClearOfTrack = (pt, minDist = 17.5) => {
+    const m2 = minDist * minDist;
+    for (let k = 0; k < n; k += 3) {
+      const sp = samples[k].pos;
+      const dx = pt[0] - sp[0];
+      const dz = pt[2] - sp[2];
+      if (dx * dx + dz * dz < m2) return false;
+    }
+    return true;
+  };
+
+  const isClearOfProps = (pt) => {
+    if (suzukaWheelXZ) {
+      if (Math.hypot(pt[0] - suzukaWheelXZ[0], pt[2] - suzukaWheelXZ[1]) < 30.0) return false;
+    }
+    return true;
+  };
+
+  // Distant Low Tapered Horizon Ridges (placed strictly >= 230m outside every track segment — never tall dark-green blocks!)
   const cx = (b.minX + b.maxX) * 0.5;
   const cz = (b.minZ + b.maxZ) * 0.5;
-  const radX = (b.maxX - b.minX) * 0.5 + 190;
-  const radZ = (b.maxZ - b.minZ) * 0.5 + 190;
-  const hillCount = 36;
+  const outerDist = Math.hypot((b.maxX - b.minX) * 0.5, (b.maxZ - b.minZ) * 0.5) + 210;
+  const hillCount = 24;
   for (let h = 0; h < hillCount; h++) {
     const a = (h / hillCount) * Math.PI * 2;
-    const distScale = h % 2 === 0 ? 1.0 : 1.16;
-    const hx = cx + Math.cos(a) * radX * distScale;
-    const hz = cz + Math.sin(a) * radZ * distScale;
-    const hh = trackDef.hasHarbor
-      ? 24 + (h % 5) * 12
-      : trackDef.id === "spa"
-      ? 36 + (h % 4) * 16
-      : 18 + (h % 4) * 11;
-    const hw = trackDef.hasHarbor ? 34 + (h % 3) * 12 : 64 + (h % 3) * 20;
+    const distScale = h % 2 === 0 ? 1.0 : 1.12;
+    const hx = cx + Math.cos(a) * outerDist * distScale;
+    const hz = cz + Math.sin(a) * outerDist * distScale;
+    if (!isClearOfTrack([hx, 0, hz], 235)) continue;
+    // Keep Monaco seaward side (South/East) completely open ocean horizon!
+    if (trackDef.hasHarbor && (hx > 140 || hz > -40)) continue;
+    const baseY = trackDef.hasHarbor ? groundY : getTerrainY(hx, hz) - 2.0;
+    const hh = trackDef.hasHarbor ? 18 + (h % 4) * 7 : trackDef.id === "spa" ? 18 + (h % 3) * 6 : 11 + (h % 3) * 4;
+    const hw = trackDef.hasHarbor ? 28 + (h % 3) * 10 : 54 + (h % 3) * 14;
     const col = trackDef.hasHarbor
-      ? [0.76 - (h % 3) * 0.05, 0.73 - (h % 3) * 0.04, 0.74]
-      : h % 2 === 0
-      ? [grassColor[0] * 0.44, grassColor[1] * 0.54, grassColor[2] * 0.48]
-      : [grassColor[0] * 0.34, grassColor[1] * 0.44, grassColor[2] * 0.44];
-    mb.addBox(hx, groundY + hh * 0.5, hz, hw, hh, hw, col);
+      ? [0.76 - (h % 3) * 0.04, 0.74 - (h % 3) * 0.03, 0.74]
+      : [grassColor[0] * 0.52, grassColor[1] * 0.62, grassColor[2] * 0.52];
+    if (trackDef.hasHarbor) {
+      mb.addBox(hx, baseY + hh * 0.5, hz, hw, hh, hw, col);
+    } else {
+      mb.addPrism(
+        hx,
+        baseY,
+        baseY + hh,
+        -hw * 0.5,
+        hz - hw * 0.5,
+        hw * 0.5,
+        hz + hw * 0.5,
+        -hw * 0.16,
+        hz - hw * 0.16,
+        hw * 0.16,
+        hz + hw * 0.16,
+        col,
+        col,
+        [3, 0]
+      );
+    }
   }
 
   // Helper: textured upright sign facing oncoming drivers (-forward)
@@ -1419,8 +1587,23 @@ export function buildTrackInstance(gl, trackDef) {
     });
   };
 
-  // Helper: multi-tier stepped 3D grandstand with pillars, canopy & pixel crowd
+  // Helper: multi-tier stepped 3D grandstand with pillars, canopy & pixel crowd (grounded on terrain plinth)
   const addGrandstand = (basePos, right, up, forward, depth = 9.5, length = 14.5, faceSign = 1, roofTint = [0.88, 0.9, 0.94]) => {
+    const tGround = trackDef.hasHarbor ? groundY : getTerrainY(basePos[0], basePos[2]);
+    const plinthH = basePos[1] - (tGround - 1.5);
+    if (plinthH > 0.3) {
+      mb.addOrientedBox(
+        [basePos[0], tGround - 1.5 + plinthH * 0.5, basePos[2]],
+        right,
+        [0, 1, 0],
+        forward,
+        depth + 0.4,
+        plinthH,
+        length + 0.4,
+        [0.54, 0.57, 0.62],
+        [3, 1]
+      );
+    }
     const toFront = Vec3.scale(right, faceSign);
     const tiers = 4;
     const tierD = depth / tiers;
@@ -1445,39 +1628,58 @@ export function buildTrackInstance(gl, trackDef) {
     });
   };
 
-  // 2D clearance check keeping all trackside props safely outside every segment of the circuit
-  const isClearOfTrack = (pt, minDist = 17.5) => {
-    const m2 = minDist * minDist;
-    for (let k = 0; k < n; k += 3) {
-      const sp = samples[k].pos;
-      const dx = pt[0] - sp[0];
-      const dz = pt[2] - sp[2];
-      if (dx * dx + dz * dz < m2) return false;
-    }
-    return true;
-  };
-
-  // Helper tree builder per circuit flora
+  // Helper tree builder per circuit flora — ALWAYS anchored onto true world terrain height (getTerrainY) so no tree ever floats!
   const addCircuitTree = (pos, seed) => {
+    const ty = (trackDef.hasHarbor ? groundY : getTerrainY(pos[0], pos[2])) - 0.45;
     const style = trackDef.theme.treeStyle;
     if (style === "ardennes_pine") {
-      // Tall 2-tier conical Belgian Ardennes dark spruce / pine
+      // Tall 2-tier conical Belgian Ardennes dark spruce / pine planted into terrain slope
       const h = 7.5 + (seed % 5) * 1.4;
-      mb.addBox(pos[0], pos[1] + 1.4, pos[2], 0.75, 2.8, 0.75, [0.34, 0.22, 0.13]);
-      mb.addPrism(pos[0], pos[1] + 2.2, pos[1] + 2.2 + h * 0.55, -2.3, -2.3, 2.3, 2.3, -0.6, -0.6, 0.6, 0.6, [0.12, 0.34, 0.16], [0.15, 0.40, 0.20], [1, 2]);
-      mb.addPrism(pos[0], pos[1] + 2.2 + h * 0.38, pos[1] + 2.4 + h, -1.6, -1.6, 1.6, 1.6, -0.18, -0.18, 0.18, 0.18, [0.15, 0.42, 0.20], [0.18, 0.48, 0.22], [1, 2]);
+      mb.addBox(pos[0], ty + 1.5, pos[2], 0.75, 3.0, 0.75, [0.34, 0.22, 0.13]);
+      mb.addPrism(
+        pos[0],
+        ty + 2.3,
+        ty + 2.3 + h * 0.55,
+        -2.3,
+        pos[2] - 2.3,
+        2.3,
+        pos[2] + 2.3,
+        -0.6,
+        pos[2] - 0.6,
+        0.6,
+        pos[2] + 0.6,
+        [0.12, 0.34, 0.16],
+        [0.15, 0.40, 0.20],
+        [1, 2]
+      );
+      mb.addPrism(
+        pos[0],
+        ty + 2.3 + h * 0.38,
+        ty + 2.5 + h,
+        -1.6,
+        pos[2] - 1.6,
+        1.6,
+        pos[2] + 1.6,
+        -0.18,
+        pos[2] - 0.18,
+        0.18,
+        pos[2] + 0.18,
+        [0.15, 0.42, 0.20],
+        [0.18, 0.48, 0.22],
+        [1, 2]
+      );
     } else if (style === "monza_park") {
       // Lush broad-canopy Italian Royal Park oak / umbrella pine
       const h = 6.0 + (seed % 4) * 1.3;
-      mb.addBox(pos[0], pos[1] + 1.6, pos[2], 0.85, 3.2, 0.85, [0.38, 0.25, 0.15]);
+      mb.addBox(pos[0], ty + 1.7, pos[2], 0.85, 3.4, 0.85, [0.38, 0.25, 0.15]);
       const col = seed % 3 === 0 ? [0.18, 0.46, 0.18] : [0.24, 0.54, 0.22];
-      mb.addBox(pos[0], pos[1] + 3.0 + h * 0.38, pos[2], 4.8, h * 0.72, 4.8, col, [1, 2]);
+      mb.addBox(pos[0], ty + 3.1 + h * 0.38, pos[2], 4.8, h * 0.72, 4.8, col, [1, 2]);
     } else {
       const h = 4.8 + (seed % 4);
-      mb.addBox(pos[0], pos[1] + 1.2, pos[2], 0.8, 2.4, 0.8, [0.42, 0.28, 0.16]);
+      mb.addBox(pos[0], ty + 1.3, pos[2], 0.8, 2.6, 0.8, [0.42, 0.28, 0.16]);
       const foliageCol =
         style === "sakura" && seed % 3 === 0 ? [0.98, 0.68, 0.78] : [0.22, 0.52, 0.24];
-      mb.addBox(pos[0], pos[1] + 2.4 + h * 0.4, pos[2], 3.8, h * 0.8, 3.8, foliageCol, [1, 2]);
+      mb.addBox(pos[0], ty + 2.5 + h * 0.4, pos[2], 3.8, h * 0.8, 3.8, foliageCol, [1, 2]);
     }
   };
 
@@ -1501,8 +1703,11 @@ export function buildTrackInstance(gl, trackDef) {
     const roadShade = s0.tunnel ? [0.44, 0.47, 0.53] : [0.95, 0.95, 0.95];
     mb.addQuad(p0L, p0R, p1R, p1L, roadShade, roadTile, [0, 0, 1, 1], s0.up);
 
-    // 3D Raised Country-Themed Kerbs (left & right)
-    const sharp = Math.abs(s0.curvature) > 0.0095;
+    // 3D Raised Country-Themed Kerbs (Spa covers ALL 19 corners with Belgian Red/Yellow/Black [2,4]!)
+    const sPrev = samples[(i - 2 + n) % n];
+    const sNext = samples[(i + 2) % n];
+    const localPeakCurv = Math.max(Math.abs(s0.curvature), Math.abs(sPrev.curvature), Math.abs(sNext.curvature));
+    const sharp = trackDef.id === "spa" ? localPeakCurv > 0.0028 : Math.abs(s0.curvature) > 0.0095;
     const kerbRaise = sharp ? 0.07 : 0.0;
     const k0L = Vec3.add(Vec3.sub(s0.pos, Vec3.scale(s0.right, hw0 + kw)), Vec3.scale(s0.up, kerbRaise));
     const k0R = Vec3.add(Vec3.add(s0.pos, Vec3.scale(s0.right, hw0 + kw)), Vec3.scale(s0.up, kerbRaise));
@@ -1544,17 +1749,32 @@ export function buildTrackInstance(gl, trackDef) {
     mb.addQuad(g0L, k0L, k1L, g1L, colL, tileL, [0, 0, 1, 1], s0.up);
     mb.addQuad(k0R, g0R, g1R, k1R, colR, tileR, [0, 0, 1, 1], s0.up);
 
-    // Side embankment down to groundY on elevated terrain (Spa / Monaco / Suzuka / Monza)
-    if (!s0.bridge && Math.abs(s0.pos[1] - groundY) > 0.25) {
-      const e0L = [g0L[0] - s0.right[0] * 1.4, groundY - 0.1, g0L[2] - s0.right[2] * 1.4];
-      const e1L = [g1L[0] - s1.right[0] * 1.4, groundY - 0.1, g1L[2] - s1.right[2] * 1.4];
-      const e0R = [g0R[0] + s0.right[0] * 1.4, groundY - 0.1, g0R[2] + s0.right[2] * 1.4];
-      const e1R = [g1R[0] + s1.right[0] * 1.4, groundY - 0.1, g1R[2] + s1.right[2] * 1.4];
-      const embCol = trackDef.hasHarbor
-        ? [0.48, 0.50, 0.56]
-        : [grassColor[0] * 0.60, grassColor[1] * 0.66, grassColor[2] * 0.56];
-      mb.addQuad(e0L, g0L, g1L, e1L, embCol, trackDef.hasHarbor ? [3, 1] : [3, 0]);
-      mb.addQuad(g0R, e0R, e1R, g1R, embCol, trackDef.hasHarbor ? [3, 1] : [3, 0]);
+    // Gentle Sloping Berm to Terrain (Land Circuits) / Concrete Seawall Quay (Monaco) — eliminates vertical green walls!
+    if (!s0.bridge) {
+      if (trackDef.hasHarbor) {
+        if (Math.abs(s0.pos[1] - groundY) > 0.25) {
+          const e0L = [g0L[0] - s0.right[0] * 1.4, groundY - 0.25, g0L[2] - s0.right[2] * 1.4];
+          const e1L = [g1L[0] - s1.right[0] * 1.4, groundY - 0.25, g1L[2] - s1.right[2] * 1.4];
+          const e0R = [g0R[0] + s0.right[0] * 1.4, groundY - 0.25, g0R[2] + s0.right[2] * 1.4];
+          const e1R = [g1R[0] + s1.right[0] * 1.4, groundY - 0.25, g1R[2] + s1.right[2] * 1.4];
+          const embCol = [0.48, 0.50, 0.56];
+          mb.addQuad(e0L, g0L, g1L, e1L, embCol, [3, 1]);
+          mb.addQuad(g0R, e0R, e1R, g1R, embCol, [3, 1]);
+        }
+      } else {
+        const bermW = 9.5;
+        const b0Lx = g0L[0] - s0.right[0] * bermW, b0Lz = g0L[2] - s0.right[2] * bermW;
+        const b1Lx = g1L[0] - s1.right[0] * bermW, b1Lz = g1L[2] - s1.right[2] * bermW;
+        const b0Rx = g0R[0] + s0.right[0] * bermW, b0Rz = g0R[2] + s0.right[2] * bermW;
+        const b1Rx = g1R[0] + s1.right[0] * bermW, b1Rz = g1R[2] + s1.right[2] * bermW;
+        const e0L = [b0Lx, Math.min(g0L[1] - 0.22, getTerrainY(b0Lx, b0Lz) - 0.35), b0Lz];
+        const e1L = [b1Lx, Math.min(g1L[1] - 0.22, getTerrainY(b1Lx, b1Lz) - 0.35), b1Lz];
+        const e0R = [b0Rx, Math.min(g0R[1] - 0.22, getTerrainY(b0Rx, b0Rz) - 0.35), b0Rz];
+        const e1R = [b1Rx, Math.min(g1R[1] - 0.22, getTerrainY(b1Rx, b1Rz) - 0.35), b1Rz];
+        const embCol = [grassColor[0] * 0.80, grassColor[1] * 0.84, grassColor[2] * 0.78];
+        mb.addQuad(e0L, g0L, g1L, e1L, embCol, [3, 0]);
+        mb.addQuad(g0R, e0R, e1R, g1R, embCol, [3, 0]);
+      }
     }
 
     // Suzuka Figure-8 Overpass Bridge deck girder + reinforced concrete support piers
@@ -1580,9 +1800,12 @@ export function buildTrackInstance(gl, trackDef) {
           if (dL < 13.5 || dR < 13.5) { clearBelow = false; break; }
         }
         if (clearBelow) {
-          const pilH = Math.max(2.0, (s0.pos[1] - 1.2) - groundY);
-          mb.addBox(pilL[0], groundY + pilH * 0.5, pilL[2], 1.7, pilH, 1.7, [0.66, 0.69, 0.74]);
-          mb.addBox(pilR[0], groundY + pilH * 0.5, pilR[2], 1.7, pilH, 1.7, [0.66, 0.69, 0.74]);
+          const gL = getTerrainY(pilL[0], pilL[2]) - 0.8;
+          const gR = getTerrainY(pilR[0], pilR[2]) - 0.8;
+          const hL = Math.max(2.0, (s0.pos[1] - 1.2) - gL);
+          const hR = Math.max(2.0, (s0.pos[1] - 1.2) - gR);
+          mb.addBox(pilL[0], gL + hL * 0.5, pilL[2], 1.7, hL, 1.7, [0.66, 0.69, 0.74]);
+          mb.addBox(pilR[0], gR + hR * 0.5, pilR[2], 1.7, hR, 1.7, [0.66, 0.69, 0.74]);
         }
       }
     }
@@ -1709,6 +1932,11 @@ export function buildTrackInstance(gl, trackDef) {
 
       const pitPos = Vec3.add(s0.pos, Vec3.scale(s0.right, hw0 + barrierOffset + 6.5));
       if (isClearOfTrack(pitPos, hw0 + barrierOffset + 3.5)) {
+        const pGround = trackDef.hasHarbor ? groundY - 0.4 : getTerrainY(pitPos[0], pitPos[2]) - 0.8;
+        const pBaseH = Math.max(0.4, pitPos[1] - pGround);
+        if (pBaseH > 0.5) {
+          mb.addOrientedBox([pitPos[0], pGround + pBaseH * 0.5, pitPos[2]], s0.right, [0, 1, 0], s0.tangent, 6.8, pBaseH, 13.6, [0.54, 0.56, 0.60], [3, 1]);
+        }
         if (trackDef.id === "silverstone") {
           // Iconic Silverstone "The Wing" angular cantilevered pit building!
           mb.addOrientedBox(Vec3.add(pitPos, [0, 3.0, 0]), s0.right, s0.up, s0.tangent, 7.2, 6.0, 14.2, [0.92, 0.95, 1.0], [1, 5]);
@@ -1730,18 +1958,22 @@ export function buildTrackInstance(gl, trackDef) {
         : 12;
 
     if (i % treeStep === 0 && i >= 60 && i <= n - 52 && !s0.tunnel && !s0.bridge) {
-      const sides =
+      // In Monaco: keep Portier/Tunnel approach (i>=565..635) & Port Hercule seafront (i>=780..1250) on LAND side (+1), never floating out in harbor sea!
+      let sides =
         trackDef.theme.treeStyle === "monza_park" || trackDef.theme.treeStyle === "ardennes_pine"
           ? [-1, 1]
           : [(i / treeStep) % 2 === 0 ? 1 : -1];
+      if (trackDef.theme.treeStyle === "city" && ((i >= 565 && i <= 640) || (i >= 775 && i <= 1255))) {
+        sides = [1];
+      }
 
       for (const side of sides) {
-        const dist = hw0 + barrierOffset + (trackDef.hasHarbor ? 8.2 : 8.5) + ((i * 7 + (side > 0 ? 3 : 0)) % 11);
+        const dist = hw0 + barrierOffset + (trackDef.hasHarbor ? 8.2 : 9.2) + ((i * 7 + (side > 0 ? 3 : 0)) % 11);
         const propPos = Vec3.add(s0.pos, Vec3.scale(s0.right, side * dist));
-        if (!isClearOfTrack(propPos, hw0 + barrierOffset + 4.8)) continue;
+        if (!isClearOfTrack(propPos, hw0 + barrierOffset + 6.5) || !isClearOfProps(propPos)) continue;
 
         if (trackDef.theme.treeStyle === "city") {
-          // Monte-Carlo Terraced Riviera Apartment & Hotel Towers (avoid placing out in harbor water side on seafront)
+          // Monte-Carlo Terraced Riviera Apartment & Hotel Towers grounded with solid stone seawall/cliff plinths
           const h = 14 + ((i * 13) % 20);
           const palette = [
             [0.93, 0.85, 0.72],
@@ -1751,6 +1983,8 @@ export function buildTrackInstance(gl, trackDef) {
           ];
           const col = palette[Math.floor(i / treeStep) % palette.length];
           const tile = Math.floor(i / treeStep) % 3 === 0 ? [0, 5] : [2, 2];
+          const plinthH = Math.max(0.5, propPos[1] - (groundY - 0.6));
+          mb.addOrientedBox([propPos[0], groundY - 0.6 + plinthH * 0.5, propPos[2]], s0.right, [0, 1, 0], s0.tangent, 10.6, plinthH, 11.4, [0.56, 0.58, 0.62], [3, 1]);
           mb.addOrientedBox(Vec3.add(propPos, [0, h * 0.5, 0]), s0.right, s0.up, s0.tangent, 9.5, h, 10.5, col, tile, [0.78, 0.42, 0.32]);
         } else {
           addCircuitTree(propPos, i + (side > 0 ? 17 : 0));
@@ -1802,13 +2036,13 @@ export function buildTrackInstance(gl, trackDef) {
       const a0 = ov[k];
       const a1 = ov[(k + 1) % on];
       const mid = [(a0.x + a1.x) * 0.5, 0, (a0.z + a1.z) * 0.5];
-      // Skip segments overlapping active GP asphalt unless bridging high over Serraglio (x ~ -320, z ~ -130)
-      const nearSerraglio = Math.hypot(mid[0] - (-323), mid[2] - (-131)) < 75;
-      if (!nearSerraglio && !isClearOfTrack(mid, 16.5)) continue;
+      // Only bridge over the depressed Serraglio underpass (y ~ -1.4m); skip elsewhere near GP asphalt
+      const nearSerraglio = Math.hypot(mid[0] - (-326), mid[2] - (-136)) < 36;
+      if (!nearSerraglio && (!isClearOfTrack(mid, 21.0) || !isClearOfTrack([a0.x, 0, a0.z], 18.5))) continue;
 
       const fwd = Vec3.norm([a1.x - a0.x, 0, a1.z - a0.z]);
       const right = Vec3.norm(Vec3.cross(fwd, [0, 1, 0]));
-      const elev = nearSerraglio ? 6.8 : 4.6;
+      const elev = nearSerraglio ? 7.6 : 4.8;
       const in0 = [a0.x - right[0] * 5.0, groundY + elev - 2.1, a0.z - right[2] * 5.0];
       const out0 = [a0.x + right[0] * 5.5, groundY + elev + 3.2, a0.z + right[2] * 5.5];
       const out1 = [a1.x + right[0] * 5.5, groundY + elev + 3.2, a1.z + right[2] * 5.5];
@@ -1816,9 +2050,13 @@ export function buildTrackInstance(gl, trackDef) {
       mb.addQuad(in0, out0, out1, in1, [0.88, 0.88, 0.86], [3, 5]);
       mb.addQuad(out0, in0, in1, out1, [0.62, 0.64, 0.66], [3, 5]);
       if (k % 2 === 0) {
-        const pilPos = [mid[0] + right[0] * 2.5, groundY + (elev + 1.2) * 0.5, mid[2] + right[2] * 2.5];
-        if (isClearOfTrack(pilPos, 13.5)) {
-          mb.addBox(pilPos[0], pilPos[1], pilPos[2], 1.6, elev + 1.6, 1.6, [0.58, 0.60, 0.62]);
+        const px = mid[0] + right[0] * 2.5;
+        const pz = mid[2] + right[2] * 2.5;
+        const pBase = getTerrainY(px, pz) - 0.8;
+        const pTop = groundY + elev + 2.5;
+        const pH = Math.max(1.5, pTop - pBase);
+        if (isClearOfTrack([px, 0, pz], 14.5)) {
+          mb.addBox(px, pBase + pH * 0.5, pz, 1.6, pH, 1.6, [0.58, 0.60, 0.62]);
         }
       }
     }
@@ -1837,8 +2075,9 @@ export function buildTrackInstance(gl, trackDef) {
       const side = idx % 2 === 0 ? 1 : -1;
       const hp = Vec3.add(hs.pos, Vec3.scale(hs.right, side * (hs.w * 0.5 + barrierOffset + 22.0)));
       if (isClearOfTrack(hp, 20.0)) {
-        mb.addOrientedBox(Vec3.add(hp, [0, 4.2, 0]), hs.right, hs.up, hs.tangent, 18.0, 8.4, 28.0, [0.76, 0.80, 0.85], [1, 5]);
-        mb.addOrientedBox(Vec3.add(hp, [0, 9.2, 0]), hs.right, hs.up, hs.tangent, 14.0, 1.8, 27.6, [0.62, 0.66, 0.72]);
+        const hy = getTerrainY(hp[0], hp[2]) - 0.4;
+        mb.addOrientedBox([hp[0], hy + 4.2, hp[2]], hs.right, hs.up, hs.tangent, 18.0, 8.4, 28.0, [0.76, 0.80, 0.85], [1, 5]);
+        mb.addOrientedBox([hp[0], hy + 9.2, hp[2]], hs.right, hs.up, hs.tangent, 14.0, 1.8, 27.6, [0.62, 0.66, 0.72]);
       }
     });
     [Math.floor(n * 0.32), Math.floor(n * 0.63), Math.floor(n * 0.84)].forEach((gi) => {
@@ -1853,8 +2092,12 @@ export function buildTrackInstance(gl, trackDef) {
     const raidS = samples[Math.floor(n * 0.148)];
     const chaletPos = Vec3.add(raidS.pos, Vec3.scale(raidS.right, raidS.w * 0.5 + barrierOffset + 13.5));
     if (isClearOfTrack(chaletPos, 15.5)) {
-      mb.addOrientedBox(Vec3.add(chaletPos, [0, 3.6, 0]), raidS.right, raidS.up, raidS.tangent, 10.5, 7.2, 12.5, [0.94, 0.90, 0.82], [0, 5]);
-      mb.addOrientedBox(Vec3.add(chaletPos, [0, 8.2, 0]), raidS.right, raidS.up, raidS.tangent, 11.6, 2.2, 13.4, [0.22, 0.24, 0.30]);
+      const cy = getTerrainY(chaletPos[0], chaletPos[2]) - 0.6;
+      const topY = Math.max(chaletPos[1], cy);
+      const plinthH = Math.max(1.0, topY - cy);
+      mb.addOrientedBox([chaletPos[0], cy + plinthH * 0.5, chaletPos[2]], raidS.right, [0, 1, 0], raidS.tangent, 11.4, plinthH, 13.4, [0.46, 0.48, 0.52], [3, 1]);
+      mb.addOrientedBox([chaletPos[0], topY + 3.6, chaletPos[2]], raidS.right, raidS.up, raidS.tangent, 10.5, 7.2, 12.5, [0.94, 0.90, 0.82], [0, 5]);
+      mb.addOrientedBox([chaletPos[0], topY + 8.2, chaletPos[2]], raidS.right, raidS.up, raidS.tangent, 11.6, 2.2, 13.4, [0.22, 0.24, 0.30]);
     }
     [Math.floor(n * 0.11), Math.floor(n * 0.135), Math.floor(n * 0.52)].forEach((gi) => {
       const gs = samples[gi];
@@ -1867,10 +2110,13 @@ export function buildTrackInstance(gl, trackDef) {
   if (trackDef.id === "suzuka") {
     const casioS = samples[Math.floor(n * 0.89)];
     const fwBase = Vec3.add(casioS.pos, Vec3.scale(casioS.right, -(casioS.w * 0.5 + barrierOffset + 34.0)));
-    const fx = fwBase[0], fz = fwBase[2], fy = Math.max(0, casioS.pos[1]) + 32.0, r = 23.0;
+    const fx = fwBase[0], fz = fwBase[2];
+    const fGround = getTerrainY(fx, fz) - 0.8;
+    const fy = Math.max(casioS.pos[1] + 24.0, fGround + 33.0), r = 22.0;
+    const legH = Math.max(12.0, fy - fGround);
     if (isClearOfTrack([fx, 0, fz], 24.0)) {
-      mb.addBox(fx - 5, fy * 0.5, fz - 3, 1.8, fy, 1.8, [0.84, 0.86, 0.90]);
-      mb.addBox(fx + 5, fy * 0.5, fz + 3, 1.8, fy, 1.8, [0.84, 0.86, 0.90]);
+      mb.addBox(fx - 5, fGround + legH * 0.5, fz - 3, 1.8, legH, 1.8, [0.84, 0.86, 0.90]);
+      mb.addBox(fx + 5, fGround + legH * 0.5, fz + 3, 1.8, legH, 1.8, [0.84, 0.86, 0.90]);
       unlitMb.addBox(fx, fy, fz, 4.2, 4.2, 4.8, [0.25, 0.95, 0.55]);
       const spokes = 16;
       for (let k = 0; k < spokes; k++) {
@@ -1885,7 +2131,7 @@ export function buildTrackInstance(gl, trackDef) {
     [Math.floor(n * 0.08), Math.floor(n * 0.19), Math.floor(n * 0.456)].forEach((gi) => {
       const gs = samples[gi];
       const gp = Vec3.add(gs.pos, Vec3.scale(gs.right, gs.w * 0.5 + barrierOffset + 10.5));
-      if (isClearOfTrack(gp, 15.5)) addGrandstand(gp, gs.right, gs.up, gs.tangent, 9.0, 14.5, -1, [0.20, 0.48, 0.88]);
+      if (isClearOfTrack(gp, 15.5) && isClearOfProps(gp)) addGrandstand(gp, gs.right, gs.up, gs.tangent, 9.0, 14.5, -1, [0.20, 0.48, 0.88]);
     });
   }
 
@@ -1895,6 +2141,8 @@ export function buildTrackInstance(gl, trackDef) {
     const casS = samples[Math.floor(n * 0.288)];
     const casPos = Vec3.add(casS.pos, Vec3.scale(casS.right, -(casS.w * 0.5 + barrierOffset + 13.5)));
     if (isClearOfTrack(casPos, 13.0)) {
+      const cPlinth = Math.max(1.0, casPos[1] - (groundY - 0.6));
+      mb.addOrientedBox([casPos[0], groundY - 0.6 + cPlinth * 0.5, casPos[2]], casS.right, [0, 1, 0], casS.tangent, 15.2, cPlinth, 25.2, [0.56, 0.58, 0.62], [3, 1]);
       mb.addOrientedBox(Vec3.add(casPos, [0, 5.5, 0]), casS.right, casS.up, casS.tangent, 14.0, 11.0, 24.0, [0.96, 0.91, 0.80], [0, 5]);
       // Twin Belle-Epoque Copper-Green Casino Domes
       [-7.5, 7.5].forEach((dz) => {
@@ -1903,11 +2151,13 @@ export function buildTrackInstance(gl, trackDef) {
       });
     }
 
-    // 2. Rainier III Nautical Stadium Turquoise Swimming Pool (u ~ 0.805)
+    // 2. Rainier III Nautical Stadium Turquoise Swimming Pool (u ~ 0.805) anchored on solid stone harbor quay
     const poolS = samples[Math.floor(n * 0.805)];
-    for (const side of [-1, 1]) {
+    for (const side of [1, -1]) {
       const poolPos = Vec3.add(poolS.pos, Vec3.scale(poolS.right, side * (poolS.w * 0.5 + barrierOffset + 11.5)));
       if (isClearOfTrack(poolPos, 11.0)) {
+        const qH = Math.max(0.8, poolPos[1] - (groundY - 0.5));
+        mb.addOrientedBox([poolPos[0], groundY - 0.5 + qH * 0.5, poolPos[2]], poolS.right, [0, 1, 0], poolS.tangent, 13.0, qH, 23.0, [0.64, 0.66, 0.70], [3, 1]);
         mb.addOrientedBox(Vec3.add(poolPos, [0, 0.15, 0]), poolS.right, poolS.up, poolS.tangent, 12.0, 0.7, 22.0, [0.94, 0.96, 0.98], [2, 2], [0.95, 1.0, 1.0]);
         // Glowing turquoise lane-striped pool water surface
         const pTop = Vec3.add(poolPos, [0, 0.54, 0]);

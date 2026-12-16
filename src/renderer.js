@@ -495,15 +495,15 @@ void main() {
   vec4 viewPos = uView * worldPos;
   vec4 clipPos = uProj * viewPos;
 
-  // Classic PS1 Vertex Snapping, attenuated softly at far distance to prevent distant road flicker
+  // Classic PS1 Vertex Snapping, attenuated near camera & at far distance to avoid clip-plane spikes
   float viewDist = length(viewPos.xyz);
-  if (uSnapRes.x > 0.0) {
+  if (uSnapRes.x > 0.0 && clipPos.w > 0.35) {
     vec4 snapped = clipPos;
     snapped.xyz = clipPos.xyz / clipPos.w;
     snapped.x = floor(uSnapRes.x * 0.5 * snapped.x + 0.5) / (uSnapRes.x * 0.5);
     snapped.y = floor(uSnapRes.y * 0.5 * snapped.y + 0.5) / (uSnapRes.y * 0.5);
     snapped.xyz *= clipPos.w;
-    float snapBlend = 1.0 - smoothstep(90.0, 260.0, viewDist);
+    float snapBlend = (1.0 - smoothstep(90.0, 260.0, viewDist)) * smoothstep(0.35, 1.8, clipPos.w);
     clipPos = mix(clipPos, snapped, snapBlend);
   }
 
