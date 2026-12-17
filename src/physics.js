@@ -215,13 +215,14 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
     (car.momActive ? 1.06 : 1.0) *
     (1 + car.slipstreamActive * 0.045);
   const aeroDrag = 0.00016 * dragMult * (1 + phys.downforce * 0.1);
-  const rollingRes = car.onGravel ? 4.2 : car.offRoad ? 2.2 : 0.012;
+  const rollingRes = car.onGravel ? 7.5 : car.offRoad ? 4.6 : 0.012;
 
   let accelForce = 0;
   if (throttle > 0) {
     const speedRatio = Math.max(0, vFwd / topSpeed);
     const torqueBand = Math.max(0, 1.2 - 0.96 * Math.pow(speedRatio, 1.6));
-    accelForce += throttle * phys.accel * 0.4 * torqueBand * boostMult;
+    const offTrackPowerCut = car.onGravel ? 0.45 : car.offRoad && vFwd > 24 ? 0.62 : 1.0;
+    accelForce += throttle * phys.accel * 0.4 * torqueBand * boostMult * offTrackPowerCut;
   }
 
   car.braking = false;
@@ -470,25 +471,25 @@ export function computeAIInput(car, track, allCars, dt) {
   let rampVel = 0.23;
 
   if (tier === "PRO") {
-    throttleCap = Math.min(0.96, 0.945 + slotSpread * 0.25);
-    brakeMult = 0.91 + slotSpread;
-    cornerMult = 0.935 + slotSpread;
-    apexWeight = 0.54;
+    throttleCap = Math.min(0.985, 0.975 + slotSpread * 0.25);
+    brakeMult = 0.98 + slotSpread;
+    cornerMult = 0.995 + slotSpread;
+    apexWeight = 0.66;
     huntSlipstream = false;
-    steerMult = 1.0;
+    steerMult = 1.04;
     avoidDist = 11.0;
-    rampBase = 6.8;
-    rampVel = 0.15;
+    rampBase = 5.2;
+    rampVel = 0.125;
   } else if (tier === "GT_LEGEND") {
     throttleCap = 1.0;
-    brakeMult = 1.01 + slotSpread;
-    cornerMult = 1.02 + slotSpread;
-    apexWeight = 0.72;
+    brakeMult = 1.08 + slotSpread;
+    cornerMult = 1.075 + slotSpread;
+    apexWeight = 0.86;
     huntSlipstream = true;
-    steerMult = 1.08;
-    avoidDist = 9.5;
-    rampBase = 3.8;
-    rampVel = 0.098;
+    steerMult = 1.12;
+    avoidDist = 10.5;
+    rampBase = 2.6;
+    rampVel = 0.075;
   } else {
     throttleCap = Math.max(0.85, Math.min(0.90, 0.875 + slotSpread * 0.4));
     brakeMult = 0.72 + slotSpread * 0.6;
@@ -548,33 +549,43 @@ export function computeAIInput(car, track, allCars, dt) {
     }
   }
 
-  // Slipstream hunting & inside-line overtaking (GT LEGEND) + multi-car avoidance
+  // Slipstream hunting, inside defense & clean overtaking (GT LEGEND) + multi-car avoidance
   let laneOffset = racingLineOffset;
   let draftTargetAhead = null;
   let bestAheadDist = Infinity;
+  let defending = false;
 
   if (allCars && allCars.length > 1) {
+    const latSelf = Vec3.dot(Vec3.sub(car.pos, sampleNow.pos), sampleNow.right);
     for (let i = 0; i < allCars.length; i++) {
       const other = allCars[i];
       if (other === car || Math.abs(other.pos[1] - car.pos[1]) > 3.0) continue;
       const dPos = Vec3.sub(other.pos, car.pos);
       const dist = Vec3.len(dPos);
       const fwdDot = Vec3.dot(dPos, sampleNow.tangent);
+
+      // GT LEGEND inside defense when a rival attacks from behind near a corner
+      if (huntSlipstream && fwdDot < -1.5 && fwdDot > -18.0 && Math.abs(leadSignedCurv) > 0.005) {
+        const insideSign = -Math.sign(leadSignedCurv);
+        laneOffset = insideSign * hwNow * 0.34 * barRoom;
+        defending = true;
+      }
+
       if (fwdDot <= 0) continue;
 
-      if (huntSlipstream && nearCurv < 0.008 && fwdDot > 5.0 && fwdDot < 36.0 && fwdDot < bestAheadDist) {
+      if (huntSlipstream && nearCurv < 0.008 && fwdDot > 6.0 && fwdDot < 38.0 && fwdDot < bestAheadDist) {
         bestAheadDist = fwdDot;
         draftTargetAhead = other;
       }
 
-      if (dist < avoidDist && fwdDot < avoidDist) {
+      const checkDist = huntSlipstream && other.speed < car.speed * 0.96 ? avoidDist + 4.5 : avoidDist;
+      if (dist < checkDist && fwdDot < checkDist) {
         const latOther = Vec3.dot(Vec3.sub(other.pos, sampleNow.pos), sampleNow.right);
-        const latSelf = Vec3.dot(Vec3.sub(car.pos, sampleNow.pos), sampleNow.right);
         if (Math.abs(latOther - latSelf) < 3.6) {
-          if (huntSlipstream && Math.abs(leadSignedCurv) > 0.006) {
+          if (huntSlipstream && Math.abs(leadSignedCurv) > 0.005) {
             // GT LEGEND dives to the inside of upcoming corner to overtake
             const insideSign = -Math.sign(leadSignedCurv);
-            laneOffset = latOther + insideSign * 3.1;
+            laneOffset = latOther + insideSign * 3.2;
           } else {
             laneOffset = latOther > latSelf ? latOther - 3.3 : latOther + 3.3;
           }
@@ -582,7 +593,7 @@ export function computeAIInput(car, track, allCars, dt) {
       }
     }
 
-    if (draftTargetAhead && bestAheadDist >= 9.5) {
+    if (!defending && draftTargetAhead && bestAheadDist >= 11.5 && draftTargetAhead.speed >= car.speed * 0.90) {
       const latAhead = Vec3.dot(Vec3.sub(draftTargetAhead.pos, sampleNow.pos), sampleNow.right);
       laneOffset = latAhead;
     }
@@ -610,11 +621,12 @@ export function computeAIInput(car, track, allCars, dt) {
 
   let throttle = throttleCap;
   let brake = 0;
-  if (car.speed > safeSpeed * 1.015) {
+  const coastThresh = tier === "GT_LEGEND" ? 0.992 : tier === "PRO" ? 0.985 : 0.97;
+  if (car.speed > safeSpeed * (tier === "GT_LEGEND" ? 1.02 : 1.015)) {
     throttle = 0;
-    brake = Math.min(1, (0.28 + (car.speed - safeSpeed) / 5.2) * Math.min(1.15, brakeMult + 0.12));
-  } else if (car.speed > safeSpeed * 0.975) {
-    throttle = Math.min(throttleCap, 0.62);
+    brake = Math.min(1, (0.28 + (car.speed - safeSpeed) / 5.0) * Math.min(1.18, brakeMult + 0.12));
+  } else if (car.speed > safeSpeed * coastThresh) {
+    throttle = Math.min(throttleCap, tier === "GT_LEGEND" ? 0.78 : 0.65);
   }
 
   const boost =

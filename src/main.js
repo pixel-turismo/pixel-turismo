@@ -16,7 +16,7 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=15";
+} from "./physics.js?v=17";
 import { RetroAudio } from "./audio.js?v=15";
 import { IdleGuard } from "./idleGuard.js";
 import {
@@ -29,7 +29,7 @@ import {
   hasPassedTier,
   isTrackUnlocked,
   resolveLicenseTestGeometry,
-} from "./licenses.js?v=13";
+} from "./licenses.js?v=17";
 
 export const BASE_RACE_PRIZE = 22500; // 3 LAPS + AMATEUR + 5 AI baseline (20,000-25,000 Cr)
 export const DIFF_MULTIPLIERS = {
@@ -1670,7 +1670,11 @@ class PixelTurismoApp {
     } else {
       progressTxt = p.crossedStart ? "計時圈進行中 — 禁止撞牆或出界！" : "衝刺通過起跑線開始計時！";
     }
-    el.textContent = `🎓 ${t.code} ${t.title} ｜ 🥇 ${formatTime(t.gold)} ｜ ${progressTxt}`;
+    const elapsed = t.type === "FULL_LAP" ? p.currentLapTime : this.raceTime;
+    const deltaGold = elapsed - t.gold;
+    const deltaStr = `${deltaGold <= 0 ? "" : "+"}${deltaGold.toFixed(2)}s`;
+    el.style.borderColor = elapsed <= t.gold ? "#38d67a" : elapsed <= t.bronze ? "#ffd15c" : "#ff5263";
+    el.textContent = `🎓 ${t.code} ｜ 🥇${formatTime(t.gold)} 🥈${formatTime(t.silver)} 🥉${formatTime(t.bronze)} ｜ ⏱ ${deltaStr} ｜ ${progressTxt}`;
   }
 
   _updateLicenseRun() {
@@ -1688,11 +1692,11 @@ class PixelTurismoApp {
     const wallLimit = Math.max(hw * 0.5, hw + bOff - 1.32);
 
     if (p.collisionCount > 0 || Math.abs(proj.lateral) >= wallLimit) {
-      this._finishLicenseTest(false, "撞擊護欄！考牌期間全程嚴禁碰牆或擦撞護欄。");
+      this._finishLicenseTest(false, "COLLISION // 撞擊護欄！考牌期間嚴禁碰牆或靠牆反彈。");
       return;
     }
     if (p.offRoad) {
-      this._finishLicenseTest(false, "衝出賽道邊界！車輛偏離柏油路與路肩即判失敗。");
+      this._finishLicenseTest(false, "OUT OF TRACK // 衝出賽道！車輛偏離柏油路與路肩即判成績無效。");
       return;
     }
     if (p.totalDistance < -40) {
