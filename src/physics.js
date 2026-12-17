@@ -391,7 +391,13 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
 
   car.braking = false;
   if (brake > 0) {
-    car.brakeLevel = Math.min(1, car.brakeLevel + dt * 3.4);
+    // Smoothly track continuous analog brake target (0..1) so L2 trail braking
+    // holds exact partial pressure while digital keyboard braking ramps naturally.
+    if (brake > car.brakeLevel) {
+      car.brakeLevel = Math.min(brake, car.brakeLevel + dt * 3.8);
+    } else {
+      car.brakeLevel = Math.max(brake, car.brakeLevel - dt * 8.5);
+    }
     if (vFwd > 0.8) {
       accelForce -= car.brakeLevel * phys.brakePower * 0.56;
       car.braking = true;
@@ -402,7 +408,7 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
       else vFwd = Math.max(0, vFwd - 12 * dt);
     }
   } else {
-    car.brakeLevel = Math.max(0, car.brakeLevel - dt * 8);
+    car.brakeLevel = Math.max(0, car.brakeLevel - dt * 8.5);
     car.stopHoldTimer = 0;
   }
 

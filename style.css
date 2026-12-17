@@ -2327,3 +2327,28 @@ body {
     font-size: 10px;
   }
 }
+
+/* GAMEPAD CONNECTION TOAST */
+.gamepad-toast {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  pointer-events: none;
+  background: rgba(8, 15, 30, 0.92);
+  border: 1px solid #3ce2ff;
+  border-radius: 999px;
+  padding: 6px 14px;
+  color: #e9f6ff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 12px rgba(60, 226, 255, 0.25);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+.gamepad-toast.visible {
+  opacity: 1;
+}

@@ -23,7 +23,7 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=23";
+} from "./physics.js?v=24";
 import { RetroAudio } from "./audio.js?v=23";
 import { IdleGuard } from "./idleGuard.js";
 import {
@@ -231,6 +231,81 @@ function decodeSaveCode(code) {
   return normalizeSave(parsed);
 }
 
+export function readGamepadSnapshot(gp) {
+  const empty = {
+    connected: false,
+    throttle: 0,
+    brake: 0,
+    steer: 0,
+    handbrakeOrBoost: false,
+    cycleCam: false,
+    lookBack: false,
+    pause: false,
+  };
+  if (!gp || !gp.connected) return empty;
+
+  const btnVal = (idx) => {
+    const b = gp.buttons && gp.buttons[idx];
+    if (!b) return 0;
+    if (typeof b.value === "number" && isFinite(b.value)) return Math.max(0, Math.min(1, b.value));
+    return b.pressed ? 1 : 0;
+  };
+  const btnPressed = (idx) => {
+    const b = gp.buttons && gp.buttons[idx];
+    return !!(b && (b.pressed || (typeof b.value === "number" && b.value > 0.5)));
+  };
+
+  // Trigger deadzone (0.03) with linear rescaling for R2 (7) and L2 (6)
+  const triggerDZ = 0.03;
+  const rawR2 = btnVal(7);
+  const rawL2 = btnVal(6);
+  const throttle = rawR2 > triggerDZ ? Math.min(1, (rawR2 - triggerDZ) / (1 - triggerDZ)) : 0;
+  const brake = rawL2 > triggerDZ ? Math.min(1, (rawL2 - triggerDZ) / (1 - triggerDZ)) : 0;
+
+  // Left stick X (axes[0]) with 0.08 deadzone; negated so Left = +1, Right = -1 (matching KeyA / KeyD)
+  const stickDZ = 0.08;
+  const rawAxisX = gp.axes && typeof gp.axes[0] === "number" && isFinite(gp.axes[0]) ? gp.axes[0] : 0;
+  let steer = 0;
+  if (Math.abs(rawAxisX) > stickDZ) {
+    const norm = Math.min(1, (Math.abs(rawAxisX) - stickDZ) / (1 - stickDZ));
+    // Gentle non-linear curve (blend of linear + slightly finer center precision)
+    const shaped = norm * 0.72 + norm * norm * 0.28;
+    steer = rawAxisX < 0 ? shaped : -shaped;
+  } else {
+    // D-pad Left (14) / Right (15) fallback when left stick is neutral
+    if (btnPressed(14)) steer += 1;
+    if (btnPressed(15)) steer -= 1;
+  }
+
+  return {
+    connected: true,
+    throttle,
+    brake,
+    steer,
+    handbrakeOrBoost: btnPressed(0) || btnPressed(1) || btnPressed(2),
+    cycleCam: btnPressed(3),
+    lookBack: btnPressed(4) || btnPressed(5) || btnPressed(13),
+    pause: btnPressed(9),
+  };
+}
+
+export function triggerGamepadRumble(gp, { duration = 110, weakMagnitude = 0.25, strongMagnitude = 0.15 } = {}) {
+  const actuator = gp && gp.vibrationActuator;
+  if (!actuator || typeof actuator.playEffect !== "function") return false;
+  try {
+    const res = actuator.playEffect("dual-rumble", {
+      startDelay: 0,
+      duration: Math.max(20, Math.min(500, Math.round(duration))),
+      weakMagnitude: Math.max(0, Math.min(1, weakMagnitude)),
+      strongMagnitude: Math.max(0, Math.min(1, strongMagnitude)),
+    });
+    if (res && typeof res.catch === "function") res.catch(() => {});
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 class PixelTurismoApp {
   constructor() {
     this.canvas = document.getElementById("gameCanvas");
@@ -279,6 +354,12 @@ class PixelTurismoApp {
       window.matchMedia("(pointer: coarse)").matches ||
       (navigator.maxTouchPoints || 0) > 0;
     this.touchState = { steer: 0, gas: false, brake: false, boost: false, lookBack: false };
+    this.gamepadIndex = null;
+    this.gamepadConnected = false;
+    this.gamepadState = readGamepadSnapshot(null);
+    this._prevGamepadButtons = { cycleCam: false, pause: false };
+    this._lastRumbleTime = 0;
+    this._gamepadToastTimer = null;
     this._wasLookingBack = false;
     this._lastTowerRender = 0;
     this._lastTowerPos = 0;
@@ -1022,6 +1103,22 @@ class PixelTurismoApp {
     window.addEventListener("blur", () => {
       this.keys = {};
       if (this.touchState) this.touchState.lookBack = false;
+    });
+    window.addEventListener("gamepadconnected", (e) => {
+      if (e.gamepad) this.gamepadIndex = e.gamepad.index;
+      this.gamepadConnected = true;
+      this._showGamepadToast("🎮 Controller Connected");
+    });
+    window.addEventListener("gamepaddisconnected", (e) => {
+      if (e.gamepad && e.gamepad.index === this.gamepadIndex) {
+        this.gamepadIndex = null;
+      }
+      const next = this._getActiveGamepad();
+      if (!next) {
+        this.gamepadConnected = false;
+        this.gamepadState = readGamepadSnapshot(null);
+        this._prevGamepadButtons = { cycleCam: false, pause: false };
+      }
     });
   }
 
@@ -1822,14 +1919,143 @@ class PixelTurismoApp {
     this._showScreen("RACING");
   }
 
+  _showGamepadToast(message) {
+    const el = document.getElementById("gamepad-toast");
+    if (!el) return;
+    el.textContent = message;
+    el.classList.remove("hidden");
+    el.classList.add("visible");
+    if (this._gamepadToastTimer) clearTimeout(this._gamepadToastTimer);
+    this._gamepadToastTimer = setTimeout(() => {
+      el.classList.remove("visible");
+      el.classList.add("hidden");
+      this._gamepadToastTimer = null;
+    }, 3200);
+  }
+
+  _getActiveGamepad() {
+    if (typeof navigator === "undefined" || typeof navigator.getGamepads !== "function") return null;
+    let pads;
+    try {
+      pads = navigator.getGamepads();
+    } catch (_) {
+      return null;
+    }
+    if (!pads) return null;
+    if (this.gamepadIndex !== null && pads[this.gamepadIndex] && pads[this.gamepadIndex].connected) {
+      return pads[this.gamepadIndex];
+    }
+    for (let i = 0; i < pads.length; i++) {
+      if (pads[i] && pads[i].connected) {
+        this.gamepadIndex = pads[i].index;
+        return pads[i];
+      }
+    }
+    return null;
+  }
+
+  _pollGamepad() {
+    const gp = this._getActiveGamepad();
+    if (!gp) {
+      if (this.gamepadConnected) {
+        this.gamepadConnected = false;
+        this.gamepadState = readGamepadSnapshot(null);
+        this._prevGamepadButtons = { cycleCam: false, pause: false };
+      }
+      return null;
+    }
+
+    if (!this.gamepadConnected) {
+      this.gamepadConnected = true;
+      this._showGamepadToast("🎮 Controller Connected");
+    }
+
+    const snap = readGamepadSnapshot(gp);
+    this.gamepadState = snap;
+
+    // Wake AudioContext on controller input if user starts driving via gamepad
+    if (snap.throttle > 0.05 || snap.brake > 0.05 || snap.handbrakeOrBoost || snap.cycleCam || snap.pause) {
+      this.audio?.ensureContext?.();
+    }
+
+    // Edge-triggered Options button -> Pause / Resume
+    if (snap.pause && !this._prevGamepadButtons.pause) {
+      if (this.state === "RACING") this._pauseRace();
+      else if (this.state === "PAUSED") this._resumeRace();
+    }
+
+    // Edge-triggered Triangle button -> Cycle Camera
+    if (snap.cycleCam && !this._prevGamepadButtons.cycleCam && this.state === "RACING") {
+      this._cycleCamera();
+    }
+
+    this._prevGamepadButtons.pause = snap.pause;
+    this._prevGamepadButtons.cycleCam = snap.cycleCam;
+    return gp;
+  }
+
+  _updateGamepadRumble(car, nowMs) {
+    if (!this.gamepadConnected || !car || this.state !== "RACING" || !this.raceStarted) return;
+    const gp = this._getActiveGamepad();
+    if (!gp) return;
+
+    const hit = car.pendingCollision || 0;
+    const absSpeed = Math.abs(car.speed || 0);
+    const speedFactor = Math.max(0.25, Math.min(1.0, absSpeed / 48));
+
+    // Hard wall or car collision bypasses the standard throttle window
+    if (hit > 0.12) {
+      this._lastRumbleTime = nowMs;
+      triggerGamepadRumble(gp, {
+        duration: 180,
+        strongMagnitude: Math.max(0.25, Math.min(0.92, hit * 0.85)),
+        weakMagnitude: Math.max(0.2, Math.min(0.75, hit * 0.65)),
+      });
+      return;
+    }
+
+    if (nowMs - this._lastRumbleTime < 125) return;
+
+    if (car.onKerb && absSpeed > 8) {
+      this._lastRumbleTime = nowMs;
+      triggerGamepadRumble(gp, {
+        duration: 110,
+        strongMagnitude: 0.16 * speedFactor,
+        weakMagnitude: 0.34 * speedFactor,
+      });
+    } else if ((car.onGravel || car.offRoad) && absSpeed > 6) {
+      this._lastRumbleTime = nowMs;
+      triggerGamepadRumble(gp, {
+        duration: 120,
+        strongMagnitude: 0.24 * speedFactor,
+        weakMagnitude: 0.30 * speedFactor,
+      });
+    } else if (
+      (car.wheelspin || 0) > 0.22 ||
+      (car.slipRatio || 0) > 0.32 ||
+      (car.braking && (car.brakeLevel || 0) > 0.88 && absSpeed > 18)
+    ) {
+      this._lastRumbleTime = nowMs;
+      const intensity = Math.max(car.wheelspin || 0, (car.slipRatio || 0) * 0.7, car.braking ? 0.45 : 0);
+      triggerGamepadRumble(gp, {
+        duration: 100,
+        strongMagnitude: Math.min(0.22, 0.08 + intensity * 0.14),
+        weakMagnitude: Math.min(0.42, 0.16 + intensity * 0.26),
+      });
+    }
+  }
+
   _readPlayerInput() {
-    const throttle = this.keys["KeyW"] || this.keys["ArrowUp"] || this.touchState.gas ? 1 : 0;
-    const brake = this.keys["KeyS"] || this.keys["ArrowDown"] || this.touchState.brake ? 1 : 0;
-    let steer = this.touchState.steer || 0;
+    const gp = this.gamepadState;
+    const keyOrTouchThrottle = this.keys["KeyW"] || this.keys["ArrowUp"] || this.touchState.gas ? 1 : 0;
+    const keyOrTouchBrake = this.keys["KeyS"] || this.keys["ArrowDown"] || this.touchState.brake ? 1 : 0;
+    const throttle = Math.max(keyOrTouchThrottle, gp.throttle || 0);
+    const brake = Math.max(keyOrTouchBrake, gp.brake || 0);
+    let steer = (this.touchState.steer || 0) + (gp.steer || 0);
     if (this.keys["KeyA"] || this.keys["ArrowLeft"]) steer += 1;
     if (this.keys["KeyD"] || this.keys["ArrowRight"]) steer -= 1;
     steer = Math.max(-1, Math.min(1, steer * this.steerSensitivity));
-    const space = !!(this.keys["Space"] || this.touchState.boost);
+    const space = !!(this.keys["Space"] || this.touchState.boost || gp.handbrakeOrBoost);
     return {
       throttle,
       brake,
@@ -1874,6 +2100,9 @@ class PixelTurismoApp {
     }
     const dt = Math.min(0.04, Math.max(0.001, (now - this.lastFrameTime) / 1000));
     this.lastFrameTime = now;
+
+    // Poll PlayStation / standard Gamepad every frame (also allows Options to resume when paused)
+    this._pollGamepad();
 
     if (this.state === "TITLE") {
       this._updateAndRenderTitle(dt);
@@ -2086,6 +2315,7 @@ class PixelTurismoApp {
       }
     }
 
+    this._updateGamepadRumble(this.playerCar, performance.now());
     this.audio.updateEngine(this.playerCar);
     this._updateHUD();
   }
@@ -3072,7 +3302,10 @@ class PixelTurismoApp {
     const p = this.playerCar;
     const fwd = [Math.sin(p.heading), 0, Math.cos(p.heading)];
     const sSample = this.trackInstance.spline.sampleAtS(p.trackS);
-    const lookingBack = !isFinishCinema && this.state === "RACING" && !!(this.keys["KeyQ"] || this.touchState.lookBack);
+    const lookingBack =
+      !isFinishCinema &&
+      this.state === "RACING" &&
+      !!(this.keys["KeyQ"] || this.touchState.lookBack || this.gamepadState?.lookBack);
     const hoodMount = this._getHoodCamMount(p.def);
 
     let desiredEye, desiredTarget, fov = 62;
@@ -3598,7 +3831,7 @@ class PixelTurismoApp {
     };
 
     const thr = Math.max(0, Math.min(1, car.throttleInput || 0));
-    const brk = Math.max(0, Math.min(1, car.brakeInput || car.brakeLevel || 0));
+    const brk = Math.max(0, Math.min(1, (car.brakeInput || 0) > 0 ? car.brakeInput : (car.brakeLevel || 0)));
     drawBar(26, "GAS", `${Math.round(thr * 100)}%`, thr, "#35e67a", "#2b7a4f");
     drawBar(68, "BRK", `${Math.round(brk * 100)}%`, brk, "#ff4250", "#8a2d37");
 
