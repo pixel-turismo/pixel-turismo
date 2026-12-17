@@ -420,14 +420,22 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
   const downforceGrip = (phys.downforce + extraDownforce) * Math.min(1.45, (vFwd * vFwd) / 4400);
   const totalGrip = gripBase + downforceGrip;
 
-  // Per-drivetrain & per-car handling character (FR / 4WD / MR / RR / F1)
+  // Per-drivetrain & per-car handling character (FF / FR / 4WD / MR / RR / F1)
   const df = phys.driftFactor ?? 0.90;
   const turnInBias = phys.turnInBias ?? 1.05;
   const oversteerBias = phys.oversteerBias ?? 0.08;
+  const isOpenWheel = !!(car.def.isOpenWheel || car.def.isF12026);
   let trailBite = turnInBias;
   if (car.braking) {
-    // Trail-braking loads front tires: MR/RR rotate eagerly, 4WD stays composed
+    // Trail-braking loads front tires: MR/RR/FF rotate eagerly, 4WD stays composed
     trailBite *= car.brakeLevel < 0.72 ? (1.10 + (1 - df) * 0.14) : 0.88;
+  } else if (car.def.drivetrain === "FF") {
+    // Authentic FF dynamics: lift-off tuck-in oversteer on coasting, mild power-on understeer at full throttle
+    if (throttle < 0.15 && Math.abs(steerIn) > 0.22 && vFwd > 14) {
+      trailBite *= 1.11;
+    } else if (throttle > 0.72 && Math.abs(steerIn) > 0.2) {
+      trailBite *= 0.88;
+    }
   } else if (throttle > 0.72 && Math.abs(steerIn) > 0.18) {
     if (car.def.drivetrain === "4WD") {
       // 4WD pulls cleanly out of corners with mild on-power understeer stability
@@ -440,11 +448,12 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
 
   const dirSign = vFwd >= -0.2 ? 1 : -1;
   const turnAuthority = Math.min(1, Math.abs(vFwd) / 5.5);
-  const canDrift = handbrake && !car.def.isF12026 && Math.abs(vFwd) > 7;
+  const canDrift = handbrake && !isOpenWheel && Math.abs(vFwd) > 7;
   const powerOversteer =
     !canDrift &&
-    !car.def.isF12026 &&
+    !isOpenWheel &&
     car.def.drivetrain !== "4WD" &&
+    car.def.drivetrain !== "FF" &&
     throttle > 0.82 &&
     Math.abs(steerIn) > 0.48 &&
     oversteerBias > 0.15 &&

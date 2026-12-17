@@ -4,12 +4,18 @@ import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=15";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,
+  UPGRADE_STAGE_NAMES,
   buildCarMeshes,
+  calcCarPP,
   defaultUpgrades,
+  getPPBadgeTier,
   getTunedCarStats,
   getUpgradeCost,
+  getUpgradeStageCost,
+  isUpgradeOwned,
+  normalizeCarUpgrades,
   pickRandomDrivers,
-} from "./cars.js?v=20";
+} from "./cars.js?v=23";
 import {
   CarEntity,
   computeAIInput,
@@ -17,8 +23,8 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=19";
-import { RetroAudio } from "./audio.js?v=18";
+} from "./physics.js?v=23";
+import { RetroAudio } from "./audio.js?v=23";
 import { IdleGuard } from "./idleGuard.js";
 import {
   LICENSE_TIERS,
@@ -142,12 +148,7 @@ function normalizeSave(raw) {
   if (raw.upgrades && typeof raw.upgrades === "object") {
     for (const [id, u] of Object.entries(raw.upgrades)) {
       if (u && typeof u === "object") {
-        upgrades[id] = {
-          engine: Math.max(1, Math.min(5, Number(u.engine) || 1)),
-          drivetrain: Math.max(1, Math.min(5, Number(u.drivetrain) || 1)),
-          brakes: Math.max(1, Math.min(5, Number(u.brakes) || 1)),
-          tires: Math.max(1, Math.min(5, Number(u.tires) || 1)),
-        };
+        upgrades[id] = normalizeCarUpgrades(u);
       }
     }
   }
@@ -251,6 +252,8 @@ class PixelTurismoApp {
     const savedCarIdx = CAR_DEFS.findIndex((c) => c.id === this.save.lastCarId);
     this.selectedCarIdx = savedCarIdx >= 0 ? savedCarIdx : 2; // Default Supra A80 (0 Cr starter)
     this.selectedColorIdx = this.save.lastColorIdx || 0;
+    this.garageSort = "id"; // id | pp_desc | pp_asc
+    this.pendingTuneAction = null;
     this.selectedTrackIdx = 0; // Monza (Starter Track)
     this.lapCount = 3;
     this.aiDifficulty = 1.03;
@@ -264,7 +267,7 @@ class PixelTurismoApp {
     this.turntableDragging = false;
     this.lastDragX = 0;
     this.titleShowcaseTimer = 0;
-    this.titleShowcaseCars = ["ae86_trueno", "r34_gtr", "f1_2026_proto", "toyota_gt_one", "mclaren_f1_lm"]
+    this.titleShowcaseCars = ["mclaren_mp4_4", "mazda_787b", "ferrari_f8", "ae86_trueno", "ferrari_f2007", "f1_2026_proto"]
       .map((id) => CAR_DEFS.findIndex((c) => c.id === id))
       .filter((i) => i >= 0);
     this.titleShowcasePos = 0;
@@ -381,6 +384,9 @@ class PixelTurismoApp {
     else if (name === "MISSION_BRIEFING") {
       document.getElementById("screen-missions").classList.add("active");
       document.getElementById("screen-mission-briefing").classList.add("active");
+    } else if (name === "TUNE_CONFIRM") {
+      document.getElementById("screen-garage").classList.add("active");
+      document.getElementById("screen-tune-confirm").classList.add("active");
     } else if (name === "SETTINGS") document.getElementById("screen-settings").classList.add("active");
     else if (name === "FINISH_CINEMA") {
       if (cinema) cinema.classList.remove("hidden");
@@ -671,6 +677,24 @@ class PixelTurismoApp {
     document.getElementById("btn-garage-back").onclick = () => {
       this.state = "TITLE";
       this._showScreen("TITLE");
+    };
+
+    document.querySelectorAll(".sort-btn").forEach((btn) => {
+      btn.onclick = () => {
+        this.garageSort = btn.dataset.sort || "id";
+        document.querySelectorAll(".sort-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        this._populateGarage();
+      };
+    });
+
+    document.getElementById("btn-tune-cancel").onclick = () => {
+      this.pendingTuneAction = null;
+      this.state = "GARAGE";
+      this._showScreen("GARAGE");
+    };
+
+    document.getElementById("btn-tune-confirm").onclick = () => {
+      this._applyPendingTune();
     };
 
     document.getElementById("btn-buy-car").onclick = () => {
@@ -983,6 +1007,12 @@ class PixelTurismoApp {
           this.state = "MISSIONS";
           this._showScreen("MISSIONS");
         }
+      } else if (this.state === "TUNE_CONFIRM") {
+        if (e.code === "Escape" && !e.repeat) {
+          this.pendingTuneAction = null;
+          this.state = "GARAGE";
+          this._showScreen("GARAGE");
+        }
       }
       this.keys[e.code] = true;
     });
@@ -998,26 +1028,39 @@ class PixelTurismoApp {
   _populateGarage() {
     const list = document.getElementById("car-list");
     list.innerHTML = "";
-    CAR_DEFS.forEach((car, idx) => {
+    const entries = CAR_DEFS.map((car, idx) => {
       const unlocked = this.save.unlockedCars.includes(car.id);
       const tuned = getTunedCarStats(car, this.save.upgrades[car.id]);
+      return { car, idx, unlocked, tuned };
+    });
+    if (this.garageSort === "pp_desc") {
+      entries.sort((a, b) => b.tuned.pp - a.tuned.pp || a.idx - b.idx);
+    } else if (this.garageSort === "pp_asc") {
+      entries.sort((a, b) => a.tuned.pp - b.tuned.pp || a.idx - b.idx);
+    }
+
+    entries.forEach(({ car, idx, unlocked, tuned }) => {
+      const ppTier = getPPBadgeTier(tuned.pp);
       const item = document.createElement("div");
       item.className =
         "car-item" +
-        (car.isF12026 ? " f1-special" : "") +
+        (car.isF12026 || car.isOpenWheel ? " f1-special" : "") +
         (!unlocked ? " locked" : "");
-      item.dataset.idx = idx;
+      item.dataset.idx = String(idx);
       const tagTxt = unlocked
         ? car.isF12026
           ? "2026 F1"
           : car.drivetrain
         : `🔒 ${car.price.toLocaleString()} Cr`;
       item.innerHTML = `
-        <div>
+        <div style="min-width:0;">
           <div class="car-item-title">#${String(idx + 1).padStart(2, "0")} ${car.zhName}</div>
           <div class="car-item-sub">${car.name} · ${tuned.actualPS} PS</div>
         </div>
-        <span class="car-item-tag${!unlocked ? " locked" : ""}">${tagTxt}</span>
+        <div class="car-item-right">
+          <span class="pp-badge ${ppTier.cls}">PP ${tuned.pp.toFixed(2)}</span>
+          <span class="car-item-tag${!unlocked ? " locked" : ""}">${tagTxt}</span>
+        </div>
       `;
       item.onclick = () => {
         this.selectedCarIdx = idx;
@@ -1038,22 +1081,29 @@ class PixelTurismoApp {
     document.getElementById("credits-display").textContent = `CR ${this.save.credits.toLocaleString()}`;
     const car = CAR_DEFS[this.selectedCarIdx];
     const unlocked = this.save.unlockedCars.includes(car.id);
-    const upgrades = { ...defaultUpgrades(), ...(this.save.upgrades[car.id] || {}) };
+    const upgrades = normalizeCarUpgrades(this.save.upgrades[car.id]);
     const tuned = getTunedCarStats(car, upgrades);
+    const ppTier = getPPBadgeTier(tuned.pp);
 
-    document.querySelectorAll(".car-item").forEach((el, i) => {
-      el.classList.toggle("selected", i === this.selectedCarIdx);
+    document.querySelectorAll(".car-item").forEach((el) => {
+      el.classList.toggle("selected", Number(el.dataset.idx) === this.selectedCarIdx);
     });
 
     document.getElementById("spec-category").textContent = `${car.origin} // ${car.category}`;
     document.getElementById("spec-year").textContent = car.year;
+    const specPP = document.getElementById("spec-pp-badge");
+    if (specPP) {
+      specPP.className = `pp-badge ${ppTier.cls}`;
+      specPP.textContent = `PP ${tuned.pp.toFixed(2)}`;
+    }
     document.getElementById("spec-zh-name").textContent = car.zhName;
     document.getElementById("spec-en-name").textContent = car.name;
     document.getElementById("spec-desc").textContent = car.description;
 
     document.getElementById("stat-hp").textContent =
       tuned.actualPS > car.actualHP ? `${tuned.actualPS} PS (+${tuned.actualPS - car.actualHP})` : `${car.actualHP} PS`;
-    document.getElementById("stat-weight").textContent = `${car.weightKg} kg`;
+    document.getElementById("stat-weight").textContent =
+      tuned.weightKg < car.weightKg ? `${tuned.weightKg} kg (-${car.weightKg - tuned.weightKg})` : `${car.weightKg} kg`;
     document.getElementById("stat-drive").textContent = car.drivetrain;
     document.getElementById("stat-top").textContent =
       tuned.topSpeedKmh > car.topSpeedKmh ? `${tuned.topSpeedKmh} km/h (+${tuned.topSpeedKmh - car.topSpeedKmh})` : `${car.topSpeedKmh} km/h`;
@@ -1062,7 +1112,7 @@ class PixelTurismoApp {
     document.getElementById("bar-speed").style.width = `${Math.min(100, (tuned.topSpeedKmh / 435) * 100)}%`;
     document.getElementById("bar-brake").style.width = `${Math.min(100, (tuned.physics.brakePower / 76) * 100)}%`;
     document.getElementById("bar-grip").style.width = `${Math.min(100, (tuned.physics.grip / 2.15) * 100)}%`;
-    document.getElementById("bar-aero").style.width = `${Math.min(100, (car.physics.downforce / 1.35) * 100)}%`;
+    document.getElementById("bar-aero").style.width = `${Math.min(100, (car.physics.downforce / 1.38) * 100)}%`;
 
     document.getElementById("f1-2026-note").classList.toggle("hidden", !car.isF12026);
 
@@ -1085,13 +1135,13 @@ class PixelTurismoApp {
     });
     document.getElementById("color-name").textContent = car.colors[this.selectedColorIdx % car.colors.length].name;
 
-    // Tuning Panel & Buy / Select Buttons
+    // Tuning Panel (Owned vs Equipped + Confirmation Modal) & Buy / Select Buttons
     const tuningEl = document.getElementById("tuning-panel");
     const buyBtn = document.getElementById("btn-buy-car");
     const nextBtn = document.getElementById("btn-select-car-next");
 
     if (!unlocked) {
-      tuningEl.innerHTML = `<div class="tuning-title">🔒 購買解鎖後即可進行 4 項性能改裝 (倍率 ${car.tuneMult || 1}×)</div>`;
+      tuningEl.innerHTML = `<div class="tuning-title">🔒 購買解鎖後即可自由購買／裝拆 4 項性能改裝 (倍率 ${car.tuneMult || 1}×)</div>`;
       buyBtn.classList.remove("hidden");
       nextBtn.classList.add("hidden");
       const canAfford = this.save.credits >= car.price;
@@ -1102,43 +1152,179 @@ class PixelTurismoApp {
     } else {
       buyBtn.classList.add("hidden");
       nextBtn.classList.remove("hidden");
-      tuningEl.innerHTML = `<div class="tuning-title">🔧 性能改裝 TUNING (倍率 ${car.tuneMult || 1}×)</div>`;
+      tuningEl.innerHTML = `<div class="tuning-title">🔧 性能改裝 TUNING · 已購零件可免費自由裝拆 (${car.tuneMult || 1}×)</div>`;
       UPGRADE_PARTS.forEach((part) => {
-        const lv = upgrades[part.key];
-        const cost = getUpgradeCost(car, lv);
-        const row = document.createElement("div");
-        row.className = "tune-row";
+        const eqLv = upgrades.equipped[part.key];
+        const card = document.createElement("div");
+        card.className = "tune-card";
 
-        let pipsHtml = "";
-        for (let i = 1; i <= 5; i++) {
-          pipsHtml += `<span class="tune-pip${i <= lv ? " on" : ""}"></span>`;
-        }
-        const canBuy = lv < 5 && this.save.credits >= cost;
-        row.innerHTML = `
-          <div class="tune-name">${part.label} <small>(${part.hint} Lv.${lv})</small></div>
-          <div class="tune-pips">${pipsHtml}</div>
-          <button class="tune-btn"${lv >= 5 || !canBuy ? " disabled" : ""}>
-            ${lv >= 5 ? "MAX Lv.5" : `Lv.${lv + 1} · ${cost.toLocaleString()}`}
-          </button>
+        const head = document.createElement("div");
+        head.className = "tune-card-head";
+        head.innerHTML = `
+          <div class="tune-name">${part.label} <small>(${part.hint})</small></div>
+          <div style="display:flex;align-items:center;gap:5px;">
+            <span class="tune-status-pill${eqLv > 1 ? " equipped" : ""}">${eqLv > 1 ? `★ Lv.${eqLv} 裝備中` : "原廠 Lv.1"}</span>
+            ${eqLv > 1 ? `<button class="tune-unequip-btn" type="button">拆卸</button>` : ""}
+          </div>
         `;
-        const btn = row.querySelector(".tune-btn");
-        btn.onclick = () => {
-          if (lv >= 5 || this.save.credits < cost) return;
-          this.save.credits -= cost;
-          if (!this.save.upgrades[car.id]) this.save.upgrades[car.id] = defaultUpgrades();
-          this.save.upgrades[car.id][part.key] = lv + 1;
-          writeSave(this.save);
-          this.audio.playBeep(760, 0.14);
-          this._populateGarage();
-        };
-        tuningEl.appendChild(row);
+        const unequipBtn = head.querySelector(".tune-unequip-btn");
+        if (unequipBtn) {
+          unequipBtn.onclick = () => this._openTuneConfirm(car, part, 1, "unequip");
+        }
+        card.appendChild(head);
+
+        const stagesRow = document.createElement("div");
+        stagesRow.className = "tune-stages";
+        for (let lv = 2; lv <= 5; lv++) {
+          const owned = isUpgradeOwned(upgrades, part.key, lv);
+          const isEq = eqLv === lv;
+          const cost = getUpgradeStageCost(car, lv);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          if (isEq) {
+            btn.className = "tune-stage-btn state-equipped";
+            btn.innerHTML = `★ Lv.${lv}<small>裝備中</small>`;
+            btn.onclick = () => this._openTuneConfirm(car, part, 1, "unequip");
+          } else if (owned) {
+            btn.className = "tune-stage-btn state-owned";
+            btn.innerHTML = `✓ Lv.${lv}<small>裝備</small>`;
+            btn.onclick = () => this._openTuneConfirm(car, part, lv, "equip");
+          } else {
+            btn.className = "tune-stage-btn state-locked";
+            const kCost = cost >= 1000 ? `${Math.round(cost / 100) / 10}k` : String(cost);
+            btn.innerHTML = `Lv.${lv}<small>${kCost} Cr</small>`;
+            btn.onclick = () => this._openTuneConfirm(car, part, lv, "buy");
+          }
+          stagesRow.appendChild(btn);
+        }
+        card.appendChild(stagesRow);
+        tuningEl.appendChild(card);
       });
     }
   }
 
+  _openTuneConfirm(car, part, targetLv, action) {
+    const curUpgrades = normalizeCarUpgrades(this.save.upgrades[car.id]);
+    const nextUpgrades = normalizeCarUpgrades(curUpgrades);
+    nextUpgrades.equipped[part.key] = targetLv;
+    nextUpgrades[part.key] = targetLv;
+    if (action === "buy" && !nextUpgrades.owned[part.key].includes(targetLv)) {
+      nextUpgrades.owned[part.key].push(targetLv);
+      nextUpgrades.owned[part.key].sort((a, b) => a - b);
+    }
+
+    const before = getTunedCarStats(car, curUpgrades);
+    const after = getTunedCarStats(car, nextUpgrades);
+    const cost = action === "buy" ? getUpgradeStageCost(car, targetLv) : 0;
+    const canAfford = this.save.credits >= cost;
+
+    this.pendingTuneAction = { carId: car.id, partKey: part.key, targetLv, action, cost };
+
+    const badge = document.getElementById("tc-action-badge");
+    badge.className = "tc-action-badge" + (action === "equip" ? " action-equip" : action === "unequip" ? " action-unequip" : "");
+    badge.textContent = action === "buy" ? "🛒 購買並裝備" : action === "equip" ? "🔧 裝備已購零件" : "↺ 拆卸還原原廠";
+    document.getElementById("tc-car-name").textContent = car.zhName;
+
+    const fromLv = curUpgrades.equipped[part.key];
+    document.getElementById("tc-part-title").textContent =
+      action === "unequip"
+        ? `${part.label} — 拆卸 Lv.${fromLv} → 原廠 Lv.1`
+        : `${part.label} — Lv.${targetLv} ${UPGRADE_STAGE_NAMES[targetLv] || ""}`;
+
+    const ppDelta = after.pp - before.pp;
+    const ppCls = ppDelta > 0.005 ? "diff-up" : ppDelta < -0.005 ? "diff-down" : "diff-flat";
+    const ppSign = ppDelta > 0 ? "+" : "";
+    const bTier = getPPBadgeTier(before.pp);
+    const aTier = getPPBadgeTier(after.pp);
+    document.getElementById("tc-pp-diff").innerHTML = `
+      <span class="pp-badge ${bTier.cls}">PP ${before.pp.toFixed(2)}</span>
+      <span>→</span>
+      <span class="pp-badge ${aTier.cls}">PP ${after.pp.toFixed(2)}</span>
+      <span class="${ppCls}">(${ppSign}${ppDelta.toFixed(2)})</span>
+    `;
+
+    const fmtRow = (label, v0, v1, unit = "", invertGood = false, decimals = 0) => {
+      const d = v1 - v0;
+      const good = invertGood ? d < -0.001 : d > 0.001;
+      const bad = invertGood ? d > 0.001 : d < -0.001;
+      const cls = good ? "diff-up" : bad ? "diff-down" : "diff-flat";
+      const s0 = decimals > 0 ? v0.toFixed(decimals) : Math.round(v0);
+      const s1 = decimals > 0 ? v1.toFixed(decimals) : Math.round(v1);
+      const sd = Math.abs(d) > 0.001 ? ` (${d > 0 ? "+" : ""}${decimals > 0 ? d.toFixed(decimals) : Math.round(d)})` : "";
+      return `<div class="rb-row"><span>${label}</span><b>${s0}${unit} → <span class="${cls}">${s1}${unit}${sd}</span></b></div>`;
+    };
+
+    document.getElementById("tc-stats-diff").innerHTML = [
+      fmtRow("馬力 POWER", before.actualPS, after.actualPS, " PS"),
+      fmtRow("車重 WEIGHT", before.weightKg, after.weightKg, " kg", true),
+      fmtRow("極速 TOP SPEED", before.topSpeedKmh, after.topSpeedKmh, " km/h"),
+      fmtRow("加速力 ACCEL", before.physics.accel, after.physics.accel, "", false, 1),
+      fmtRow("制動力 BRAKE", before.physics.brakePower, after.physics.brakePower, "", false, 1),
+      fmtRow("抓地力 GRIP", before.physics.grip, after.physics.grip, "", false, 2),
+    ].join("");
+
+    const costBox = document.getElementById("tc-cost-box");
+    const errEl = document.getElementById("tc-error-msg");
+    const confirmBtn = document.getElementById("btn-tune-confirm");
+
+    if (action === "buy") {
+      const rem = this.save.credits - cost;
+      costBox.innerHTML = `
+        <div class="tc-cost-row"><span>購買費用 COST</span><b>${cost.toLocaleString()} Cr</b></div>
+        <div class="tc-cost-row"><span>目前積分 CURRENT</span><b>${this.save.credits.toLocaleString()} Cr</b></div>
+        <div class="tc-cost-row${!canAfford ? " short" : ""}"><span>交易後餘額 AFTER</span><b>${canAfford ? `${rem.toLocaleString()} Cr` : `不足 ${Math.abs(rem).toLocaleString()} Cr`}</b></div>
+      `;
+      confirmBtn.disabled = !canAfford;
+      confirmBtn.textContent = canAfford ? "✔ 確認購買並裝備" : "🔒 餘額不足";
+      if (!canAfford) {
+        errEl.classList.remove("hidden");
+        errEl.textContent = `積分不足！需要 ${cost.toLocaleString()} Cr，目前僅有 ${this.save.credits.toLocaleString()} Cr。`;
+      } else {
+        errEl.classList.add("hidden");
+      }
+    } else {
+      costBox.innerHTML = `
+        <div class="tc-cost-row"><span>費用 COST</span><b style="color:#5ef59b;">0 Cr（已擁有零件 · 免費裝拆）</b></div>
+        <div class="tc-cost-row"><span>備註 NOTE</span><b>${action === "unequip" ? "拆卸後零件仍永久保留，隨時可免費重裝" : "立即套用至車輛物理與 PP 評分"}</b></div>
+      `;
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = action === "unequip" ? "✔ 確認拆卸還原" : "✔ 確認裝備零件";
+      errEl.classList.add("hidden");
+    }
+
+    this.state = "TUNE_CONFIRM";
+    this._showScreen("TUNE_CONFIRM");
+  }
+
+  _applyPendingTune() {
+    const act = this.pendingTuneAction;
+    if (!act) return;
+    if (act.action === "buy" && this.save.credits < act.cost) return;
+
+    const upg = normalizeCarUpgrades(this.save.upgrades[act.carId]);
+    if (act.action === "buy") {
+      this.save.credits -= act.cost;
+      if (!upg.owned[act.partKey].includes(act.targetLv)) {
+        upg.owned[act.partKey].push(act.targetLv);
+        upg.owned[act.partKey].sort((a, b) => a - b);
+      }
+    }
+    upg.equipped[act.partKey] = act.targetLv;
+    upg[act.partKey] = act.targetLv;
+    this.save.upgrades[act.carId] = upg;
+    writeSave(this.save);
+
+    this.pendingTuneAction = null;
+    this.audio.playBeep(act.action === "unequip" ? 540 : 780, 0.14);
+    this.state = "GARAGE";
+    this._populateGarage();
+    this._showScreen("GARAGE");
+  }
+
   _populateTracks() {
     const car = CAR_DEFS[this.selectedCarIdx];
-    document.getElementById("selected-car-pill").textContent = `🚗 ${car.zhName}`;
+    const tuned = getTunedCarStats(car, this.save.upgrades[car.id]);
+    document.getElementById("selected-car-pill").textContent = `🚗 ${car.zhName} · PP ${tuned.pp.toFixed(2)}`;
     const isTT = this.raceMode === "TIME_TRIAL";
     document.getElementById("laps-group").classList.toggle("hidden", isTT);
     document.getElementById("diff-group").classList.toggle("hidden", isTT);
@@ -1397,6 +1583,9 @@ class PixelTurismoApp {
       const drivers = pickRandomDrivers(pool.length);
       pool.forEach((opp, slot) => {
         const ai = new CarEntity(CAR_DEFS[opp.carIdx], opp.colorIdx, false, slot);
+        if (this.sameCarMode) {
+          ai.tunedPhysics = playerCar.tunedPhysics;
+        }
         ai.driver = drivers[slot] || null;
         ai.aiTier = this.aiTier || "PRO";
         ai.aiSkill = this.aiDifficulty + (this.aiCount - 1 - slot) * 0.008;
@@ -1569,24 +1758,31 @@ class PixelTurismoApp {
       return list;
     }
 
-    const playerPower = CAR_DEFS[playerIdx].physics.topSpeedMs;
+    const playerCarDef = CAR_DEFS[playerIdx];
+    const playerPP = calcCarPP(playerCarDef, this.save.upgrades[playerCarDef.id]);
     const candidates = CAR_DEFS.map((c, idx) => ({
       idx,
-      diff: Math.abs(c.physics.topSpeedMs - playerPower),
+      pp: calcCarPP(c, null),
+      diff: Math.abs(calcCarPP(c, null) - playerPP),
     }))
       .filter((x) => x.idx !== playerIdx)
       .sort((a, b) => a.diff - b.diff);
 
-    const chosen = candidates.slice(0, count).map((x) => ({
+    // Prefer cars within ±110 PP of the player's current PP, filling from closest overall if needed
+    const closePool = candidates.filter((x) => x.diff <= 110);
+    const working = closePool.length >= count ? [...closePool] : candidates.slice(0, Math.max(count + 2, count));
+    // Lightly shuffle within the close PP pool for varied grids while staying balanced
+    for (let i = Math.min(working.length - 1, count + 3); i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = working[i];
+      working[i] = working[j];
+      working[j] = tmp;
+    }
+
+    return working.slice(0, count).map((x) => ({
       carIdx: x.idx,
       colorIdx: Math.floor(Math.random() * CAR_DEFS[x.idx].colors.length),
     }));
-    // Ensure 2026 F1 Prototype appears as boss rival only when player drives top-tier hyper/Le Mans cars
-    const f1Idx = CAR_DEFS.findIndex((c) => c.id === "f1_2026_proto");
-    if (count >= 3 && f1Idx >= 0 && playerPower >= 85 && playerIdx !== f1Idx && !chosen.some((c) => c.carIdx === f1Idx)) {
-      chosen[0] = { carIdx: f1Idx, colorIdx: 0 };
-    }
-    return chosen;
   }
 
   _cycleCamera() {
@@ -1683,6 +1879,7 @@ class PixelTurismoApp {
       this._updateAndRenderTitle(dt);
     } else if (
       this.state === "GARAGE" ||
+      this.state === "TUNE_CONFIRM" ||
       this.state === "TRACKS" ||
       this.state === "SETTINGS" ||
       this.state === "LICENSE" ||
@@ -2805,10 +3002,11 @@ class PixelTurismoApp {
   }
 
   _getHoodCamMount(carDef) {
-    if (carDef.isF12026) return { y: 0.98, z: 0.72, roofY: 1.05 };
+    if (carDef.isF12026 || carDef.isOpenWheel) return { y: 0.96, z: 0.72, roofY: 1.04 };
     switch (carDef.bodyStyle) {
       case "lemans_gt1":
       case "lemans_classic":
+      case "xj220":
         return { y: 1.02, z: 0.68, roofY: 1.32 };
       case "wedge_mr":
       case "wedge_extreme":
@@ -2817,7 +3015,12 @@ class PixelTurismoApp {
       case "viper":
         return { y: 1.18, z: 0.42, roofY: 1.46 };
       case "rally_sedan":
-        return { y: 1.28, z: 0.62, roofY: 1.62 };
+      case "hot_hatch":
+        return { y: 1.28, z: 0.62, roofY: 1.60 };
+      case "boxy_coupe":
+        return { y: 1.24, z: 0.62, roofY: 1.54 };
+      case "roadster_na":
+        return { y: 1.12, z: 0.56, roofY: 1.32 };
       case "ae86_hatch":
         // Clear of raised pop-up headlights (top y~0.85, z~1.75) & windshield
         return { y: 1.20, z: 0.62, roofY: 1.50 };
@@ -2846,6 +3049,20 @@ class PixelTurismoApp {
       ford_gt40: "GT40 MkII",
       toyota_gt_one: "GT-ONE",
       f1_2026_proto: "APEX-26",
+      mazda_mx5_na: "MX-5 NA",
+      honda_civic_ek9: "CIVIC EK9",
+      lancia_delta_hf: "DELTA HF",
+      bmw_m3_e30: "M3 E30",
+      nissan_silvia_s15: "SILVIA S15",
+      jaguar_xj220: "XJ220",
+      pagani_zonda_c12: "ZONDA C12",
+      ferrari_f8: "F8 TRIBUTO",
+      mercedes_clk_gtr: "CLK GTR",
+      mazda_787b: "787B",
+      mclaren_mp4_4: "MP4/4",
+      williams_fw14b: "FW14B",
+      brawn_bgp001: "BGP 001",
+      ferrari_f2007: "F2007",
     };
     return map[carDef.id] || carDef.name.slice(0, 9).toUpperCase();
   }

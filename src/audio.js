@@ -180,6 +180,12 @@ export class RetroAudio {
     switch (engineType) {
       case "f1_2026":
         return { baseFreq: 54, span: 2.95, h2: 1.5, h3: 2.0, sub: 0.34, metal: 0.1, cutMin: 270, cutSpan: 680, q: 1.5 };
+      case "f1_v10":
+        return { baseFreq: 56, span: 2.95, h2: 1.5, h3: 2.0, sub: 0.32, metal: 0.11, cutMin: 275, cutSpan: 675, q: 1.55 };
+      case "f1_v8":
+        return { baseFreq: 55, span: 2.95, h2: 1.5, h3: 2.0, sub: 0.34, metal: 0.10, cutMin: 270, cutSpan: 670, q: 1.5 };
+      case "rotary_4":
+        return { baseFreq: 52, span: 2.95, h2: 1.33, h3: 2.0, sub: 0.36, metal: 0.10, cutMin: 270, cutSpan: 680, q: 1.5 };
       case "rotary":
         return { baseFreq: 50, span: 2.9, h2: 1.33, h3: 2.0, sub: 0.38, metal: 0.08, cutMin: 260, cutSpan: 660, q: 1.4 };
       case "flat6_na":

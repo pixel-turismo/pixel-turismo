@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=17" />
+  <link rel="stylesheet" href="style.css?v=18" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -29,7 +29,7 @@
             <span class="gt-sub">GT-98 // F1 &amp; LEGENDS EDITION</span>
           </h1>
         </div>
-        <p class="gt-tagline">THE REAL RETRO 3D DRIVING SIMULATOR — 5 F1 CIRCUITS · 16 ICONIC CARS · 2026 F1 PROTOTYPE</p>
+        <p class="gt-tagline">THE REAL RETRO 3D DRIVING SIMULATOR — 5 F1 CIRCUITS · 30 ICONIC CARS · GT7 PP TUNING</p>
       </div>
 
       <div class="title-menu">
@@ -37,7 +37,7 @@
         <button id="btn-time-trial" class="gt-btn">⏱ TIME TRIAL / 單圈計時挑戰</button>
         <button id="btn-missions" class="gt-btn">🎯 MISSIONS / 任務挑戰 (36 關)</button>
         <button id="btn-license-center" class="gt-btn">🎓 LICENSE CENTER / 考車牌執照中心</button>
-        <button id="btn-garage" class="gt-btn">🚗 GARAGE / 16 輛名車圖鑑</button>
+        <button id="btn-garage" class="gt-btn">🚗 GARAGE / 30 輛名車圖鑑</button>
         <button id="btn-settings" class="gt-btn">⚙ SETTINGS / 系統與賽道輔助設定</button>
         <button id="btn-title-save" class="gt-btn">💾 SAVE DATA / 存檔管理與備份</button>
       </div>
@@ -61,7 +61,7 @@
     <div id="screen-garage" class="overlay-screen">
       <div class="topbar">
         <button id="btn-garage-back" class="gt-btn small">◀ 返回</button>
-        <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />GARAGE &amp; DEALERSHIP // 16 輛傳奇車庫</div>
+        <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />GARAGE &amp; DEALERSHIP // 30 輛傳奇車庫</div>
         <div class="topbar-right-group">
           <button id="btn-garage-backup" class="gt-btn small">💾 存檔備份</button>
           <div id="credits-display" class="credits-pill">CR 15,000</div>
@@ -69,14 +69,25 @@
       </div>
 
       <div class="garage-layout">
-        <div id="car-list" class="car-list"></div>
+        <div class="car-list-col">
+          <div class="garage-sort-bar">
+            <span class="sort-label">排序:</span>
+            <button class="sort-btn active" data-sort="id" type="button">編號</button>
+            <button class="sort-btn" data-sort="pp_desc" type="button">PP 高→低</button>
+            <button class="sort-btn" data-sort="pp_asc" type="button">PP 低→高</button>
+          </div>
+          <div id="car-list" class="car-list"></div>
+        </div>
         <div class="garage-spacer">
           <div class="turntable-hint">3D SHOWROOM TURNTABLE // 拖曳或欣賞實車像素模型</div>
         </div>
         <div id="car-spec-panel" class="spec-panel">
           <div class="spec-header">
             <span id="spec-category" class="cat-pill">JDM LEGEND</span>
-            <span id="spec-year" class="year-pill">2002</span>
+            <div class="spec-header-right">
+              <span id="spec-pp-badge" class="pp-badge pp-sport">PP 523.62</span>
+              <span id="spec-year" class="year-pill">2002</span>
+            </div>
           </div>
           <h2 id="spec-zh-name">日產 Skyline GT-R</h2>
           <div id="spec-en-name" class="spec-en">Nissan Skyline GT-R V-Spec II</div>
@@ -448,6 +459,25 @@
       </div>
     </div>
 
+    <!-- TUNING CONFIRMATION MODAL -->
+    <div id="screen-tune-confirm" class="overlay-screen modal-backdrop">
+      <div class="modal-box tune-confirm-modal">
+        <div class="tc-head-row">
+          <span id="tc-action-badge" class="tc-action-badge">購買並裝備</span>
+          <span id="tc-car-name" class="tc-car-name">日產 Skyline GT-R</span>
+        </div>
+        <h2 id="tc-part-title">引擎 ENGINE — Lv.2 街道版</h2>
+        <div id="tc-pp-diff" class="tc-pp-diff"></div>
+        <div id="tc-stats-diff" class="results-breakdown"></div>
+        <div id="tc-cost-box" class="tc-cost-box"></div>
+        <div id="tc-error-msg" class="lic-res-reason hidden"></div>
+        <div class="lic-res-actions">
+          <button id="btn-tune-cancel" class="gt-btn" type="button">✕ 取消 CANCEL</button>
+          <button id="btn-tune-confirm" class="gt-btn primary" type="button">✔ 確認 CONFIRM</button>
+        </div>
+      </div>
+    </div>
+
     <!-- LICENSE RESULT MODAL -->
     <div id="screen-license-result" class="overlay-screen modal-backdrop">
       <div class="modal-box">
@@ -466,6 +496,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=22"></script>
+  <script type="module" src="src/main.js?v=23"></script>
 </body>
 </html>

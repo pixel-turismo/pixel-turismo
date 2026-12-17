@@ -274,7 +274,52 @@ body {
   min-height: 0;
 }
 
+.car-list-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.garage-sort-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(10, 15, 27, 0.92);
+  border: 1px solid #35476b;
+  padding: 5px 8px;
+}
+.sort-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: #8ea3c9;
+  margin-right: 2px;
+}
+.sort-btn {
+  flex: 1;
+  background: #141e34;
+  border: 1px solid #34476e;
+  color: #b8c9e8;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 4px 5px;
+  cursor: pointer;
+}
+.sort-btn:hover {
+  border-color: #6b96e8;
+  color: #fff;
+}
+.sort-btn.active {
+  background: #20468f;
+  border-color: #7eb8ff;
+  color: #ffffff;
+}
+
 .car-list {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -321,12 +366,43 @@ body {
   color: #ff8c94;
 }
 
+.car-item-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.pp-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 2px;
+  letter-spacing: 0.4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+}
+.pp-badge.pp-street { color: #5ef5a8; background: rgba(20, 74, 48, 0.72); }
+.pp-badge.pp-sport  { color: #66cbff; background: rgba(18, 56, 102, 0.78); }
+.pp-badge.pp-super  { color: #dca6ff; background: rgba(68, 28, 102, 0.78); }
+.pp-badge.pp-proto  { color: #ffd966; background: rgba(102, 74, 14, 0.82); }
+.pp-badge.pp-f1     { color: #4ff5ff; background: rgba(10, 72, 86, 0.86); }
+
+.spec-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .tuning-panel {
   border-top: 1px solid #2b3b5e;
   padding-top: 8px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 .tuning-title {
   font-size: 11px;
@@ -334,14 +410,19 @@ body {
   letter-spacing: 1px;
   color: #ffd15c;
 }
-.tune-row {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
+.tune-card {
+  background: rgba(16, 24, 44, 0.82);
+  border: 1px solid #2d3e63;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.tune-card-head {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
   gap: 6px;
-  background: rgba(18, 26, 46, 0.78);
-  border: 1px solid #2d3e63;
-  padding: 5px 8px;
 }
 .tune-name {
   font-size: 11px;
@@ -352,39 +433,133 @@ body {
   color: #8ea3c9;
   font-weight: 400;
 }
-.tune-pips {
-  display: flex;
-  gap: 3px;
+.tune-status-pill {
+  font-size: 10px;
+  font-weight: 800;
+  color: #9bb4de;
 }
-.tune-pip {
-  width: 8px;
-  height: 10px;
-  background: #1a253d;
-  border: 1px solid #3c5280;
+.tune-status-pill.equipped {
+  color: #ffd15c;
 }
-.tune-pip.on {
-  background: #38e4ff;
-  border-color: #9bf3ff;
-}
-.tune-btn {
-  background: #1a3366;
-  border: 1px solid #4c7ad9;
-  color: #eef4ff;
+.tune-unequip-btn {
+  background: rgba(110, 32, 42, 0.8);
+  border: 1px solid #d44c59;
+  color: #ffd9dc;
   font-family: inherit;
   font-size: 10px;
   font-weight: 800;
-  padding: 4px 7px;
+  padding: 2px 6px;
   cursor: pointer;
-  min-width: 82px;
 }
-.tune-btn:hover:not(:disabled) {
-  background: #274a91;
-  border-color: #82b4ff;
+.tune-unequip-btn:hover {
+  background: rgba(152, 40, 52, 0.95);
 }
-.tune-btn:disabled {
-  opacity: 0.48;
-  cursor: not-allowed;
+.tune-stages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
 }
+.tune-stage-btn {
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 4px 3px;
+  cursor: pointer;
+  border-radius: 2px;
+  line-height: 1.2;
+  text-align: center;
+  transition: all 0.12s ease;
+}
+.tune-stage-btn.state-locked {
+  background: #141f38;
+  border: 1px solid #354c7a;
+  color: #b7c8e6;
+}
+.tune-stage-btn.state-locked:hover {
+  background: #1f335c;
+  border-color: #6b96eb;
+  color: #ffffff;
+}
+.tune-stage-btn.state-owned {
+  background: rgba(18, 68, 56, 0.82);
+  border: 1px solid #3cd993;
+  color: #a8ffda;
+}
+.tune-stage-btn.state-owned:hover {
+  background: rgba(24, 96, 76, 0.95);
+  color: #ffffff;
+}
+.tune-stage-btn.state-equipped {
+  background: linear-gradient(180deg, rgba(44, 118, 224, 0.92), rgba(24, 68, 148, 0.95));
+  border: 1px solid #ffd15c;
+  color: #fff6d6;
+  box-shadow: 0 0 8px rgba(255, 209, 92, 0.35);
+}
+.tune-stage-btn small {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+/* TUNING CONFIRMATION MODAL */
+.tune-confirm-modal {
+  width: min(500px, 94vw);
+  max-height: min(88dvh, 620px);
+  overflow-y: auto;
+  gap: 10px;
+}
+.tc-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tc-action-badge {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 9px;
+  border-radius: 2px;
+  color: #08101c;
+  background: #ffd15c;
+}
+.tc-action-badge.action-equip { background: #4de89a; }
+.tc-action-badge.action-unequip { background: #ff7b89; }
+.tc-car-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #9bb4de;
+}
+.tc-pp-diff {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(14, 22, 42, 0.92);
+  border: 1px solid #3c5482;
+  padding: 10px 12px;
+  font-size: 15px;
+  font-weight: 900;
+}
+.diff-up { color: #5ef59b; font-weight: 900; }
+.diff-down { color: #ff6b78; font-weight: 900; }
+.diff-flat { color: #8ea3c9; }
+.tc-cost-box {
+  background: rgba(14, 21, 38, 0.88);
+  border: 1px solid #354a75;
+  padding: 8px 12px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tc-cost-row {
+  display: flex;
+  justify-content: space-between;
+  color: #cfd9eb;
+}
+.tc-cost-row b { color: #ffd15c; }
+.tc-cost-row.short b { color: #ff6b78; }
 .gt-btn.buy-btn {
   border-color: #ffd15c;
   border-left-color: #ffd15c;

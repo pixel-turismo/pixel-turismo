@@ -39,31 +39,83 @@ function hexToRgb(hex) {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
-export const UPGRADE_BASE_COSTS = [0, 5000, 10000, 18000, 30000]; // index 1 = Lv.1->Lv.2, ..., 4 = Lv.4->Lv.5
+export const UPGRADE_BASE_COSTS = [0, 5000, 10000, 18000, 30000]; // index 1 = Lv.2, 2 = Lv.3, 3 = Lv.4, 4 = Lv.5
+
+export const UPGRADE_STAGE_NAMES = {
+  1: "原廠 Stock",
+  2: "街道版 Street",
+  3: "運動版 Sport",
+  4: "賽道版 Racing",
+  5: "終極版 Ultimate",
+};
 
 export const UPGRADE_PARTS = [
-  { key: "engine", label: "引擎 ENGINE", hint: "極速" },
-  { key: "drivetrain", label: "傳動/渦輪 DRIVETRAIN", hint: "加速" },
-  { key: "brakes", label: "煞車 BRAKES", hint: "制動" },
-  { key: "tires", label: "輪胎懸掛 TIRES & GRIP", hint: "抓地" },
+  { key: "engine", label: "引擎 ENGINE", hint: "馬力/極速" },
+  { key: "drivetrain", label: "傳動/渦輪 DRIVETRAIN", hint: "加速/轉波" },
+  { key: "brakes", label: "煞車 BRAKES", hint: "制動力" },
+  { key: "tires", label: "輪胎懸掛 TIRES & GRIP", hint: "抓地/轉向" },
 ];
 
 export function defaultUpgrades() {
-  return { engine: 1, drivetrain: 1, brakes: 1, tires: 1 };
+  return {
+    engine: 1,
+    drivetrain: 1,
+    brakes: 1,
+    tires: 1,
+    owned: { engine: [1], drivetrain: [1], brakes: [1], tires: [1] },
+    equipped: { engine: 1, drivetrain: 1, brakes: 1, tires: 1 },
+  };
+}
+
+export function normalizeCarUpgrades(raw) {
+  const res = defaultUpgrades();
+  if (!raw || typeof raw !== "object") return res;
+  for (const part of UPGRADE_PARTS) {
+    const k = part.key;
+    const legacyLv = Math.max(1, Math.min(5, Math.floor(Number(raw[k]) || 1)));
+    let ownedSet = new Set([1]);
+    if (raw.owned && Array.isArray(raw.owned[k])) {
+      for (const lv of raw.owned[k]) {
+        const n = Math.floor(Number(lv));
+        if (n >= 1 && n <= 5) ownedSet.add(n);
+      }
+    } else {
+      // Legacy save compatibility: levels 1..legacyLv are owned & equipped
+      for (let i = 1; i <= legacyLv; i++) ownedSet.add(i);
+    }
+    const rawEq = raw.equipped && typeof raw.equipped[k] === "number" ? Math.floor(raw.equipped[k]) : legacyLv;
+    const eq = Math.max(1, Math.min(5, rawEq));
+    ownedSet.add(eq);
+    res.owned[k] = Array.from(ownedSet).sort((a, b) => a - b);
+    res.equipped[k] = eq;
+    res[k] = eq;
+  }
+  return res;
+}
+
+export function isUpgradeOwned(carUpgrades, partKey, level) {
+  if (level <= 1) return true;
+  const norm = normalizeCarUpgrades(carUpgrades);
+  return norm.owned[partKey].includes(level);
+}
+
+export function getUpgradeStageCost(carDef, targetLevel) {
+  if (targetLevel <= 1 || targetLevel > 5) return 0;
+  const base = UPGRADE_BASE_COSTS[targetLevel - 1] || 30000;
+  return Math.round(base * (carDef.tuneMult || 1));
 }
 
 export function getUpgradeCost(carDef, currentLevel) {
   if (currentLevel >= 5) return 0;
-  const base = UPGRADE_BASE_COSTS[currentLevel] || 30000;
-  return Math.round(base * (carDef.tuneMult || 1));
+  return getUpgradeStageCost(carDef, currentLevel + 1);
 }
 
 export function getTunedCarStats(carDef, upgrades = null) {
-  const u = { ...defaultUpgrades(), ...(upgrades || {}) };
-  const engLv = Math.max(1, Math.min(5, u.engine)) - 1;
-  const drvLv = Math.max(1, Math.min(5, u.drivetrain)) - 1;
-  const brkLv = Math.max(1, Math.min(5, u.brakes)) - 1;
-  const tirLv = Math.max(1, Math.min(5, u.tires)) - 1;
+  const norm = normalizeCarUpgrades(upgrades);
+  const engLv = norm.equipped.engine - 1;
+  const drvLv = norm.equipped.drivetrain - 1;
+  const brkLv = norm.equipped.brakes - 1;
+  const tirLv = norm.equipped.tires - 1;
 
   const topMult = 1 + engLv * 0.04;      // up to +16%
   const accelMult = 1 + drvLv * 0.07;    // up to +28%
@@ -74,19 +126,60 @@ export function getTunedCarStats(carDef, upgrades = null) {
   const baseSteer = carDef.physics.steerResponse || 1.0;
   const baseShift = carDef.physics.shiftTime || 0.16;
 
-  return {
-    actualPS: Math.round(carDef.actualHP * (1 + engLv * 0.05 + drvLv * 0.03)),
-    topSpeedKmh: Math.round(carDef.topSpeedKmh * topMult),
-    physics: {
-      ...carDef.physics,
-      topSpeedMs: carDef.physics.topSpeedMs * topMult,
-      accel: carDef.physics.accel * accelMult,
-      brakePower: carDef.physics.brakePower * brakeMult,
-      grip: carDef.physics.grip * gripMult,
-      steerResponse: baseSteer * steerMult,
-      shiftTime: Math.max(0.035, baseShift * (1 - drvLv * 0.08)),
-    },
+  const actualPS = Math.round(carDef.actualHP * (1 + engLv * 0.05 + drvLv * 0.03));
+  const weightKg = Math.round(carDef.weightKg * (1 - tirLv * 0.015)); // Lightweight race suspension/wheels
+  const topSpeedKmh = Math.round(carDef.topSpeedKmh * topMult);
+  const physics = {
+    ...carDef.physics,
+    topSpeedMs: carDef.physics.topSpeedMs * topMult,
+    accel: carDef.physics.accel * accelMult,
+    brakePower: carDef.physics.brakePower * brakeMult,
+    grip: carDef.physics.grip * gripMult,
+    steerResponse: baseSteer * steerMult,
+    shiftTime: Math.max(0.035, baseShift * (1 - drvLv * 0.08)),
   };
+
+  return {
+    actualPS,
+    weightKg,
+    topSpeedKmh,
+    physics,
+    pp: calcCarPP(carDef, norm, { actualPS, weightKg, topSpeedKmh, physics }),
+  };
+}
+
+export function calcCarPP(carDef, equippedUpgrades = null, precomputed = null) {
+  const stats = precomputed || getTunedCarStats(carDef, equippedUpgrades);
+  const p = stats.physics;
+  const pwr = stats.actualPS / Math.max(0.42, stats.weightKg / 1000); // PS per metric ton
+
+  // GT7-style composite Performance Points from real dynamic physics parameters
+  const pwrScore = Math.pow(pwr, 0.415) * 20.4;
+  const accelScore = p.accel * 5.2;
+  const speedScore = stats.topSpeedKmh * 0.46;
+  const gripScore = p.grip * 76.0;
+  const aeroScore = (p.downforce || 0) * 104.0;
+  const brakeScore = p.brakePower * 1.48;
+  const shiftBonus = Math.max(0, 0.28 - (p.shiftTime || 0.16)) * 56.0;
+
+  let driveBonus = 0;
+  if (carDef.drivetrain === "FF") driveBonus = -12;
+  else if (carDef.drivetrain === "FR") driveBonus = 0;
+  else if (carDef.drivetrain === "4WD") driveBonus = 10;
+  else if (carDef.drivetrain === "MR" || carDef.drivetrain === "RR") driveBonus = 15;
+  else if (carDef.drivetrain === "F1") driveBonus = 4;
+  else if (carDef.drivetrain === "F1 HYBRID") driveBonus = 18;
+
+  const rawPP = pwrScore + accelScore + speedScore + gripScore + aeroScore + brakeScore + shiftBonus + driveBonus - 82;
+  return Math.round(Math.max(250, rawPP) * 100) / 100;
+}
+
+export function getPPBadgeTier(pp) {
+  if (pp >= 930) return { cls: "pp-f1", color: "#1ae0f0", label: "F1" };
+  if (pp >= 830) return { cls: "pp-proto", color: "#ffd15c", label: "GT1" };
+  if (pp >= 660) return { cls: "pp-super", color: "#c97bff", label: "SUPER" };
+  if (pp >= 480) return { cls: "pp-sport", color: "#38b6ff", label: "SPORT" };
+  return { cls: "pp-street", color: "#4de89a", label: "STREET" };
 }
 
 export const CAR_DEFS = [
@@ -868,6 +961,7 @@ export const CAR_DEFS = [
     exhaustStyle: "center_f1",
     wheelStyle: "aero_f1",
     isF12026: true,
+    isOpenWheel: true,
     colors: [
       { name: "Carbon Papaya / Cyan", hex: "#1b1f29", accent: "#ff6a18", accent2: "#1ae0f0", rim: "#1ae0f0" },
       { name: "Silver Arrows 26", hex: "#c8d0dc", accent: "#00d4be", accent2: "#181c22", rim: "#00d4be" },
@@ -898,11 +992,722 @@ export const CAR_DEFS = [
     },
     description: "符合 2026 年 F1 新世代規則的原型賽車！更輕巧靈活底盤、50/50 油電混合動力，搭載主動式 X/Z 雙模式空力尾翼與 MOM (Manual Override Mode) 350kW 電能超車加速鍵！",
   },
+  // === 14 NEW LEGENDARY CARS (#17 - #30) ===
+  {
+    id: "mazda_mx5_na",
+    price: 15000,
+    tuneMult: 1,
+    name: "Mazda MX-5 / Roadster (NA8C)",
+    zhName: "萬事得 MX-5 Roadster (NA8C)",
+    year: 1993,
+    origin: "JAPAN",
+    category: "LIGHTWEIGHT ROADSTER",
+    drivetrain: "FR",
+    powerHP: 130,
+    actualHP: 130,
+    weightKg: 990,
+    topSpeedKmh: 202,
+    redlineRPM: 7200,
+    engineType: "i4_na",
+    bodyStyle: "roadster_na",
+    wingStyle: "none",
+    exhaustStyle: "single_r",
+    wheelStyle: "watanabe8",
+    colors: [
+      { name: "Classic Red", hex: "#d62229", rim: "#cfd5de" },
+      { name: "Mariner Blue", hex: "#1b68cc", rim: "#cfd5de" },
+      { name: "Crystal White", hex: "#f0f2f5", rim: "#cfd5de" },
+    ],
+    physics: {
+      accel: 15.2,
+      topSpeedMs: 56.2,
+      grip: 1.09,
+      downforce: 0.06,
+      driftFactor: 0.78,
+      brakePower: 29.0,
+      gears: 5,
+      gearRatios: [3.14, 1.89, 1.33, 1.00, 0.81],
+      idleRPM: 900,
+      shiftTime: 0.25,
+      upshiftFrac: 0.96,
+      downshiftFrac: 0.48,
+      torqueProfile: "na_highrev",
+      turboLag: 0,
+      engineBrake: 0.92,
+      aeroDragCoeff: 0.000178,
+      suspStiff: 0.74,
+      turnInBias: 1.15,
+      oversteerBias: 0.17,
+      wheelspinFactor: 0.42,
+      steerResponse: 1.18,
+    },
+    description: "人馬一體開篷輕量 FR 經典！僅 990 kg 車重配搭經典跳燈與 50:50 前後配重，彎道指向輕盈易控。",
+  },
+  {
+    id: "honda_civic_ek9",
+    price: 22000,
+    tuneMult: 1,
+    name: "Honda Civic Type R (EK9)",
+    zhName: "本田 Civic Type R (EK9)",
+    year: 1997,
+    origin: "JAPAN",
+    category: "FF HOT HATCH",
+    drivetrain: "FF",
+    powerHP: 185,
+    actualHP: 185,
+    weightKg: 1050,
+    topSpeedKmh: 225,
+    redlineRPM: 8900,
+    engineType: "i4_na",
+    bodyStyle: "hot_hatch",
+    wingStyle: "hatch_wing",
+    exhaustStyle: "single_r",
+    wheelStyle: "nismo6",
+    accentHex: "#d61e26",
+    colors: [
+      { name: "Championship White", hex: "#f2efe6", rim: "#f2efe6", accent: "#d61e26" },
+      { name: "Sunlight Yellow", hex: "#f0c618", rim: "#cfd5de", accent: "#d61e26" },
+      { name: "Starlight Black", hex: "#1c1f26", rim: "#f2efe6", accent: "#d61e26" },
+    ],
+    physics: {
+      accel: 17.4,
+      topSpeedMs: 62.5,
+      grip: 1.13,
+      downforce: 0.14,
+      driftFactor: 0.93,
+      brakePower: 32.5,
+      gears: 5,
+      gearRatios: [3.23, 2.11, 1.46, 1.11, 0.85],
+      idleRPM: 1050,
+      shiftTime: 0.21,
+      upshiftFrac: 0.965,
+      downshiftFrac: 0.50,
+      torqueProfile: "na_highrev",
+      turboLag: 0,
+      engineBrake: 1.06,
+      aeroDragCoeff: 0.000172,
+      suspStiff: 1.24,
+      turnInBias: 1.13,
+      oversteerBias: -0.06,
+      wheelspinFactor: 0.36,
+      steerResponse: 1.15,
+    },
+    description: "初代紅章神車！B16B 1.6L 自然進氣高轉 VTEC 爆發 8,900 RPM 嘶吼，極致前驅輕量鋼砲手感。",
+  },
+  {
+    id: "lancia_delta_hf",
+    price: 32000,
+    tuneMult: 1.2,
+    name: "Lancia Delta HF Integrale Evo II",
+    zhName: "領先 Delta HF Integrale Evo II",
+    year: 1993,
+    origin: "ITALY",
+    category: "RALLY ICON",
+    drivetrain: "4WD",
+    powerHP: 215,
+    actualHP: 215,
+    weightKg: 1340,
+    topSpeedKmh: 224,
+    redlineRPM: 6800,
+    engineType: "i4_turbo",
+    bodyStyle: "hot_hatch",
+    wingStyle: "rally_hatch",
+    exhaustStyle: "single_r",
+    wheelStyle: "rally_gold",
+    accentHex: "#d61e26",
+    colors: [
+      { name: "Rosso Monza", hex: "#cc1e26", rim: "#e4e7ee", accent: "#1b44b8" },
+      { name: "Bianco Martini", hex: "#f2f4f8", rim: "#e4e7ee", accent: "#1b44b8" },
+      { name: "Giallo Ginestra", hex: "#f0c818", rim: "#cfd5de", accent: "#1c2028" },
+    ],
+    physics: {
+      accel: 18.2,
+      topSpeedMs: 62.2,
+      grip: 1.17,
+      downforce: 0.16,
+      driftFactor: 0.91,
+      brakePower: 32.0,
+      gears: 5,
+      gearRatios: [3.50, 2.18, 1.52, 1.16, 0.92],
+      idleRPM: 950,
+      shiftTime: 0.23,
+      upshiftFrac: 0.95,
+      downshiftFrac: 0.48,
+      torqueProfile: "turbo_lag",
+      turboLag: 0.58,
+      engineBrake: 1.0,
+      aeroDragCoeff: 0.00019,
+      suspStiff: 1.08,
+      turnInBias: 1.04,
+      oversteerBias: -0.02,
+      wheelspinFactor: 0.15,
+      steerResponse: 1.07,
+    },
+    description: "WRC 六連霸傳奇拉力戰車！經典寬體外拋輪拱、四圓頭燈與可調傾角尾翼，全時四驅出彎咬地穩健。",
+  },
+  {
+    id: "bmw_m3_e30",
+    price: 35000,
+    tuneMult: 1.2,
+    name: "BMW M3 Sport Evolution (E30)",
+    zhName: "寶馬 M3 Sport Evolution (E30)",
+    year: 1990,
+    origin: "GERMANY",
+    category: "TOURING LEGEND",
+    drivetrain: "FR",
+    powerHP: 238,
+    actualHP: 238,
+    weightKg: 1200,
+    topSpeedKmh: 248,
+    redlineRPM: 7500,
+    engineType: "i4_na",
+    bodyStyle: "boxy_coupe",
+    wingStyle: "dtm",
+    exhaustStyle: "dual_split",
+    wheelStyle: "watanabe8",
+    accentHex: "#d61e26",
+    colors: [
+      { name: "Brilliant Red", hex: "#cf2027", rim: "#cfd5de", accent: "#181c22" },
+      { name: "Jet Black / M-Trim", hex: "#1b1e24", rim: "#d2d6de", accent: "#d61e26" },
+      { name: "Alpine White", hex: "#eef0f4", rim: "#cfd5de", accent: "#1b4ec4" },
+    ],
+    physics: {
+      accel: 18.0,
+      topSpeedMs: 68.8,
+      grip: 1.14,
+      downforce: 0.20,
+      driftFactor: 0.84,
+      brakePower: 33.0,
+      gears: 5,
+      gearRatios: [3.72, 2.40, 1.77, 1.26, 1.00],
+      idleRPM: 950,
+      shiftTime: 0.23,
+      upshiftFrac: 0.96,
+      downshiftFrac: 0.48,
+      torqueProfile: "na_highrev",
+      turboLag: 0,
+      engineBrake: 1.08,
+      aeroDragCoeff: 0.000175,
+      suspStiff: 1.22,
+      turnInBias: 1.10,
+      oversteerBias: 0.14,
+      wheelspinFactor: 0.48,
+      steerResponse: 1.11,
+    },
+    description: "DTM 房車賽統治者！2.5L S14 高轉直四引擎與經典方正寬體車身，純粹精準嘅德系 FR 彎道機器。",
+  },
+  {
+    id: "nissan_silvia_s15",
+    price: 36000,
+    tuneMult: 1.2,
+    name: "Nissan Silvia Spec-R (S15)",
+    zhName: "日產 Silvia Spec-R (S15)",
+    year: 1999,
+    origin: "JAPAN",
+    category: "JDM DRIFT ICON",
+    drivetrain: "FR",
+    powerHP: 250,
+    actualHP: 250,
+    weightKg: 1240,
+    topSpeedKmh: 255,
+    redlineRPM: 7500,
+    engineType: "i4_turbo",
+    bodyStyle: "curvy_coupe",
+    wingStyle: "gt",
+    exhaustStyle: "single_r",
+    wheelStyle: "nismo6",
+    colors: [
+      { name: "Pewter Grey", hex: "#8e96a3", rim: "#d2d6de" },
+      { name: "Brilliant Blue", hex: "#1b5ac8", rim: "#e0b83a" },
+      { name: "Lightning Yellow", hex: "#efc61e", rim: "#262a32" },
+    ],
+    physics: {
+      accel: 18.8,
+      topSpeedMs: 70.8,
+      grip: 1.12,
+      downforce: 0.22,
+      driftFactor: 0.75,
+      brakePower: 33.5,
+      gears: 6,
+      gearRatios: [3.63, 2.20, 1.54, 1.21, 1.00, 0.77],
+      idleRPM: 950,
+      shiftTime: 0.20,
+      upshiftFrac: 0.955,
+      downshiftFrac: 0.48,
+      torqueProfile: "turbo_lag",
+      turboLag: 0.46,
+      engineBrake: 0.98,
+      aeroDragCoeff: 0.000155,
+      suspStiff: 1.15,
+      turnInBias: 1.10,
+      oversteerBias: 0.22,
+      wheelspinFactor: 0.60,
+      steerResponse: 1.10,
+    },
+    description: "SR20DET 渦輪引擎配 6 速手波，流線修長車身與極佳後輪寬容度，公認最平衡嘅 FR 甩尾跑車。",
+  },
+  {
+    id: "jaguar_xj220",
+    price: 115000,
+    tuneMult: 1.8,
+    name: "Jaguar XJ220",
+    zhName: "積架 XJ220",
+    year: 1992,
+    origin: "UK",
+    category: "90S SUPERCAR",
+    drivetrain: "MR",
+    powerHP: 542,
+    actualHP: 542,
+    weightKg: 1470,
+    topSpeedKmh: 342,
+    redlineRPM: 7500,
+    engineType: "v6_turbo",
+    bodyStyle: "xj220",
+    wingStyle: "none",
+    exhaustStyle: "dual_split",
+    wheelStyle: "classic5",
+    colors: [
+      { name: "Spa Silver", hex: "#b4bcc9", rim: "#cfd5de" },
+      { name: "Le Mans Blue", hex: "#1e3d82", rim: "#cfd5de" },
+      { name: "British Racing Green", hex: "#14472c", rim: "#d9b95b" },
+    ],
+    physics: {
+      accel: 23.0,
+      topSpeedMs: 95.0,
+      grip: 1.15,
+      downforce: 0.34,
+      driftFactor: 0.87,
+      brakePower: 35.5,
+      gears: 5,
+      gearRatios: [3.00, 1.95, 1.42, 1.09, 0.85],
+      idleRPM: 1000,
+      shiftTime: 0.22,
+      upshiftFrac: 0.95,
+      downshiftFrac: 0.48,
+      torqueProfile: "turbo_lag",
+      turboLag: 0.76,
+      engineBrake: 1.02,
+      aeroDragCoeff: 0.000138,
+      suspStiff: 1.25,
+      turnInBias: 1.07,
+      oversteerBias: 0.16,
+      wheelspinFactor: 0.66,
+      steerResponse: 1.04,
+    },
+    description: "90 年代極速紀錄保持者！超修長低風阻鋁合金中置車身，3.5L V6 雙渦輪後段極速直逼 342 km/h。",
+  },
+  {
+    id: "pagani_zonda_c12",
+    price: 145000,
+    tuneMult: 2,
+    name: "Pagani Zonda C12",
+    zhName: "帕加尼 Zonda C12",
+    year: 1999,
+    origin: "ITALY",
+    category: "HYPERCAR",
+    drivetrain: "MR",
+    powerHP: 602,
+    actualHP: 602,
+    weightKg: 1230,
+    topSpeedKmh: 335,
+    redlineRPM: 7800,
+    engineType: "v12_na",
+    bodyStyle: "hyper_lm",
+    wingStyle: "zonda",
+    exhaustStyle: "center_quad",
+    wheelStyle: "centerlock",
+    colors: [
+      { name: "Argento Metallic", hex: "#c0c8d4", rim: "#d4d8e0", accent: "#22262e" },
+      { name: "Blu Francia", hex: "#1b56b8", rim: "#cfd5de", accent: "#1b1e24" },
+      { name: "Giallo Pagani", hex: "#f0c818", rim: "#262a32", accent: "#1b1e24" },
+    ],
+    physics: {
+      accel: 25.0,
+      topSpeedMs: 93.0,
+      grip: 1.23,
+      downforce: 0.46,
+      driftFactor: 0.90,
+      brakePower: 39.5,
+      gears: 6,
+      gearRatios: [3.15, 2.15, 1.56, 1.20, 0.96, 0.78],
+      idleRPM: 1100,
+      shiftTime: 0.16,
+      upshiftFrac: 0.96,
+      downshiftFrac: 0.50,
+      torqueProfile: "v12_na",
+      turboLag: 0,
+      engineBrake: 1.24,
+      aeroDragCoeff: 0.000148,
+      suspStiff: 1.65,
+      turnInBias: 1.15,
+      oversteerBias: 0.15,
+      wheelspinFactor: 0.64,
+      steerResponse: 1.13,
+    },
+    description: "藝術品級碳纖維超跑！搭載 AMG 自然進氣 V12 與標誌性圓形中置四出排氣管，聲浪與機械質感絕頂。",
+  },
+  {
+    id: "ferrari_f8",
+    price: 165000,
+    tuneMult: 2,
+    name: "Ferrari F8 Tributo",
+    zhName: "法拉利 F8 Tributo",
+    year: 2019,
+    origin: "ITALY",
+    category: "MODERN SUPERCAR",
+    drivetrain: "MR",
+    powerHP: 720,
+    actualHP: 720,
+    weightKg: 1435,
+    topSpeedKmh: 340,
+    redlineRPM: 8000,
+    engineType: "v8_turbo",
+    bodyStyle: "wedge_mr",
+    wingStyle: "lip",
+    dualRoundTail: true,
+    exhaustStyle: "dual_split",
+    wheelStyle: "classic5",
+    colors: [
+      { name: "Rosso Corsa", hex: "#dc1c24", rim: "#cfd5de" },
+      { name: "Giallo Modena", hex: "#f0c618", rim: "#262a32" },
+      { name: "Blu Corsa", hex: "#1958c4", rim: "#cfd5de" },
+    ],
+    physics: {
+      accel: 26.8,
+      topSpeedMs: 94.5,
+      grip: 1.29,
+      downforce: 0.54,
+      driftFactor: 0.93,
+      brakePower: 42.5,
+      gears: 7,
+      gearRatios: [3.34, 2.34, 1.72, 1.32, 1.04, 0.85, 0.69],
+      idleRPM: 1150,
+      shiftTime: 0.08,
+      upshiftFrac: 0.965,
+      downshiftFrac: 0.52,
+      torqueProfile: "turbo_modern",
+      turboLag: 0.18,
+      engineBrake: 1.28,
+      aeroDragCoeff: 0.000156,
+      suspStiff: 1.78,
+      turnInBias: 1.16,
+      oversteerBias: 0.12,
+      wheelspinFactor: 0.52,
+      steerResponse: 1.15,
+    },
+    description: "致敬法拉利史上最強中置 V8！720 PS 雙渦輪極速 340 km/h，配備 S-Duct 車頭氣道、雙圓尾燈與閃電 7 速雙離合。",
+  },
+  {
+    id: "mercedes_clk_gtr",
+    price: 210000,
+    tuneMult: 2.5,
+    name: "Mercedes-Benz CLK GTR",
+    zhName: "平治 CLK GTR",
+    year: 1998,
+    origin: "GERMANY",
+    category: "GT1 PROTOTYPE",
+    drivetrain: "MR",
+    powerHP: 612,
+    actualHP: 612,
+    weightKg: 1000,
+    topSpeedKmh: 344,
+    redlineRPM: 8000,
+    engineType: "v12_na",
+    bodyStyle: "lemans_gt1",
+    wingStyle: "gt1",
+    roofScoop: true,
+    exhaustStyle: "center_dual",
+    wheelStyle: "centerlock",
+    accentHex: "#20242c",
+    colors: [
+      { name: "FIA GT1 Silver Arrow", hex: "#c8d0dc", rim: "#cfd5de", accent: "#22262e" },
+      { name: "D2 Privat Silver / Black", hex: "#aeb6c4", rim: "#262a32", accent: "#d61e26" },
+    ],
+    physics: {
+      accel: 27.0,
+      topSpeedMs: 95.6,
+      grip: 1.44,
+      downforce: 0.80,
+      driftFactor: 0.95,
+      brakePower: 45.0,
+      gears: 6,
+      gearRatios: [2.88, 2.08, 1.58, 1.26, 1.04, 0.86],
+      idleRPM: 1500,
+      shiftTime: 0.10,
+      upshiftFrac: 0.96,
+      downshiftFrac: 0.54,
+      torqueProfile: "v12_na",
+      turboLag: 0,
+      engineBrake: 1.42,
+      aeroDragCoeff: 0.000182,
+      suspStiff: 2.25,
+      turnInBias: 1.17,
+      oversteerBias: 0.07,
+      wheelspinFactor: 0.44,
+      steerResponse: 1.15,
+    },
+    description: "稱霸 1998 FIA GT1 錦標賽嘅銀箭戰車！1000 kg 碳纖寬體配 6.0L V12 與巨型後尾翼，高速彎極致穩定。",
+  },
+  {
+    id: "mazda_787b",
+    price: 230000,
+    tuneMult: 2.5,
+    name: "Mazda 787B",
+    zhName: "萬事得 787B",
+    year: 1991,
+    origin: "JAPAN",
+    category: "GROUP C LEGEND",
+    drivetrain: "MR",
+    powerHP: 700,
+    actualHP: 700,
+    weightKg: 830,
+    topSpeedKmh: 352,
+    redlineRPM: 9000,
+    engineType: "rotary_4",
+    bodyStyle: "lemans_gt1",
+    wingStyle: "gt1",
+    exhaustStyle: "center_dual",
+    wheelStyle: "centerlock",
+    accentHex: "#0f8c44",
+    colors: [
+      { name: "Renown Orange / Green #55", hex: "#f25818", accent: "#0f8c44", accent2: "#f4f6fa", rim: "#e0b83a" },
+      { name: "Mazdaspeed White / Blue", hex: "#eef0f5", accent: "#1b56c6", accent2: "#d61e26", rim: "#cfd5de" },
+    ],
+    physics: {
+      accel: 28.4,
+      topSpeedMs: 97.8,
+      grip: 1.47,
+      downforce: 0.86,
+      driftFactor: 0.96,
+      brakePower: 46.5,
+      gears: 5,
+      gearRatios: [2.62, 1.88, 1.44, 1.14, 0.90],
+      idleRPM: 2200,
+      shiftTime: 0.12,
+      upshiftFrac: 0.965,
+      downshiftFrac: 0.54,
+      torqueProfile: "rotary",
+      turboLag: 0,
+      engineBrake: 1.38,
+      aeroDragCoeff: 0.00018,
+      suspStiff: 2.45,
+      turnInBias: 1.19,
+      oversteerBias: 0.06,
+      wheelspinFactor: 0.44,
+      steerResponse: 1.17,
+    },
+    description: "1991 勒芒 24 小時冠軍！日本首部奪冠神車，830 kg 極輕車身與 R26B 四轉子 9,000 RPM 傳奇高頻聲浪。",
+  },
+  {
+    id: "mclaren_mp4_4",
+    price: 260000,
+    tuneMult: 2.8,
+    name: "McLaren MP4/4 (1988)",
+    zhName: "麥拿倫 MP4/4 (1988)",
+    year: 1988,
+    origin: "UK",
+    category: "CLASSIC F1 TURBO",
+    drivetrain: "F1",
+    powerHP: 685,
+    actualHP: 685,
+    weightKg: 540,
+    topSpeedKmh: 336,
+    redlineRPM: 12500,
+    engineType: "v6_turbo",
+    bodyStyle: "f1_classic",
+    f1Era: "mp4_4",
+    wingStyle: "f1_classic",
+    exhaustStyle: "center_f1",
+    wheelStyle: "classic5",
+    isOpenWheel: true,
+    colors: [
+      { name: "Classic Red & White #12", hex: "#f2f4f8", accent: "#e62424", accent2: "#f0c818", rim: "#22252c" },
+      { name: "Classic Red & White #11", hex: "#f2f4f8", accent: "#e62424", accent2: "#1b56c6", rim: "#22252c" },
+    ],
+    physics: {
+      accel: 30.2,
+      topSpeedMs: 93.5,
+      grip: 1.56,
+      downforce: 1.08,
+      driftFactor: 0.97,
+      brakePower: 52.0,
+      gears: 6,
+      gearRatios: [2.95, 2.25, 1.78, 1.44, 1.18, 0.96],
+      idleRPM: 3600,
+      shiftTime: 0.14,
+      upshiftFrac: 0.96,
+      downshiftFrac: 0.54,
+      torqueProfile: "turbo_lag",
+      turboLag: 0.68,
+      engineBrake: 1.48,
+      aeroDragCoeff: 0.000215,
+      suspStiff: 2.75,
+      turnInBias: 1.22,
+      oversteerBias: 0.08,
+      wheelspinFactor: 0.52,
+      steerResponse: 1.21,
+    },
+    description: "1988 賽季 16 戰 15 勝神話！540 kg 超輕低矮車身配搭本田 1.5L V6 雙渦輪與傳統 6 速手波，渦輪爆發極為狂暴。",
+  },
+  {
+    id: "williams_fw14b",
+    price: 280000,
+    tuneMult: 2.8,
+    name: "Williams FW14B (1992)",
+    zhName: "威廉士 FW14B (1992)",
+    year: 1992,
+    origin: "UK",
+    category: "CLASSIC F1 V10",
+    drivetrain: "F1",
+    powerHP: 760,
+    actualHP: 760,
+    weightKg: 505,
+    topSpeedKmh: 342,
+    redlineRPM: 14200,
+    engineType: "f1_v10",
+    bodyStyle: "f1_classic",
+    f1Era: "fw14b",
+    wingStyle: "f1_classic",
+    exhaustStyle: "center_f1",
+    wheelStyle: "classic5",
+    isOpenWheel: true,
+    colors: [
+      { name: "Blue / Yellow / White #5", hex: "#1438a8", accent: "#f2c618", accent2: "#e62424", rim: "#22252c" },
+      { name: "Blue / Yellow / White #6", hex: "#1438a8", accent: "#f2c618", accent2: "#f2f4f8", rim: "#22252c" },
+    ],
+    physics: {
+      accel: 31.6,
+      topSpeedMs: 95.0,
+      grip: 1.66,
+      downforce: 1.18,
+      driftFactor: 0.98,
+      brakePower: 54.0,
+      gears: 6,
+      gearRatios: [3.05, 2.34, 1.85, 1.50, 1.22, 1.00],
+      idleRPM: 4000,
+      shiftTime: 0.06,
+      upshiftFrac: 0.965,
+      downshiftFrac: 0.56,
+      torqueProfile: "na_highrev",
+      turboLag: 0,
+      engineBrake: 1.58,
+      aeroDragCoeff: 0.00022,
+      suspStiff: 2.95,
+      turnInBias: 1.24,
+      oversteerBias: 0.04,
+      wheelspinFactor: 0.36,
+      steerResponse: 1.23,
+    },
+    description: "主動懸掛黑科技神車！僅 505 kg 配搭雷諾 3.5L 高轉 V10 引擎與 6 速半自動撥片波箱，過彎抓地力驚人。",
+  },
+  {
+    id: "brawn_bgp001",
+    price: 275000,
+    tuneMult: 2.8,
+    name: "Brawn BGP 001 (2009)",
+    zhName: "布朗 BGP 001 (2009)",
+    year: 2009,
+    origin: "UK",
+    category: "MODERN F1 V8",
+    drivetrain: "F1",
+    powerHP: 750,
+    actualHP: 750,
+    weightKg: 605,
+    topSpeedKmh: 345,
+    redlineRPM: 18000,
+    engineType: "f1_v8",
+    bodyStyle: "f1_classic",
+    f1Era: "bgp001",
+    wingStyle: "f1_classic",
+    exhaustStyle: "center_f1",
+    wheelStyle: "aero_f1",
+    isOpenWheel: true,
+    colors: [
+      { name: "White / Fluo Yellow #22", hex: "#f4f6fa", accent: "#d8ff1e", accent2: "#16181e", rim: "#1c2028" },
+      { name: "White / Fluo Yellow #23", hex: "#f4f6fa", accent: "#d8ff1e", accent2: "#e62424", rim: "#1c2028" },
+    ],
+    physics: {
+      accel: 31.2,
+      topSpeedMs: 95.8,
+      grip: 1.63,
+      downforce: 1.22,
+      driftFactor: 0.98,
+      brakePower: 55.0,
+      gears: 7,
+      gearRatios: [3.10, 2.40, 1.92, 1.56, 1.28, 1.07, 0.90],
+      idleRPM: 4400,
+      shiftTime: 0.045,
+      upshiftFrac: 0.965,
+      downshiftFrac: 0.56,
+      torqueProfile: "na_highrev",
+      turboLag: 0,
+      engineBrake: 1.62,
+      aeroDragCoeff: 0.000222,
+      suspStiff: 3.0,
+      turnInBias: 1.23,
+      oversteerBias: 0.03,
+      wheelspinFactor: 0.34,
+      steerResponse: 1.23,
+    },
+    description: "2009 雙層擴散器奇蹟冠軍車！簡約白黑螢光黃塗裝，750 PS 高轉 V8 引擎與極致平衡下壓力。",
+  },
+  {
+    id: "ferrari_f2007",
+    price: 290000,
+    tuneMult: 3,
+    name: "Ferrari F2007 (2007)",
+    zhName: "法拉利 F2007 (2007)",
+    year: 2007,
+    origin: "ITALY",
+    category: "MODERN F1 V8",
+    drivetrain: "F1",
+    powerHP: 785,
+    actualHP: 785,
+    weightKg: 605,
+    topSpeedKmh: 350,
+    redlineRPM: 19000,
+    engineType: "f1_v8",
+    bodyStyle: "f1_classic",
+    f1Era: "f2007",
+    wingStyle: "f1_classic",
+    exhaustStyle: "center_f1",
+    wheelStyle: "aero_f1",
+    isOpenWheel: true,
+    colors: [
+      { name: "Rosso Scuderia Metallic #6", hex: "#c8141c", accent: "#f4f6fa", accent2: "#181a20", rim: "#1c2028" },
+      { name: "Rosso Scuderia Metallic #5", hex: "#c8141c", accent: "#f2c618", accent2: "#181a20", rim: "#1c2028" },
+    ],
+    physics: {
+      accel: 32.4,
+      topSpeedMs: 97.2,
+      grip: 1.67,
+      downforce: 1.28,
+      driftFactor: 0.98,
+      brakePower: 56.5,
+      gears: 7,
+      gearRatios: [3.12, 2.42, 1.94, 1.58, 1.30, 1.09, 0.92],
+      idleRPM: 4500,
+      shiftTime: 0.04,
+      upshiftFrac: 0.968,
+      downshiftFrac: 0.56,
+      torqueProfile: "na_highrev",
+      turboLag: 0,
+      engineBrake: 1.65,
+      aeroDragCoeff: 0.000226,
+      suspStiff: 3.05,
+      turnInBias: 1.25,
+      oversteerBias: 0.03,
+      wheelspinFactor: 0.34,
+      steerResponse: 1.24,
+    },
+    description: "紅魔最後一座車手世界冠軍座駕！金屬紅塗裝、19,000 RPM 2.4L 自然進氣 V8、極高下壓力與無縫 7 速波箱。",
+  },
 ];
 
 export function getCarExhaustOffsets(carDef) {
   const style = carDef.exhaustStyle || "dual_split";
   if (style === "center_f1") return [[0, 0.34, -1.96]];
+  if (style === "center_quad") return [[-0.08, 0.34, -2.22], [0.08, 0.34, -2.22], [-0.08, 0.24, -2.22], [0.08, 0.24, -2.22]];
   if (style === "center_triple") return [[-0.14, 0.25, -2.22], [0, 0.25, -2.22], [0.14, 0.25, -2.22]];
   if (style === "center_dual") return [[-0.13, 0.24, -2.24], [0.13, 0.24, -2.24]];
   if (style === "quad") return [[-0.56, 0.24, -2.22], [-0.40, 0.24, -2.22], [0.40, 0.24, -2.22], [0.56, 0.24, -2.22]];
@@ -994,6 +1799,100 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     };
   }
 
+  if (carDef.bodyStyle === "f1_classic") {
+    // === CLASSIC & 2000s FORMULA 1 (Open Cockpit NO Halo, Era-Authentic Wings & Livery) ===
+    const era = carDef.f1Era || "mp4_4";
+    const is80s90s = era === "mp4_4" || era === "fw14b";
+    const isBgp = era === "bgp001";
+    const isF2007 = era === "f2007";
+    const isMp4 = era === "mp4_4";
+    const isFw14 = era === "fw14b";
+
+    // Low monocoque survival cell & tapered nose
+    const noseTopCol = isMp4 ? accent : isFw14 ? accent : primary;
+    body.addPrism(0, 0.18, 0.50, -0.34, -0.82, 0.34, 0.86, -0.24, -0.74, 0.24, 0.78, primary, noseTopCol);
+    body.addPrism(0, 0.15, is80s90s ? 0.36 : 0.42, -0.24, 0.86, 0.24, 2.02, -0.11, 0.86, 0.11, 2.02, isFw14 ? accent : isMp4 ? accent : primary, isBgp ? accent : noseTopCol);
+    // Flat floor / diffuser plank
+    body.addBox(0, 0.10, -0.10, 1.42, 0.05, 2.48, carbon);
+    // Sculpted sidepods (low & wide on MP4/4, undercut on F2007 / BGP 001)
+    const podCol = isMp4 ? primary : isFw14 ? primary : primary;
+    const podTopCol = isMp4 ? accent : isFw14 ? accent : isBgp ? accent : accent;
+    body.addPrism(-0.50, 0.13, is80s90s ? 0.44 : 0.50, -0.23, -0.88, 0.23, 0.40, -0.16, -0.80, 0.16, 0.34, podCol, podTopCol);
+    body.addPrism(0.50, 0.13, is80s90s ? 0.44 : 0.50, -0.23, -0.88, 0.23, 0.40, -0.16, -0.80, 0.16, 0.34, podCol, podTopCol);
+    // Sidepod radiator intakes
+    body.addBox(-0.50, 0.30, 0.39, 0.32, 0.18, 0.05, [0.05, 0.05, 0.06]);
+    body.addBox(0.50, 0.30, 0.39, 0.32, 0.18, 0.05, [0.05, 0.05, 0.06]);
+    // Engine cover & classic roll hoop / overhead airbox (low on MP4/4, tall on FW14B / F2007 / BGP001)
+    const coverH = isMp4 ? 0.68 : 0.86;
+    const coverCol = isMp4 ? accent : primary;
+    body.addPrism(0, 0.42, coverH, -0.22, -1.46, 0.22, -0.14, -0.09, -1.42, 0.09, -0.14, coverCol, isFw14 ? accent : accent);
+    if (!isMp4) {
+      // Overhead intake scoop + T-Cam
+      body.addBox(0, coverH - 0.06, -0.16, 0.22, 0.20, 0.30, carbon);
+      body.addBox(0, coverH + 0.07, -0.16, 0.28, 0.04, 0.07, accent2);
+    } else {
+      // MP4/4 classic exposed rollbar + white/red livery chevron
+      body.addBox(0, 0.70, -0.14, 0.18, 0.16, 0.12, carbon);
+    }
+    if (isF2007) {
+      // Iconic F2007 sidepod winglets & white rear-engine accents
+      body.addBox(-0.56, 0.54, -0.25, 0.12, 0.18, 0.32, primary);
+      body.addBox(0.56, 0.54, -0.25, 0.12, 0.18, 0.32, primary);
+      body.addBox(0, 0.56, -0.82, 0.36, 0.18, 0.56, accent);
+    } else if (isBgp) {
+      // Brawn BGP 001 iconic black/fluorescent-yellow side stripes
+      body.addBox(-0.70, 0.18, -0.18, 0.04, 0.10, 1.38, accent2);
+      body.addBox(0.70, 0.18, -0.18, 0.04, 0.10, 1.38, accent2);
+      body.addBox(-0.68, 0.28, -0.18, 0.04, 0.06, 1.32, accent);
+      body.addBox(0.68, 0.28, -0.18, 0.04, 0.06, 1.32, accent);
+    } else if (isFw14) {
+      // Williams FW14B red stripe & white engine trim
+      body.addBox(0, 0.50, -0.95, 0.36, 0.08, 0.72, [0.95, 0.96, 0.98]);
+      body.addBox(-0.68, 0.28, -0.20, 0.04, 0.08, 1.25, accent2);
+      body.addBox(0.68, 0.28, -0.20, 0.04, 0.08, 1.25, accent2);
+    }
+    // Open-cockpit Driver Helmet (NO Halo!)
+    body.addBox(0, 0.58, 0.18, 0.24, 0.22, 0.26, accent2);
+    body.addBox(0, 0.60, 0.28, 0.20, 0.08, 0.08, [0.05, 0.07, 0.10]);
+    // Era-accurate Front Wing (wide low 2009 wing on BGP001, compact classic wing on MP4/4 & FW14B)
+    const fwW = isBgp ? 1.88 : isF2007 ? 1.66 : 1.56;
+    const fwCol = isBgp ? accent : isMp4 ? accent : isFw14 ? accent : primary;
+    body.addBox(0, 0.12, 2.00, fwW, 0.06, 0.38, carbon);
+    body.addBox(0, 0.18, 1.94, fwW * 0.94, 0.05, 0.22, fwCol);
+    body.addBox(-fwW * 0.49, 0.22, 1.96, 0.05, 0.22, 0.44, isBgp ? accent2 : fwCol);
+    body.addBox(fwW * 0.49, 0.22, 1.96, 0.05, 0.22, 0.44, isBgp ? accent2 : fwCol);
+    // Suspension wishbones
+    body.addBox(0, 0.26, 1.40, 1.56, 0.04, 0.12, carbon);
+    body.addBox(0, 0.26, -1.30, 1.56, 0.04, 0.14, carbon);
+    // Era-accurate Rear Wing (tall narrow 2009 wing on BGP001, wide low classic wing on MP4/4 & FW14B)
+    const rwW = isBgp ? 0.86 : is80s90s ? 1.12 : 1.02;
+    const rwY = isBgp ? 0.96 : is80s90s ? 0.82 : 0.88;
+    const rwEndCol = isBgp ? accent2 : isMp4 ? primary : isF2007 ? accent : primary;
+    body.addBox(-rwW * 0.5, rwY - 0.18, -1.86, 0.05, 0.62, 0.46, rwEndCol);
+    body.addBox(rwW * 0.5, rwY - 0.18, -1.86, 0.05, 0.62, 0.46, rwEndCol);
+    body.addBox(0, rwY, -1.88, rwW, 0.07, 0.34, isBgp ? accent : isMp4 ? accent : isFw14 ? accent : primary);
+    body.addBox(0, rwY - 0.26, -1.88, rwW * 0.96, 0.06, 0.22, carbon);
+    // Rear diffuser + center exhaust + rain light
+    body.addBox(0, 0.15, -1.76, 0.94, 0.12, 0.38, carbon);
+    body.addBox(0, 0.34, -1.92, 0.11, 0.11, 0.14, [0.58, 0.60, 0.65]);
+    brakeLights.addBox(0, 0.28, -1.96, 0.14, 0.14, 0.08, [1.0, 0.15, 0.15]);
+
+    const wStyle = carDef.wheelStyle || "classic5";
+    const wheelMesh = buildWheelMesh(gl, 0.335, is80s90s ? 0.36 : 0.34, [0.10, 0.10, 0.12], rim, 14, is80s90s, wStyle);
+    return {
+      body: body.build(gl),
+      brakeLights: brakeLights.build(gl),
+      activeWing: null,
+      wheel: wheelMesh,
+      wheelPositions: [
+        [-0.82, 0.335, 1.40, true],
+        [0.82, 0.335, 1.40, true],
+        [-0.85, 0.335, -1.30, false],
+        [0.85, 0.335, -1.30, false],
+      ],
+    };
+  }
+
   // === CLOSED-WHEEL GT / SUPERCAR / LE MANS / RALLY MESHES ===
   let bodyLen = 4.3;
   let bodyWidth = 1.84;
@@ -1043,6 +1942,38 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     cabinZ0 = -1.62;
     cabinZ1 = 0.46;
     noseHeight = 0.48;
+  } else if (carDef.bodyStyle === "roadster_na") {
+    bodyLen = 3.98;
+    bodyWidth = 1.70;
+    bodyHeight = 0.50;
+    cabinHeight = 0.40;
+    cabinZ0 = -0.95;
+    cabinZ1 = 0.35;
+    noseHeight = 0.44;
+  } else if (carDef.bodyStyle === "hot_hatch") {
+    bodyLen = 4.10;
+    bodyWidth = 1.76;
+    bodyHeight = 0.62;
+    cabinHeight = 0.54;
+    cabinZ0 = -1.86;
+    cabinZ1 = 0.58;
+    noseHeight = 0.54;
+  } else if (carDef.bodyStyle === "boxy_coupe") {
+    bodyLen = 4.28;
+    bodyWidth = 1.78;
+    bodyHeight = 0.60;
+    cabinHeight = 0.52;
+    cabinZ0 = -1.25;
+    cabinZ1 = 0.58;
+    noseHeight = 0.56;
+  } else if (carDef.bodyStyle === "xj220") {
+    bodyLen = 4.68;
+    bodyWidth = 1.96;
+    bodyHeight = 0.46;
+    cabinHeight = 0.42;
+    cabinZ0 = -1.05;
+    cabinZ1 = 0.85;
+    noseHeight = 0.38;
   }
 
   const hw = bodyWidth * 0.5;
@@ -1056,7 +1987,7 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   let frontTrackMult = 0.90;
   let rearTrackMult = 0.92;
 
-  if (carDef.bodyStyle === "lemans_gt1" || carDef.bodyStyle === "lemans_classic") {
+  if (carDef.bodyStyle === "lemans_gt1" || carDef.bodyStyle === "lemans_classic" || carDef.bodyStyle === "xj220") {
     wheelRadius = 0.305;
     wheelWidth = 0.22;
     frontTrackMult = 0.89;
@@ -1072,7 +2003,7 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     wheelWidth = 0.225;
     frontTrackMult = 0.90;
     rearTrackMult = 0.925;
-  } else if (carDef.bodyStyle === "ae86_hatch") {
+  } else if (carDef.bodyStyle === "ae86_hatch" || carDef.bodyStyle === "roadster_na" || carDef.bodyStyle === "hot_hatch") {
     wheelRadius = 0.295;
     wheelWidth = 0.205;
     frontTrackMult = 0.90;
@@ -1130,26 +2061,46 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   body.addBox(-(rearX + wheelWidth * 0.2), lipY, zR, 0.07, 0.045, 0.62, lipColor);
   body.addBox(rearX + wheelWidth * 0.2, lipY, zR, 0.07, 0.045, 0.62, lipColor);
 
-  // Cabin / Greenhouse (AE86 uses crisp fastback Liftback hatch tapering cleanly toward tail)
+  // Cabin / Greenhouse (Open-top Roadster for MX-5 NA, steep hatch for EK9/Delta, fastback for AE86)
   const roofY0 = 0.26 + bodyHeight - 0.04;
   const roofY1 = roofY0 + cabinHeight;
   const roofCol = carDef.blackRoof ? carbon : primary;
   const isAE86 = carDef.bodyStyle === "ae86_hatch";
-  body.addPrism(
-    0,
-    roofY0,
-    roofY1,
-    -hw * (isAE86 ? 0.85 : 0.82),
-    cabinZ0,
-    hw * (isAE86 ? 0.85 : 0.82),
-    cabinZ1,
-    -hw * (isAE86 ? 0.72 : 0.66),
-    isAE86 ? -0.92 : cabinZ0 + 0.35,
-    hw * (isAE86 ? 0.72 : 0.66),
-    cabinZ1 - (isAE86 ? 0.32 : 0.42),
-    darkGlass,
-    roofCol
-  );
+  const isRoadster = carDef.bodyStyle === "roadster_na";
+  const isHotHatch = carDef.bodyStyle === "hot_hatch";
+
+  if (isRoadster) {
+    // Open-top MX-5 NA8C: sloped windshield frame, dark recessed cockpit tub, twin bucket seats & rollbar + pop-up lights!
+    body.addPrism(0, roofY0, roofY1, -hw * 0.80, 0.16, hw * 0.80, 0.42, -hw * 0.74, 0.02, hw * 0.74, 0.18, darkGlass, primary);
+    body.addBox(0, roofY0 + 0.02, -0.45, bodyWidth * 0.72, 0.06, 0.96, [0.10, 0.11, 0.14]);
+    body.addBox(-0.32, roofY0 + 0.16, -0.62, 0.34, 0.28, 0.22, carbon);
+    body.addBox(0.32, roofY0 + 0.16, -0.62, 0.34, 0.28, 0.22, carbon);
+    // Chrome roll bar hoop behind seats
+    body.addBox(0, roofY0 + 0.30, -0.82, 0.96, 0.05, 0.06, [0.80, 0.82, 0.86]);
+    body.addBox(-0.46, roofY0 + 0.16, -0.82, 0.05, 0.28, 0.06, [0.80, 0.82, 0.86]);
+    body.addBox(0.46, roofY0 + 0.16, -0.82, 0.05, 0.28, 0.06, [0.80, 0.82, 0.86]);
+    // Classic Raised Pop-Up Headlights (跳燈)
+    body.addBox(-hw * 0.62, 0.26 + noseHeight + 0.05, hz - 0.34, 0.28, 0.12, 0.24, primary);
+    body.addBox(hw * 0.62, 0.26 + noseHeight + 0.05, hz - 0.34, 0.28, 0.12, 0.24, primary);
+    body.addBox(-hw * 0.62, 0.26 + noseHeight + 0.05, hz - 0.21, 0.22, 0.09, 0.04, headlight);
+    body.addBox(hw * 0.62, 0.26 + noseHeight + 0.05, hz - 0.21, 0.22, 0.09, 0.04, headlight);
+  } else {
+    body.addPrism(
+      0,
+      roofY0,
+      roofY1,
+      -hw * (isAE86 || isHotHatch ? 0.85 : 0.82),
+      cabinZ0,
+      hw * (isAE86 || isHotHatch ? 0.85 : 0.82),
+      cabinZ1,
+      -hw * (isAE86 || isHotHatch ? 0.74 : 0.66),
+      isAE86 ? -0.92 : isHotHatch ? cabinZ0 + 0.16 : cabinZ0 + 0.35,
+      hw * (isAE86 || isHotHatch ? 0.74 : 0.66),
+      cabinZ1 - (isAE86 || isHotHatch ? 0.30 : 0.42),
+      darkGlass,
+      roofCol
+    );
+  }
 
   // Toyota AE86 Panda Two-Tone Bumpers, Beltline Cladding, Pop-Up Headlights & Rear Lip Spoiler
   if (isAE86) {
@@ -1205,7 +2156,11 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     carDef.id === "porsche_gt3rs" ||
     carDef.id === "mclaren_f1_lm" ||
     carDef.id === "toyota_gt_one" ||
-    carDef.id === "ferrari_f40"
+    carDef.id === "ferrari_f40" ||
+    carDef.id === "ferrari_f8" ||
+    carDef.id === "pagani_zonda_c12" ||
+    carDef.id === "mercedes_clk_gtr" ||
+    carDef.id === "mazda_787b"
   ) {
     for (const fx of [-0.42, -0.21, 0.21, 0.42]) {
       body.addBox(fx, 0.21, -hz - 0.04, 0.03, 0.12, 0.14, [0.08, 0.09, 0.11]);
@@ -1220,7 +2175,14 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(ex, ey, -hz - 0.045, w, h, 0.13, metal);
     body.addBox(ex, ey, -hz - 0.095, w * 0.65, h * 0.65, 0.04, exhaustInner);
   };
-  if (exhaustStyle === "center_triple") {
+  if (exhaustStyle === "center_quad") {
+    // Iconic Pagani Zonda 2x2 center quad exhaust cluster!
+    body.addBox(0, 0.34, -hz - 0.02, 0.32, 0.24, 0.06, carbon);
+    addTailpipe(-0.08, 0.39, 0.09, 0.08);
+    addTailpipe(0.08, 0.39, 0.09, 0.08);
+    addTailpipe(-0.08, 0.29, 0.09, 0.08);
+    addTailpipe(0.08, 0.29, 0.09, 0.08);
+  } else if (exhaustStyle === "center_triple") {
     // Iconic Ferrari F40 triple center exhaust
     addTailpipe(-0.14, 0.24, 0.10, 0.09);
     addTailpipe(0, 0.24, 0.10, 0.09);
@@ -1281,9 +2243,45 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     if (carDef.id === "evo6_tme") {
       body.addBox(0, 0.28 + noseHeight, 1.08, 0.52, 0.05, 0.34, carbon);
     }
-  } else if (carDef.id === "r34_gtr" || carDef.id === "supra_a80") {
+  } else if (carDef.id === "r34_gtr" || carDef.id === "supra_a80" || carDef.id === "nissan_silvia_s15") {
     // Exposed metallic front-mount intercooler behind bumper grille
     body.addBox(0, 0.30, hz + 0.005, bodyWidth * 0.44, 0.13, 0.04, [0.70, 0.74, 0.80]);
+  } else if (carDef.id === "ferrari_f8") {
+    // F8 Tributo front S-Duct hood channel & side aero intakes
+    body.addBox(0, 0.27 + noseHeight, 1.35, 0.46, 0.04, 0.38, carbon);
+    body.addBox(-hw - 0.008, 0.48, -0.25, 0.03, 0.14, 0.50, carbon);
+    body.addBox(hw + 0.008, 0.48, -0.25, 0.03, 0.14, 0.50, carbon);
+  } else if (carDef.id === "mazda_787b") {
+    // Iconic Renown #55 Orange/Green Group C livery blocks & white separator accent
+    body.addBox(0, 0.27 + noseHeight, 1.30, bodyWidth * 0.64, 0.04, 0.90, accent);
+    body.addBox(-hw * 0.56, 0.27 + bodyHeight, -0.65, 0.42, 0.04, 1.35, accent);
+    body.addBox(hw * 0.56, 0.27 + bodyHeight, -0.65, 0.42, 0.04, 1.35, accent);
+    body.addBox(0, 0.28 + noseHeight, 0.82, bodyWidth * 0.70, 0.04, 0.08, accent2);
+  } else if (carDef.id === "mercedes_clk_gtr") {
+    // Iconic silver Mercedes front grille bar & fender louvers
+    body.addBox(0, 0.44, hz + 0.005, 0.56, 0.12, 0.04, [0.85, 0.88, 0.92]);
+    body.addBox(-hw * 0.66, 0.27 + noseHeight, zF, 0.26, 0.03, 0.36, carbon);
+    body.addBox(hw * 0.66, 0.27 + noseHeight, zF, 0.26, 0.03, 0.36, carbon);
+  } else if (carDef.id === "bmw_m3_e30") {
+    // BMW twin kidney grille + hood power bulge
+    body.addBox(-0.11, 0.50, hz + 0.01, 0.14, 0.16, 0.04, [0.06, 0.07, 0.09]);
+    body.addBox(0.11, 0.50, hz + 0.01, 0.14, 0.16, 0.04, [0.06, 0.07, 0.09]);
+    body.addBox(0, 0.21, hz + 0.05, bodyWidth * 0.96, 0.06, 0.20, accent);
+  } else if (carDef.id === "lancia_delta_hf") {
+    // Delta HF hood louver vents + rally front bumper fogs
+    body.addBox(0, 0.27 + noseHeight, 1.15, 0.68, 0.04, 0.30, carbon);
+    body.addBox(-hw * 0.56, 0.35, hz + 0.01, 0.18, 0.11, 0.04, [1.0, 0.92, 0.55]);
+    body.addBox(hw * 0.56, 0.35, hz + 0.01, 0.18, 0.11, 0.04, [1.0, 0.92, 0.55]);
+  } else if (carDef.id === "honda_civic_ek9") {
+    // Civic Type R iconic red front badge & front chin lip
+    body.addBox(0, 0.54, hz + 0.01, 0.14, 0.10, 0.03, accent);
+    body.addBox(0, 0.20, hz + 0.04, bodyWidth * 0.95, 0.06, 0.18, primary);
+  } else if (carDef.id === "pagani_zonda_c12") {
+    // Zonda twin front intake ducts & side air scoops
+    body.addBox(-0.46, 0.34, hz + 0.005, 0.38, 0.14, 0.05, [0.06, 0.07, 0.09]);
+    body.addBox(0.46, 0.34, hz + 0.005, 0.38, 0.14, 0.05, [0.06, 0.07, 0.09]);
+    body.addBox(-hw - 0.008, 0.48, -0.35, 0.03, 0.14, 0.44, carbon);
+    body.addBox(hw + 0.008, 0.48, -0.35, 0.03, 0.14, 0.44, carbon);
   }
 
   // Mid-engine rear deck cooling louvers (F40 / Countach / F1 LM / NSX-R)
@@ -1367,12 +2365,37 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(-0.6, deckY + 0.22, rearZ - 0.05, 0.08, 0.44, 0.35, accent);
     body.addBox(0.6, deckY + 0.22, rearZ - 0.05, 0.08, 0.44, 0.35, accent);
     body.addBox(0, deckY + 0.44, rearZ - 0.1, bodyWidth * 0.96, 0.07, 0.36, primary);
+  } else if (carDef.wingStyle === "dtm") {
+    // E30 M3 Sport Evolution raised rear wing with gurney lip
+    body.addBox(-hw * 0.78, deckY + 0.14, rearZ, 0.09, 0.28, 0.24, primary);
+    body.addBox(hw * 0.78, deckY + 0.14, rearZ, 0.09, 0.28, 0.24, primary);
+    body.addBox(0, deckY + 0.28, rearZ, bodyWidth * 0.88, 0.06, 0.26, primary);
+    body.addBox(0, deckY + 0.31, rearZ - 0.10, bodyWidth * 0.86, 0.04, 0.06, accent);
+  } else if (carDef.wingStyle === "hatch_wing" || carDef.wingStyle === "rally_hatch") {
+    // Roof-mounted hatchback spoiler (EK9 Type R / Lancia Delta HF Evo II)
+    const wy = roofY1 + (carDef.wingStyle === "rally_hatch" ? 0.10 : 0.04);
+    body.addBox(-hw * 0.62, roofY1 + 0.02, cabinZ0 + 0.20, 0.07, 0.14, 0.20, primary);
+    body.addBox(hw * 0.62, roofY1 + 0.02, cabinZ0 + 0.20, 0.07, 0.14, 0.20, primary);
+    body.addBox(0, wy, cabinZ0 + 0.12, bodyWidth * 0.76, 0.07, 0.26, primary);
+  } else if (carDef.wingStyle === "zonda") {
+    // Pagani Zonda split twin-deck wing style
+    body.addBox(-0.48, deckY + 0.14, rearZ, 0.06, 0.26, 0.22, carbon);
+    body.addBox(0.48, deckY + 0.14, rearZ, 0.06, 0.26, 0.22, carbon);
+    body.addBox(0, deckY + 0.26, rearZ - 0.04, bodyWidth * 0.88, 0.06, 0.26, primary);
+  } else if (carDef.wingStyle === "lip" && !isAE86) {
+    // Subtle integrated rear deck aero lip (e.g. Ferrari F8 Tributo)
+    body.addBox(0, deckY + 0.04, -hz + 0.12, bodyWidth * 0.88, 0.07, 0.20, primary);
   }
 
-  // Headlights (skip flush bumper headlights on pop-up AE86, instead use front amber turn indicators)
-  if (carDef.bodyStyle === "ae86_hatch") {
-    body.addBox(-hw * 0.68, 0.36, hz + 0.12, 0.24, 0.06, 0.03, [0.95, 0.58, 0.12]);
-    body.addBox(hw * 0.68, 0.36, hz + 0.12, 0.24, 0.06, 0.03, [0.95, 0.58, 0.12]);
+  // Headlights (skip flush bumper headlights on pop-up AE86 & MX-5 NA, use front amber indicators instead)
+  if (carDef.bodyStyle === "ae86_hatch" || carDef.bodyStyle === "roadster_na") {
+    body.addBox(-hw * 0.64, 0.36, hz + 0.04, 0.22, 0.06, 0.03, [0.95, 0.58, 0.12]);
+    body.addBox(hw * 0.64, 0.36, hz + 0.04, 0.22, 0.06, 0.03, [0.95, 0.58, 0.12]);
+  } else if (carDef.id === "lancia_delta_hf" || carDef.id === "bmw_m3_e30") {
+    // Classic European quad round headlamps
+    [-0.68, -0.48, 0.48, 0.68].forEach((hx) => {
+      body.addBox(hx, 0.26 + noseHeight * 0.62, hz - 0.01, 0.14, 0.13, 0.06, headlight);
+    });
   } else {
     body.addBox(-hw * 0.64, 0.26 + noseHeight * 0.62, hz - 0.02, 0.32, 0.13, 0.06, headlight);
     body.addBox(hw * 0.64, 0.26 + noseHeight * 0.62, hz - 0.02, 0.32, 0.13, 0.06, headlight);
