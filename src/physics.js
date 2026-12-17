@@ -161,15 +161,21 @@ export class CarEntity {
     this.aiOvertakeTimer = 0;
     this.aiOvertakeOffset = 0;
     this.slipstreamActive = 0;
+    this.launchReactionTimer = 0;
+    this.gridSide = 0;
   }
 
   placeOnGrid(spline, slotIndex, totalGrid = 6, trackDef = null) {
     const row = Math.floor(slotIndex / 2);
-    const side = slotIndex % 2 === 0 ? -1 : 1;
-    const distBehind = 11 + row * 9.5;
+    const isRight = slotIndex % 2 === 1;
+    const side = isRight ? 1 : -1;
+    // Staggered 2x2 grid: 14.5m per row (~3 car lengths) + 6.5m stagger between left/right slots
+    const distBehind = 12.0 + row * 14.5 + (isRight ? 6.5 : 0);
     const s = (spline.totalLength - distBehind + spline.totalLength) % spline.totalLength;
     const sample = spline.sampleAtS(s);
-    const lat = side * 3.1;
+    const roadW = sample.w || 14;
+    const latSep = Math.min(3.45, Math.max(2.45, roadW * 0.24));
+    const lat = side * latSep;
     this.pos = Vec3.add(sample.pos, Vec3.scale(sample.right, lat));
     this.pos[1] = getRoadSurfaceY(sample, lat, trackDef) + 0.015;
     this.vel = [0, 0, 0];
@@ -213,7 +219,16 @@ export class CarEntity {
     this.bestSectorTimes = [null, null, null, null];
     this.lastSplitDelta = null;
     this.lastSplitTimer = 0;
-    this.aiTargetOffset = side * 3.1 * 0.7;
+    this.aiTargetOffset = side * latSep * 0.85;
+    this.gridSide = side;
+    const tier = this.aiTier || (this.aiSkill >= 1.07 ? "GT_LEGEND" : this.aiSkill >= 0.99 ? "PRO" : "AMATEUR");
+    if (!this.isPlayer) {
+      if (tier === "GT_LEGEND") this.launchReactionTimer = 0.02 + Math.random() * 0.07;
+      else if (tier === "PRO") this.launchReactionTimer = 0.08 + Math.random() * 0.11;
+      else this.launchReactionTimer = 0.16 + Math.random() * 0.14;
+    } else {
+      this.launchReactionTimer = 0;
+    }
     this.aiDefendLockTimer = 0;
     this.aiDefendOffset = 0;
     this.aiOvertakeTimer = 0;
@@ -695,7 +710,12 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
   return sSample;
 }
 
-export function computeAIInput(car, track, allCars, dt) {
+export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
+  if (!car.isPlayer && car.launchReactionTimer > 0) {
+    car.launchReactionTimer = Math.max(0, car.launchReactionTimer - dt);
+    return { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false };
+  }
+
   const spline = track.spline;
   const phys = car.tunedPhysics || car.def.physics;
   car.aiLaneTimer -= dt;
@@ -809,6 +829,10 @@ export function computeAIInput(car, track, allCars, dt) {
   if (car.aiOvertakeTimer > 0) car.aiOvertakeTimer = Math.max(0, car.aiOvertakeTimer - dt);
 
   let laneOffset = racingLineOffset;
+  if (raceTime < 1.8 && car.gridSide) {
+    // Hold staggered grid lane cleanly off the line before merging onto racing line
+    laneOffset = car.gridSide * Math.min(3.2, hwNow * 0.42);
+  }
   let draftTargetAhead = null;
   let bestAheadDist = Infinity;
   let defending = false;
@@ -969,6 +993,11 @@ export function computeAIInput(car, track, allCars, dt) {
     brake = Math.min(1, (0.28 + (car.speed - safeSpeed) / 5.0) * Math.min(1.18, brakeMult + 0.12));
   } else if (car.speed > safeSpeed * coastThresh) {
     throttle = Math.min(throttleCap, tier === "GT_LEGEND" ? 0.78 : 0.65);
+  }
+
+  // Launch anti-pileup: prevent rear-pack AI from slamming into cars directly ahead off the line
+  if (raceTime < 2.6 && blockerAhead && blockerAheadDist < 7.5 && blockerAhead.other.speed < car.speed + 1.2) {
+    throttle = Math.min(throttle, 0.45);
   }
 
   const boost =

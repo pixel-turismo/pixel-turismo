@@ -24,7 +24,7 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=24";
+} from "./physics.js?v=25";
 import { RetroAudio } from "./audio.js?v=25";
 import { DualSenseController } from "./dualsense.js?v=25";
 import { IdleGuard } from "./idleGuard.js";
@@ -2678,7 +2678,7 @@ class PixelTurismoApp {
       if (car.isPlayer && !car.finished) {
         input = this._readPlayerInput();
       } else {
-        input = computeAIInput(car, this.trackInstance, this.cars, dt);
+        input = computeAIInput(car, this.trackInstance, this.cars, dt, this.raceTime);
       }
 
       const prevLap = car.lap;
