@@ -830,43 +830,118 @@ body {
   top: max(12px, env(safe-area-inset-top));
   left: max(14px, env(safe-area-inset-left));
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  gap: clamp(6px, 1.2vw, 14px);
+  gap: 6px;
+}
+
+.hud-tl-header {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1vw, 10px);
 }
 
 .pos-box {
-  background: rgba(8, 12, 22, 0.82);
+  background: rgba(8, 12, 22, 0.84);
   border: 2px solid #485f8e;
-  padding: 6px 12px;
+  padding: 5px 11px;
   line-height: 1;
 }
 .pos-num {
-  font-size: 38px;
+  font-size: 32px;
   font-weight: 900;
   color: #ffd15c;
 }
 .pos-total {
-  font-size: 15px;
+  font-size: 14px;
   color: #a8b7d4;
 }
 
 .lap-box {
-  background: rgba(8, 12, 22, 0.82);
+  background: rgba(8, 12, 22, 0.84);
   border: 1px solid #3c4f78;
-  padding: 7px 12px;
+  padding: 7px 11px;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.25;
   color: #b7c4dc;
 }
 .lap-box b {
   color: #ffffff;
-  margin-left: 6px;
+  margin-left: 5px;
 }
-.split-diff.delta-fast {
-  color: #5ef59b;
+
+/* GT7-style Live Position & Gap Timing Tower */
+.gt-timing-tower {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 196px;
+  max-width: 236px;
+  background: rgba(6, 10, 19, 0.72);
+  border: 1px solid rgba(72, 95, 142, 0.75);
+  border-left: 3px solid #38b6ff;
+  padding: 4px 5px;
+  backdrop-filter: blur(2px);
 }
-.split-diff.delta-slow {
-  color: #ff626d;
+.gt-row {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 5px;
+  font-size: 11px;
+  line-height: 1.25;
+  color: #d6e2f7;
+  background: rgba(16, 24, 42, 0.55);
+  border-radius: 2px;
+}
+.gt-row.is-leader {
+  background: rgba(24, 36, 62, 0.72);
+}
+.gt-row.is-player {
+  background: linear-gradient(90deg, rgba(32, 118, 255, 0.82), rgba(20, 68, 160, 0.82));
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: inset 2px 0 0 #ffd15c;
+}
+.gt-pos {
+  font-weight: 900;
+  text-align: center;
+  color: #9cb4de;
+}
+.gt-row.is-leader .gt-pos {
+  color: #ffd15c;
+}
+.gt-row.is-player .gt-pos {
+  color: #ffd15c;
+}
+.gt-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.3px;
+}
+.gt-gap-leader {
+  font-size: 10px;
+  font-weight: 900;
+  color: #ffd15c;
+  letter-spacing: 0.5px;
+}
+.gt-gap {
+  font-size: 10px;
+  font-weight: 700;
+  color: #b7c8e6;
+  font-variant-numeric: tabular-nums;
+}
+.gt-gap-you {
+  font-size: 10px;
+  font-weight: 900;
+  color: #ffe388;
+  font-variant-numeric: tabular-nums;
+}
+.gt-gap-wait {
+  font-size: 10px;
+  color: #7d92b8;
 }
 
 .hud-top-center {
@@ -1088,10 +1163,37 @@ body {
   touch-action: none;
 }
 
-.steer-pad {
+.touch-left {
   position: absolute;
   left: max(16px, env(safe-area-inset-left));
   bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 2vmin, 16px);
+  pointer-events: none;
+  touch-action: none;
+}
+
+.tc-btn.lookback {
+  pointer-events: auto;
+  border-color: #6b8fd6;
+  background: rgba(12, 20, 38, 0.76);
+  color: #dceaff;
+  width: clamp(86px, 16vmin, 122px);
+  height: clamp(32px, 5.5vmin, 44px);
+  font-size: clamp(10px, 1.6vmin, 13px);
+  letter-spacing: 0.5px;
+}
+.tc-btn.lookback.pressed {
+  background: rgba(45, 118, 255, 0.78);
+  border-color: #82d4ff;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 182, 255, 0.65);
+}
+
+.steer-pad {
+  position: relative;
   width: clamp(102px, 19vmin, 168px);
   height: clamp(102px, 19vmin, 168px);
   background: radial-gradient(circle, rgba(22, 34, 62, 0.82) 0%, rgba(10, 16, 30, 0.88) 100%);
@@ -1321,10 +1423,33 @@ body {
     grid-template-columns: 200px 1fr 250px;
     grid-template-rows: 1fr;
   }
-  .steer-pad {
+  .touch-left {
+    left: max(14px, env(safe-area-inset-left));
     bottom: calc(12px + env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  .tc-btn.lookback {
+    width: 82px;
+    height: 30px;
+    font-size: 10px;
+  }
+  .steer-pad {
     width: clamp(92px, 24dvh, 114px);
     height: clamp(92px, 24dvh, 114px);
+  }
+  .gt-timing-tower {
+    min-width: 156px;
+    max-width: 186px;
+    padding: 3px 4px;
+    gap: 1px;
+  }
+  .gt-row {
+    font-size: 9.5px;
+    padding: 1px 4px;
+    gap: 4px;
+  }
+  .gt-gap-leader, .gt-gap, .gt-gap-you, .gt-gap-wait {
+    font-size: 9px;
   }
   .touch-right {
     bottom: calc(12px + env(safe-area-inset-bottom));
@@ -1346,9 +1471,17 @@ body {
 
 /* Tablet / iPad Touch Controls Enlargement */
 @media (min-width: 720px) and (min-height: 540px) {
-  .steer-pad {
+  .touch-left {
     left: max(24px, env(safe-area-inset-left));
     bottom: max(24px, env(safe-area-inset-bottom));
+    gap: 14px;
+  }
+  .tc-btn.lookback {
+    width: 118px;
+    height: 42px;
+    font-size: 13px;
+  }
+  .steer-pad {
     width: clamp(144px, 18vmin, 174px);
     height: clamp(144px, 18vmin, 174px);
   }

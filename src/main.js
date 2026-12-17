@@ -1,5 +1,5 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=15";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=19";
 import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=14";
 import {
   CAR_DEFS,
@@ -16,7 +16,7 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=18";
+} from "./physics.js?v=19";
 import { RetroAudio } from "./audio.js?v=18";
 import { IdleGuard } from "./idleGuard.js";
 import {
@@ -219,7 +219,10 @@ class PixelTurismoApp {
     this.touchDetected =
       window.matchMedia("(pointer: coarse)").matches ||
       (navigator.maxTouchPoints || 0) > 0;
-    this.touchState = { steer: 0, gas: false, brake: false, boost: false };
+    this.touchState = { steer: 0, gas: false, brake: false, boost: false, lookBack: false };
+    this._wasLookingBack = false;
+    this._lastTowerRender = 0;
+    this._lastTowerPos = 0;
     this.camMode = this.save.settings.camMode || 0;
     this.camNames = ["CHASE", "FAR CHASE", "HOOD", "COCKPIT"];
     this.camPos = [0, 5, -10];
@@ -725,6 +728,7 @@ class PixelTurismoApp {
     bindTouch("tc-gas", "gas");
     bindTouch("tc-brake", "brake");
     bindTouch("tc-boost", "boost");
+    bindTouch("tc-lookback", "lookBack");
   }
 
   _syncTouchVisibility() {
@@ -751,7 +755,7 @@ class PixelTurismoApp {
     window.addEventListener("keydown", (e) => {
       this.audio.ensureContext();
       if (this.state === "RACING") {
-        if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+        if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Escape"].includes(e.code)) {
           e.preventDefault();
         }
         if (e.code === "KeyV" || e.code === "KeyC") {
@@ -763,10 +767,13 @@ class PixelTurismoApp {
             this._resetPlayerToTrack();
           }
         } else if (e.code === "Escape" || e.code === "KeyP") {
-          this._pauseRace();
+          if (!e.repeat) this._pauseRace();
         }
       } else if (this.state === "PAUSED") {
-        if (e.code === "Escape" || e.code === "KeyP") this._resumeRace();
+        if (e.code === "Escape" || e.code === "KeyP") {
+          e.preventDefault();
+          if (!e.repeat) this._resumeRace();
+        }
       } else if (this.state === "LICENSE_RESULT") {
         if (e.code === "KeyR" && !e.repeat && this.activeLicenseTest) {
           this._startLicenseTest(this.activeLicenseTest.id);
@@ -779,6 +786,7 @@ class PixelTurismoApp {
     });
     window.addEventListener("blur", () => {
       this.keys = {};
+      if (this.touchState) this.touchState.lookBack = false;
     });
   }
 
@@ -1199,7 +1207,10 @@ class PixelTurismoApp {
 
     document.getElementById("tip-space").textContent = playerDef.isF12026 ? "MOM 350kW 電能加速" : "手煞車甩尾";
     document.getElementById("tc-boost").textContent = playerDef.isF12026 ? "⚡ MOM" : "DRIFT 甩尾";
-    this.touchState = { steer: 0, gas: false, brake: false, boost: false };
+    this.touchState = { steer: 0, gas: false, brake: false, boost: false, lookBack: false };
+    this._wasLookingBack = false;
+    this._lastTowerRender = 0;
+    this._lastTowerPos = 0;
     this._syncTouchVisibility();
     document.getElementById("aero-pill").classList.toggle("hidden", !playerDef.isF12026);
     document.getElementById("license-hud-goal").classList.add("hidden");
@@ -1296,7 +1307,10 @@ class PixelTurismoApp {
 
     document.getElementById("tip-space").textContent = carDef.isF12026 ? "MOM 350kW 電能加速" : "手煞車甩尾";
     document.getElementById("tc-boost").textContent = carDef.isF12026 ? "⚡ MOM" : "DRIFT 甩尾";
-    this.touchState = { steer: 0, gas: false, brake: false, boost: false };
+    this.touchState = { steer: 0, gas: false, brake: false, boost: false, lookBack: false };
+    this._wasLookingBack = false;
+    this._lastTowerRender = 0;
+    this._lastTowerPos = 0;
     this._syncTouchVisibility();
     document.getElementById("aero-pill").classList.toggle("hidden", !carDef.isF12026);
     document.getElementById("hud-pos-box").classList.add("hidden");
@@ -1376,6 +1390,8 @@ class PixelTurismoApp {
   _pauseRace() {
     if (this.state !== "RACING") return;
     this.state = "PAUSED";
+    this.keys = {};
+    if (this.touchState) this.touchState.lookBack = false;
     this.audio.stopEngine();
     this._showScreen("PAUSE");
   }
@@ -1383,6 +1399,7 @@ class PixelTurismoApp {
   _resumeRace() {
     if (this.state !== "PAUSED") return;
     this.state = "RACING";
+    this.lastFrameTime = performance.now();
     this.audio.startEngine();
     this._showScreen("RACING");
   }
@@ -1960,11 +1977,59 @@ class PixelTurismoApp {
     });
   }
 
+  _getHoodCamMount(carDef) {
+    if (carDef.isF12026) return { y: 0.98, z: 0.72, roofY: 1.05 };
+    switch (carDef.bodyStyle) {
+      case "lemans_gt1":
+      case "lemans_classic":
+        return { y: 1.02, z: 0.68, roofY: 1.32 };
+      case "wedge_mr":
+      case "wedge_extreme":
+      case "hyper_lm":
+        return { y: 1.08, z: 0.66, roofY: 1.38 };
+      case "viper":
+        return { y: 1.18, z: 0.42, roofY: 1.46 };
+      case "rally_sedan":
+        return { y: 1.28, z: 0.62, roofY: 1.62 };
+      case "ae86_hatch":
+        // Clear of raised pop-up headlights (top y~0.85, z~1.75) & windshield
+        return { y: 1.20, z: 0.62, roofY: 1.50 };
+      case "porsche_911":
+        return { y: 1.20, z: 0.60, roofY: 1.52 };
+      default:
+        return { y: 1.22, z: 0.62, roofY: 1.54 };
+    }
+  }
+
+  _shortCarLabel(carDef) {
+    const map = {
+      r34_gtr: "GT-R R34",
+      r35_nismo: "GT-R R35",
+      supra_a80: "SUPRA RZ",
+      nsx_r: "NSX-R",
+      rx7_fd: "RX-7 FD",
+      subaru_22b: "22B STI",
+      evo6_tme: "EVO VI",
+      ae86_trueno: "AE86",
+      porsche_gt3rs: "911 GT3RS",
+      ferrari_f40: "F40",
+      countach_qv: "COUNTACH",
+      mclaren_f1_lm: "F1 LM",
+      viper_gts: "VIPER GTS",
+      ford_gt40: "GT40 MkII",
+      toyota_gt_one: "GT-ONE",
+      f1_2026_proto: "APEX-26",
+    };
+    return map[carDef.id] || carDef.name.slice(0, 9).toUpperCase();
+  }
+
   _renderRace(isFinishCinema = false) {
     if (!this.trackInstance || !this.playerCar) return;
     const p = this.playerCar;
     const fwd = [Math.sin(p.heading), 0, Math.cos(p.heading)];
     const sSample = this.trackInstance.spline.sampleAtS(p.trackS);
+    const lookingBack = !isFinishCinema && this.state === "RACING" && !!(this.keys["KeyQ"] || this.touchState.lookBack);
+    const hoodMount = this._getHoodCamMount(p.def);
 
     let desiredEye, desiredTarget, fov = 62;
     if (isFinishCinema) {
@@ -1988,6 +2053,18 @@ class PixelTurismoApp {
       // Lock directly to the smooth orbiting offset around the moving car so high speed never causes lag behind the car
       this.camPos = desiredEye;
       this.camTarget = desiredTarget;
+    } else if (lookingBack) {
+      // Rearview / Look Back camera (instant snap, clear of car roof/wing)
+      if (this.camMode >= 2) {
+        const ry = hoodMount.roofY + 0.34;
+        desiredEye = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, -0.35), [0, ry, 0]));
+        desiredTarget = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, -26), [0, ry - 0.25 - sSample.tangent[1] * 8, 0]));
+        fov = 72;
+      } else {
+        desiredEye = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, 5.8), [0, 2.25, 0]));
+        desiredTarget = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, -12.0), [0, 0.9, 0]));
+        fov = 66;
+      }
     } else if (this.camMode === 0) {
       // Chase Near (Classic GT!)
       desiredEye = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, -6.6), [0, 2.35, 0]));
@@ -1999,25 +2076,32 @@ class PixelTurismoApp {
       desiredTarget = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, 7.0), [0, 1.0, 0]));
       fov = 66;
     } else if (this.camMode === 2) {
-      // Hood Cam
-      const hy = p.def.isF12026 ? 0.85 : 1.08;
-      desiredEye = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, 1.35), [0, hy, 0]));
-      desiredTarget = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, 24), [0, hy - 0.2 + sSample.tangent[1] * 8, 0]));
+      // Hood Cam: per-car cowl height & hard lock so high speed never lags into cabin/windshield/headlights
+      const hy = hoodMount.y;
+      const hzCam = hoodMount.z;
+      desiredEye = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, hzCam), [0, hy, 0]));
+      desiredTarget = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, 24), [0, hy - 0.16 + sSample.tangent[1] * 8, 0]));
       fov = 72;
     } else {
       // Roof / Driver Eye Cam (above cabin/helmet without clipping solid interior mesh)
-      const cy = p.def.isF12026 ? 1.02 : 1.52;
+      const cy = hoodMount.roofY;
       const cz = p.def.isF12026 ? 0.32 : 0.15;
       desiredEye = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, cz), [0, cy, 0]));
-      desiredTarget = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, 22), [0, cy - 0.3 + sSample.tangent[1] * 8, 0]));
+      desiredTarget = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, 22), [0, cy - 0.28 + sSample.tangent[1] * 8, 0]));
       fov = 74;
     }
 
     if (!isFinishCinema) {
-      const camLerp = this.camMode >= 2 ? 0.65 : 0.16;
-      this.camPos = Vec3.lerp(this.camPos, desiredEye, camLerp);
-      this.camTarget = Vec3.lerp(this.camTarget, desiredTarget, 0.35);
+      const snapCam = lookingBack || this._wasLookingBack || this.camMode >= 2;
+      if (snapCam) {
+        this.camPos = desiredEye;
+        this.camTarget = desiredTarget;
+      } else {
+        this.camPos = Vec3.lerp(this.camPos, desiredEye, 0.16);
+        this.camTarget = Vec3.lerp(this.camTarget, desiredTarget, 0.35);
+      }
     }
+    this._wasLookingBack = lookingBack;
 
     const baseTheme = this.trackInstance.def.theme;
     const activeTheme = sSample.tunnel
@@ -2095,29 +2179,8 @@ class PixelTurismoApp {
     document.getElementById("hud-lap-time").textContent = formatTime(lapTimeDisp);
     document.getElementById("hud-best-time").textContent = formatTime(bestTimeDisp);
 
-    // Split / Delta indicator (+/- green/red)
-    const splitEl = document.getElementById("hud-split-diff");
-    if (splitEl) {
-      splitEl.classList.remove("delta-fast", "delta-slow");
-      if (p.lastSplitTimer > 0 && p.lastSplitDelta !== null) {
-        const sign = p.lastSplitDelta <= 0 ? "-" : "+";
-        splitEl.textContent = `${sign}${Math.abs(p.lastSplitDelta).toFixed(3)}`;
-        splitEl.classList.add(p.lastSplitDelta <= 0 ? "delta-fast" : "delta-slow");
-      } else if (this.raceMode === "GRAND_PRIX" && this.raceStarted && standings.length > 1) {
-        if (pos === 1) {
-          const gapBehind = Math.max(0, (p.totalDistance - standings[1].totalDistance) / Math.max(18, Math.abs(p.speed) + 20));
-          splitEl.textContent = `-${gapBehind.toFixed(2)}s`;
-          splitEl.classList.add("delta-fast");
-        } else {
-          const leader = standings[0];
-          const gapLeader = Math.max(0, (leader.totalDistance - p.totalDistance) / Math.max(18, Math.abs(leader.speed) + 20));
-          splitEl.textContent = `+${gapLeader.toFixed(2)}s`;
-          splitEl.classList.add("delta-slow");
-        }
-      } else {
-        splitEl.textContent = "--.---";
-      }
-    }
+    // GT7-style Live Position & Gap Timing Tower (replaces legacy single DIFF line)
+    this._updateTimingTower(standings, pos);
 
     if (p.def.isF12026) {
       const pill = document.getElementById("aero-pill");
@@ -2132,6 +2195,58 @@ class PixelTurismoApp {
 
     this._drawMinimap();
     this._drawTacho(p);
+  }
+
+  _updateTimingTower(standings, playerPos) {
+    const tower = document.getElementById("hud-timing-tower");
+    if (!tower) return;
+    if (this.raceMode !== "GRAND_PRIX" || standings.length <= 1) {
+      tower.classList.add("hidden");
+      return;
+    }
+    tower.classList.remove("hidden");
+
+    const now = performance.now();
+    if (this._lastTowerRender && now - this._lastTowerRender < 110 && this._lastTowerPos === playerPos) {
+      return;
+    }
+    this._lastTowerRender = now;
+    this._lastTowerPos = playerPos;
+
+    const compact = (window.innerHeight || 800) <= 520;
+    const maxRows = compact ? 5 : Math.min(10, standings.length);
+    const leader = standings[0];
+    const refSpeed = Math.max(24, Math.abs(leader.speed) * 0.65 + (leader.def.physics?.topSpeedMs || 70) * 0.35);
+
+    const indices = [];
+    for (let i = 0; i < Math.min(maxRows, standings.length); i++) indices.push(i);
+    const pIdx = playerPos - 1;
+    if (pIdx >= maxRows && pIdx < standings.length) {
+      indices[indices.length - 1] = pIdx;
+    }
+
+    let html = "";
+    for (let k = 0; k < indices.length; k++) {
+      const idx = indices[k];
+      const car = standings[idx];
+      const rank = idx + 1;
+      const isPlayer = car.isPlayer;
+      const label = isPlayer ? `YOU · ${this._shortCarLabel(car.def)}` : this._shortCarLabel(car.def);
+      let gapText = "LEADER";
+      let gapCls = "gt-gap-leader";
+      if (idx > 0) {
+        if (!this.raceStarted) {
+          gapText = "--.--";
+          gapCls = "gt-gap-wait";
+        } else {
+          const gapSec = Math.max(0.01, (leader.totalDistance - car.totalDistance) / refSpeed);
+          gapText = gapSec >= 60 ? `+${Math.floor(gapSec / 60)}:${String(Math.floor(gapSec % 60)).padStart(2, "0")}` : `+${gapSec.toFixed(2)}s`;
+          gapCls = isPlayer ? "gt-gap-you" : "gt-gap";
+        }
+      }
+      html += `<div class="gt-row${isPlayer ? " is-player" : ""}${rank === 1 ? " is-leader" : ""}"><span class="gt-pos">${rank}</span><span class="gt-name">${label}</span><span class="${gapCls}">${gapText}</span></div>`;
+    }
+    tower.innerHTML = html;
   }
 
   _syncHudCanvasDPR(canvas, ctx, logicalW, logicalH) {

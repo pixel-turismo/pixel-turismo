@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=13" />
+  <link rel="stylesheet" href="style.css?v=14" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -231,13 +231,15 @@
     <!-- IN-RACE HUD -->
     <div id="hud" class="hud hidden">
       <div class="hud-top-left">
-        <div class="pos-box" id="hud-pos-box">
-          <span id="hud-pos" class="pos-num">1</span><span id="hud-pos-total" class="pos-total">/6</span>
+        <div class="hud-tl-header">
+          <div class="pos-box" id="hud-pos-box">
+            <span id="hud-pos" class="pos-num">1</span><span id="hud-pos-total" class="pos-total">/6</span>
+          </div>
+          <div class="lap-box">
+            <div>LAP <b id="hud-lap">1/3</b></div>
+          </div>
         </div>
-        <div class="lap-box">
-          <div>LAP <b id="hud-lap">1/3</b></div>
-          <div>DIFF <b id="hud-split-diff" class="split-diff">--.---</b></div>
-        </div>
+        <div id="hud-timing-tower" class="gt-timing-tower hidden"></div>
       </div>
 
       <div class="hud-top-center">
@@ -273,15 +275,18 @@
       <canvas id="tachoCanvas" width="300" height="214"></canvas>
 
       <div id="hud-controls-tip" class="hud-tip">
-        W 油門 · S 煞車 · A/D 轉向 · SPACE <span id="tip-space">手煞車</span> · V 轉換視角 · R 重置
+        W 油門 · S 煞車 · A/D 轉向 · SPACE <span id="tip-space">手煞車</span> · V 視角 · Q 倒後鏡 · R 重置 · ESC 暫停
       </div>
 
       <!-- Mobile / Tablet Multi-Touch Controls -->
       <div id="touch-controls" class="touch-controls hidden">
-        <div id="tc-steer-pad" class="steer-pad">
-          <div class="steer-crosshair-h"></div>
-          <div class="steer-crosshair-v"></div>
-          <div id="tc-steer-knob" class="steer-knob"></div>
+        <div class="touch-left">
+          <button id="tc-lookback" class="tc-btn lookback" type="button">◄ 倒後鏡</button>
+          <div id="tc-steer-pad" class="steer-pad">
+            <div class="steer-crosshair-h"></div>
+            <div class="steer-crosshair-v"></div>
+            <div id="tc-steer-knob" class="steer-knob"></div>
+          </div>
         </div>
         <div class="touch-right">
           <button id="tc-boost" class="tc-btn boost">DRIFT</button>
@@ -348,6 +353,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=18"></script>
+  <script type="module" src="src/main.js?v=19"></script>
 </body>
 </html>

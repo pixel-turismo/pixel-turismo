@@ -156,6 +156,10 @@ export class CarEntity {
     this.aiTier = null; // "AMATEUR" | "PRO" | "GT_LEGEND"
     this.aiSkill = 0.92 + Math.random() * 0.1;
     this.aiLaneTimer = Math.random() * 3;
+    this.aiDefendLockTimer = 0;
+    this.aiDefendOffset = 0;
+    this.aiOvertakeTimer = 0;
+    this.aiOvertakeOffset = 0;
     this.slipstreamActive = 0;
   }
 
@@ -210,6 +214,10 @@ export class CarEntity {
     this.lastSplitDelta = null;
     this.lastSplitTimer = 0;
     this.aiTargetOffset = side * 3.1 * 0.7;
+    this.aiDefendLockTimer = 0;
+    this.aiDefendOffset = 0;
+    this.aiOvertakeTimer = 0;
+    this.aiOvertakeOffset = 0;
   }
 }
 
@@ -778,11 +786,25 @@ export function computeAIInput(car, track, allCars, dt) {
     }
   }
 
-  // Slipstream hunting, inside defense & clean overtaking (GT LEGEND) + multi-car avoidance
+  // Tiered AI defending & smart boundary-aware overtaking (AMATEUR / PRO / GT_LEGEND)
+  const defendAggro = tier === "GT_LEGEND" ? 1.0 : tier === "PRO" ? 0.76 : 0.42;
+  const defendRange = tier === "GT_LEGEND" ? 26.0 : tier === "PRO" ? 20.0 : 14.0;
+  const overtakeRange = tier === "GT_LEGEND" ? 18.0 : tier === "PRO" ? 15.0 : 12.5;
+  if (car.aiDefendLockTimer > 0) car.aiDefendLockTimer = Math.max(0, car.aiDefendLockTimer - dt);
+  if (car.aiOvertakeTimer > 0) car.aiOvertakeTimer = Math.max(0, car.aiOvertakeTimer - dt);
+
   let laneOffset = racingLineOffset;
   let draftTargetAhead = null;
   let bestAheadDist = Infinity;
   let defending = false;
+  let overtaking = false;
+  let sideBySideThreat = null;
+  let closestBehind = null;
+  let closestBehindDist = Infinity;
+  let blockerAhead = null;
+  let blockerAheadDist = Infinity;
+
+  const safeEdge = Math.max(2.0, hwNow - 1.15);
 
   if (allCars && allCars.length > 1) {
     const latSelf = Vec3.dot(Vec3.sub(car.pos, sampleNow.pos), sampleNow.right);
@@ -792,37 +814,113 @@ export function computeAIInput(car, track, allCars, dt) {
       const dPos = Vec3.sub(other.pos, car.pos);
       const dist = Vec3.len(dPos);
       const fwdDot = Vec3.dot(dPos, sampleNow.tangent);
+      const latOther = Vec3.dot(Vec3.sub(other.pos, sampleNow.pos), sampleNow.right);
+      const latGap = Math.abs(latOther - latSelf);
 
-      // GT LEGEND inside defense when a rival attacks from behind near a corner
-      if (huntSlipstream && fwdDot < -1.5 && fwdDot > -18.0 && Math.abs(leadSignedCurv) > 0.005) {
-        const insideSign = -Math.sign(leadSignedCurv);
-        laneOffset = insideSign * hwNow * 0.34 * barRoom;
-        defending = true;
+      // Detect side-by-side wheel-to-wheel battle
+      if (Math.abs(fwdDot) <= 3.6 && latGap < 3.5) {
+        if (!sideBySideThreat || latGap < sideBySideThreat.latGap) {
+          sideBySideThreat = { other, latOther, latGap, fwdDot };
+        }
+      }
+
+      // Detect rival attacking from behind (all tiers defend, scaled by tier aggression)
+      if (fwdDot < -1.5 && fwdDot > -defendRange) {
+        const closing = other.speed >= car.speed - 2.5 || -fwdDot < defendRange * 0.55;
+        if (closing && -fwdDot < closestBehindDist) {
+          closestBehindDist = -fwdDot;
+          closestBehind = { other, latOther, fwdDot };
+        }
       }
 
       if (fwdDot <= 0) continue;
 
-      if (huntSlipstream && nearCurv < 0.008 && fwdDot > 6.0 && fwdDot < 38.0 && fwdDot < bestAheadDist) {
+      // Slipstream hunting (PRO & GT LEGEND on straights)
+      if ((huntSlipstream || tier === "PRO") && nearCurv < 0.008 && fwdDot > 6.5 && fwdDot < 38.0 && fwdDot < bestAheadDist) {
         bestAheadDist = fwdDot;
         draftTargetAhead = other;
       }
 
-      const checkDist = huntSlipstream && other.speed < car.speed * 0.96 ? avoidDist + 4.5 : avoidDist;
-      if (dist < checkDist && fwdDot < checkDist) {
-        const latOther = Vec3.dot(Vec3.sub(other.pos, sampleNow.pos), sampleNow.right);
-        if (Math.abs(latOther - latSelf) < 3.6) {
-          if (huntSlipstream && Math.abs(leadSignedCurv) > 0.005) {
-            // GT LEGEND dives to the inside of upcoming corner to overtake
-            const insideSign = -Math.sign(leadSignedCurv);
-            laneOffset = latOther + insideSign * 3.2;
-          } else {
-            laneOffset = latOther > latSelf ? latOther - 3.3 : latOther + 3.3;
-          }
-        }
+      // Detect slower / blocking car directly ahead for active overtaking
+      const fasterThanAhead = other.speed < car.speed + (tier === "GT_LEGEND" ? 2.8 : tier === "PRO" ? 1.8 : 0.6);
+      const checkDist = fasterThanAhead ? overtakeRange : avoidDist;
+      if (dist < checkDist && fwdDot < checkDist && latGap < 3.4 && fwdDot < blockerAheadDist) {
+        blockerAheadDist = fwdDot;
+        blockerAhead = { other, latOther, fwdDot };
       }
     }
 
-    if (!defending && draftTargetAhead && bestAheadDist >= 11.5 && draftTargetAhead.speed >= car.speed * 0.90) {
+    // 1. Active Overtaking: check left & right track clearance, smoothly commit to open lane
+    if (blockerAhead) {
+      const latB = blockerAhead.latOther;
+      const leftLane = latB - 3.05;
+      const rightLane = latB + 3.05;
+      const leftRoom = leftLane >= -safeEdge;
+      const rightRoom = rightLane <= safeEdge;
+
+      let chosenLane = latSelf;
+      if (leftRoom && rightRoom) {
+        if (Math.abs(leadSignedCurv) > 0.005 && tier !== "AMATEUR") {
+          // Prefer inside of upcoming corner when both sides are open
+          const insideSign = -Math.sign(leadSignedCurv);
+          chosenLane = insideSign < 0 ? leftLane : rightLane;
+        } else {
+          // Pick the side with more asphalt margin (or closer to current side)
+          const leftClear = Math.abs(-safeEdge - leftLane);
+          const rightClear = Math.abs(safeEdge - rightLane);
+          chosenLane = leftClear > rightClear + 0.5 ? leftLane : rightClear > leftClear + 0.5 ? rightLane : (latSelf < latB ? leftLane : rightLane);
+        }
+      } else if (leftRoom) {
+        chosenLane = leftLane;
+      } else if (rightRoom) {
+        chosenLane = rightLane;
+      } else {
+        chosenLane = latB > 0 ? -safeEdge : safeEdge;
+      }
+      car.aiOvertakeOffset = Math.max(-safeEdge, Math.min(safeEdge, chosenLane));
+      car.aiOvertakeTimer = 0.65;
+      laneOffset = car.aiOvertakeOffset;
+      overtaking = true;
+    } else if (car.aiOvertakeTimer > 0) {
+      laneOffset = car.aiOvertakeOffset;
+      overtaking = true;
+    }
+
+    // 2. Side-by-Side Squeeze (firmly hold line without ramming rival off track)
+    if (!overtaking && sideBySideThreat) {
+      const rivalSide = sideBySideThreat.latOther >= latSelf ? 1 : -1;
+      // GT LEGEND squeezes tight (2.45m); PRO holds firm (2.75m); AMATEUR leaves extra margin (3.1m)
+      const minSep = tier === "GT_LEGEND" ? 2.45 : tier === "PRO" ? 2.75 : 3.10;
+      const squeezeTarget = sideBySideThreat.latOther - rivalSide * minSep;
+      laneOffset = Math.max(-safeEdge, Math.min(safeEdge, squeezeTarget));
+      defending = true;
+    }
+
+    // 3. Tiered Defensive Positioning (all difficulties defend; single-move lock prevents erratic weaving)
+    if (!overtaking && !defending && closestBehind) {
+      const hasCornerAhead = Math.abs(leadSignedCurv) > 0.0045 || Math.abs(nearSignedCurv) > 0.006;
+      if (hasCornerAhead) {
+        // Protect inside apex of upcoming corner
+        const cornerSign = Math.abs(nearSignedCurv) > 0.006 ? nearSignedCurv : leadSignedCurv;
+        const insideSign = -Math.sign(cornerSign);
+        const insideDepth = (tier === "GT_LEGEND" ? 0.52 : tier === "PRO" ? 0.42 : 0.28) * barRoom;
+        const defendTarget = insideSign * hwNow * insideDepth;
+        laneOffset = laneOffset * (1 - defendAggro) + defendTarget * defendAggro;
+        defending = true;
+      } else if (tier === "GT_LEGEND" || (tier === "PRO" && closestBehindDist < 12.0)) {
+        // Single clean defensive block on straight to break slipstream (locked for 1.4s -> no zig-zagging!)
+        if (car.aiDefendLockTimer <= 0) {
+          const blockTarget = Math.max(-safeEdge * 0.62, Math.min(safeEdge * 0.62, closestBehind.latOther));
+          car.aiDefendOffset = latSelf + (blockTarget - latSelf) * (tier === "GT_LEGEND" ? 0.85 : 0.55);
+          car.aiDefendLockTimer = tier === "GT_LEGEND" ? 1.4 : 1.8;
+        }
+        laneOffset = car.aiDefendOffset;
+        defending = true;
+      }
+    }
+
+    // 4. Slipstream hunting when clear ahead
+    if (!overtaking && !defending && draftTargetAhead && bestAheadDist >= 11.0 && draftTargetAhead.speed >= car.speed * 0.88) {
       const latAhead = Vec3.dot(Vec3.sub(draftTargetAhead.pos, sampleNow.pos), sampleNow.right);
       laneOffset = latAhead;
     }
@@ -837,7 +935,7 @@ export function computeAIInput(car, track, allCars, dt) {
           ? 8.5 + curSpd * 0.14
           : 13.0 + curSpd * 0.22;
   const targetSample = spline.sampleAtS(car.trackS + lookDist);
-  const maxOffsetFrac = immediateCurv > 0.022 ? 0.12 : nearCurv > 0.013 ? 0.24 : 0.34;
+  const maxOffsetFrac = immediateCurv > 0.022 ? 0.16 : nearCurv > 0.013 ? 0.28 : 0.40;
   const clampedOffset = Math.max(-targetSample.w * maxOffsetFrac, Math.min(targetSample.w * maxOffsetFrac, laneOffset));
   const targetPt = Vec3.add(targetSample.pos, Vec3.scale(targetSample.right, clampedOffset));
   const toTarget = Vec3.sub(targetPt, car.pos);

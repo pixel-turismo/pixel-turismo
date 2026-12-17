@@ -780,7 +780,7 @@ export class RetroRenderer {
 
     const aspect = (this.canvas.width / Math.max(1, this.canvas.height)) || (this.internalW / this.internalH);
     const effectiveFov = aspect < 1.0 ? Math.min(82, fovDeg + (1.0 - aspect) * 26) : fovDeg;
-    this.proj = Mat4.perspective((effectiveFov * Math.PI) / 180, aspect, 0.75, 1600.0);
+    this.proj = Mat4.perspective((effectiveFov * Math.PI) / 180, aspect, 0.28, 1600.0);
     this.view = Mat4.lookAt(cameraEye, cameraTarget, [0, 1, 0]);
 
     gl.useProgram(this.sceneProg);
