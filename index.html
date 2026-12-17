@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=16" />
+  <link rel="stylesheet" href="style.css?v=17" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -35,6 +35,7 @@
       <div class="title-menu">
         <button id="btn-start-race" class="gt-btn primary">🏁 GRAND PRIX / 開始競賽</button>
         <button id="btn-time-trial" class="gt-btn">⏱ TIME TRIAL / 單圈計時挑戰</button>
+        <button id="btn-missions" class="gt-btn">🎯 MISSIONS / 任務挑戰 (36 關)</button>
         <button id="btn-license-center" class="gt-btn">🎓 LICENSE CENTER / 考車牌執照中心</button>
         <button id="btn-garage" class="gt-btn">🚗 GARAGE / 16 輛名車圖鑑</button>
         <button id="btn-settings" class="gt-btn">⚙ SETTINGS / 系統與賽道輔助設定</button>
@@ -169,6 +170,46 @@
       <div class="license-layout">
         <div id="license-tiers-bar" class="license-tiers-bar"></div>
         <div id="license-grid" class="license-grid"></div>
+      </div>
+    </div>
+
+    <!-- MISSIONS SCREEN (6 CHAPTERS x 6 MISSIONS = 36) -->
+    <div id="screen-missions" class="overlay-screen">
+      <div class="topbar">
+        <button id="btn-missions-back" class="gt-btn small">◀ 返回主頁</button>
+        <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />MISSIONS // GT 任務挑戰 (36 關)</div>
+        <div class="topbar-right-group">
+          <div id="missions-progress-pill" class="missions-progress-pill">通關 0/36 · 🥇 0</div>
+          <div id="missions-credits-pill" class="credits-pill">CR 15,000</div>
+        </div>
+      </div>
+
+      <div class="missions-layout">
+        <div id="mission-chapters-bar" class="mission-chapters-bar"></div>
+        <div id="mission-chapter-banner" class="mission-chapter-banner"></div>
+        <div id="mission-grid" class="mission-grid"></div>
+      </div>
+    </div>
+
+    <!-- MISSION PRE-START BRIEFING MODAL -->
+    <div id="screen-mission-briefing" class="overlay-screen modal-backdrop">
+      <div class="modal-box mission-briefing-modal">
+        <div class="mb-head-row">
+          <span id="mb-code" class="lic-code">M-01</span>
+          <span id="mb-type" class="mission-type-badge">加速煞停</span>
+          <span id="mb-medal" class="lic-medal-pill">未獲得</span>
+        </div>
+        <h2 id="mb-title">任務名稱</h2>
+        <div id="mb-chapter" class="mb-chapter">CH.1 街頭起跑</div>
+        <p id="mb-desc" class="mb-desc"></p>
+        <div id="mb-specs" class="mb-specs"></div>
+        <div id="mb-rules" class="mb-rules hidden"></div>
+        <div id="mb-targets" class="results-breakdown"></div>
+        <div id="mb-best" class="mb-best">目前最高紀錄：--</div>
+        <div class="lic-res-actions">
+          <button id="btn-mission-brief-back" class="gt-btn" type="button">◀ 返回列表</button>
+          <button id="btn-mission-launch" class="gt-btn primary" type="button">🏁 開始任務 START</button>
+        </div>
       </div>
     </div>
 
@@ -418,12 +459,13 @@
         <div id="lic-res-reward" class="results-reward hidden"></div>
         <div class="lic-res-actions">
           <button id="btn-lic-retry" class="gt-btn primary">↻ 立即重試 RETRY</button>
-          <button id="btn-lic-back" class="gt-btn">◀ 返回執照中心</button>
+          <button id="btn-lic-next" class="gt-btn primary hidden">⏭ 下一關 NEXT</button>
+          <button id="btn-lic-back" class="gt-btn">◀ 返回列表</button>
         </div>
       </div>
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=21"></script>
+  <script type="module" src="src/main.js?v=22"></script>
 </body>
 </html>

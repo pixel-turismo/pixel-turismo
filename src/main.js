@@ -31,6 +31,20 @@ import {
   isTrackUnlocked,
   resolveLicenseTestGeometry,
 } from "./licenses.js?v=17";
+import {
+  MISSIONS,
+  MISSION_CHAPTERS,
+  MISSION_TYPE_META,
+  buildMissionGateMesh,
+  evaluateMissionMedal,
+  formatMissionMetric,
+  getChapterStats,
+  getMissionChapter,
+  getMissionRewards,
+  getTotalMissionStats,
+  isBetterMissionValue,
+  resolveMissionGeometry,
+} from "./missions.js?v=22";
 
 export const BASE_RACE_PRIZE = 22500; // 3 LAPS + AMATEUR + 5 AI baseline (20,000-25,000 Cr)
 export const DIFF_MULTIPLIERS = {
@@ -82,12 +96,17 @@ function defaultSave() {
   for (const t of LICENSE_TESTS) {
     licenses[t.id] = { medal: "none", bestTime: null };
   }
+  const missions = {};
+  for (const m of MISSIONS) {
+    missions[m.id] = { medal: "none", bestValue: null };
+  }
   return {
     version: 1,
     credits: 15000,
     unlockedCars: CAR_DEFS.filter((c) => c.price === 0).map((c) => c.id),
     upgrades: {},
     licenses,
+    missions,
     lastCarId: "supra_a80",
     lastColorIdx: 0,
     bestLaps: {},
@@ -142,12 +161,22 @@ function normalizeSave(raw) {
     licenses[t.id] = { medal: validMedal, bestTime };
   }
 
+  const missions = {};
+  for (const m of MISSIONS) {
+    const rec = raw.missions && typeof raw.missions === "object" ? raw.missions[m.id] : null;
+    const validMedal = rec && Object.prototype.hasOwnProperty.call(MEDAL_RANK, rec.medal) ? rec.medal : "none";
+    const bestValue =
+      rec && typeof rec.bestValue === "number" && isFinite(rec.bestValue) ? rec.bestValue : null;
+    missions[m.id] = { medal: validMedal, bestValue };
+  }
+
   return {
     version: 1,
     credits: typeof raw.credits === "number" && isFinite(raw.credits) ? Math.max(0, Math.floor(raw.credits)) : base.credits,
     unlockedCars: unlocked,
     upgrades,
     licenses,
+    missions,
     lastCarId: CAR_DEFS.some((c) => c.id === raw.lastCarId) ? raw.lastCarId : base.lastCarId,
     lastColorIdx: typeof raw.lastColorIdx === "number" ? Math.max(0, Math.floor(raw.lastColorIdx)) : 0,
     bestLaps: raw.bestLaps && typeof raw.bestLaps === "object" ? raw.bestLaps : {},
@@ -208,11 +237,17 @@ class PixelTurismoApp {
     this.audio = new RetroAudio();
     this.save = loadSave();
 
-    this.state = "TITLE"; // TITLE | GARAGE | TRACKS | LICENSE | RACING | FINISH_CINEMA | PAUSED | RESULTS | LICENSE_RESULT
-    this.raceMode = "GRAND_PRIX"; // GRAND_PRIX | TIME_TRIAL | LICENSE
+    this.state = "TITLE"; // TITLE | GARAGE | TRACKS | LICENSE | MISSIONS | MISSION_BRIEFING | RACING | FINISH_CINEMA | PAUSED | RESULTS | LICENSE_RESULT | MISSION_RESULT
+    this.raceMode = "GRAND_PRIX"; // GRAND_PRIX | TIME_TRIAL | LICENSE | MISSION
     this.activeLicenseTest = null;
     this.licenseGeometry = null;
     this.licenseGateMesh = null;
+    this.selectedMissionChapter = "ch1";
+    this.activeMission = null;
+    this.pendingBriefingMissionId = null;
+    this.missionGeometry = null;
+    this.missionGateMesh = null;
+    this.missionRuntime = null;
     const savedCarIdx = CAR_DEFS.findIndex((c) => c.id === this.save.lastCarId);
     this.selectedCarIdx = savedCarIdx >= 0 ? savedCarIdx : 2; // Default Supra A80 (0 Cr starter)
     this.selectedColorIdx = this.save.lastColorIdx || 0;
@@ -271,6 +306,7 @@ class PixelTurismoApp {
     this._populateGarage();
     this._populateTracks();
     this._populateLicenseCenter();
+    this._populateMissions();
     this._updateTitleCaption();
     this._handleViewportResize();
 
@@ -341,7 +377,11 @@ class PixelTurismoApp {
     else if (name === "GARAGE") document.getElementById("screen-garage").classList.add("active");
     else if (name === "TRACKS") document.getElementById("screen-tracks").classList.add("active");
     else if (name === "LICENSE") document.getElementById("screen-license").classList.add("active");
-    else if (name === "SETTINGS") document.getElementById("screen-settings").classList.add("active");
+    else if (name === "MISSIONS") document.getElementById("screen-missions").classList.add("active");
+    else if (name === "MISSION_BRIEFING") {
+      document.getElementById("screen-missions").classList.add("active");
+      document.getElementById("screen-mission-briefing").classList.add("active");
+    } else if (name === "SETTINGS") document.getElementById("screen-settings").classList.add("active");
     else if (name === "FINISH_CINEMA") {
       if (cinema) cinema.classList.remove("hidden");
     } else if (name === "PAUSE") {
@@ -349,7 +389,7 @@ class PixelTurismoApp {
       document.getElementById("screen-pause").classList.add("active");
     } else if (name === "RESULTS") {
       document.getElementById("screen-results").classList.add("active");
-    } else if (name === "LICENSE_RESULT") {
+    } else if (name === "LICENSE_RESULT" || name === "MISSION_RESULT") {
       hud.classList.remove("hidden");
       document.getElementById("screen-license-result").classList.add("active");
     } else if (name === "RACING") {
@@ -380,10 +420,12 @@ class PixelTurismoApp {
     const box = document.getElementById("save-summary-box");
     if (!box) return;
     const earnedLic = Object.values(this.save.licenses || {}).filter((r) => r && r.medal !== "none").length;
+    const mStats = getTotalMissionStats(this.save.missions);
     box.innerHTML = `
       <div class="save-stat-card"><label>目前積分 CREDITS</label><b>${this.save.credits.toLocaleString()} Cr</b></div>
       <div class="save-stat-card"><label>已解鎖車輛 GARAGE</label><b>${this.save.unlockedCars.length} / ${CAR_DEFS.length}</b></div>
       <div class="save-stat-card"><label>執照獎盃 LICENSES</label><b>${earnedLic} / ${LICENSE_TESTS.length}</b></div>
+      <div class="save-stat-card"><label>任務通關 MISSIONS</label><b>${mStats.cleared} / ${mStats.total}</b></div>
     `;
   }
 
@@ -409,6 +451,29 @@ class PixelTurismoApp {
       this._renderGarageSelection();
     };
 
+    document.getElementById("btn-missions").onclick = () => {
+      unlockAudio();
+      this.state = "MISSIONS";
+      this._populateMissions();
+      this._showScreen("MISSIONS");
+    };
+
+    document.getElementById("btn-missions-back").onclick = () => {
+      this.state = "TITLE";
+      this._showScreen("TITLE");
+    };
+
+    document.getElementById("btn-mission-brief-back").onclick = () => {
+      this.state = "MISSIONS";
+      this._showScreen("MISSIONS");
+    };
+
+    document.getElementById("btn-mission-launch").onclick = () => {
+      if (this.pendingBriefingMissionId) {
+        this._startMission(this.pendingBriefingMissionId);
+      }
+    };
+
     document.getElementById("btn-license-center").onclick = () => {
       unlockAudio();
       this.state = "LICENSE";
@@ -422,17 +487,36 @@ class PixelTurismoApp {
     };
 
     document.getElementById("btn-lic-retry").onclick = () => {
-      if (this.activeLicenseTest) {
+      if (this.raceMode === "MISSION" && this.activeMission) {
+        this._startMission(this.activeMission.id);
+      } else if (this.activeLicenseTest) {
         this._startLicenseTest(this.activeLicenseTest.id);
+      }
+    };
+
+    document.getElementById("btn-lic-next").onclick = () => {
+      if (this.raceMode === "MISSION" && this.activeMission) {
+        const idx = MISSIONS.findIndex((m) => m.id === this.activeMission.id);
+        const nextM = idx >= 0 ? MISSIONS[idx + 1] : null;
+        if (nextM) {
+          this.selectedMissionChapter = nextM.chapter;
+          this._startMission(nextM.id);
+        }
       }
     };
 
     document.getElementById("btn-lic-back").onclick = () => {
       this.audio.stopEngine();
       this.audio.startMenuBGM();
-      this.state = "LICENSE";
-      this._populateLicenseCenter();
-      this._showScreen("LICENSE");
+      if (this.raceMode === "MISSION") {
+        this.state = "MISSIONS";
+        this._populateMissions();
+        this._showScreen("MISSIONS");
+      } else {
+        this.state = "LICENSE";
+        this._populateLicenseCenter();
+        this._showScreen("LICENSE");
+      }
     };
 
     document.getElementById("btn-garage").onclick = () => {
@@ -504,6 +588,7 @@ class PixelTurismoApp {
         this._populateGarage();
         this._populateTracks();
         this._populateLicenseCenter();
+        this._populateMissions();
         this._syncTouchVisibility();
         this._renderSaveSummary();
         msg.style.color = "#69f0ae";
@@ -664,7 +749,9 @@ class PixelTurismoApp {
 
     document.getElementById("btn-cam").onclick = () => this._cycleCamera();
     document.getElementById("btn-reset-hud").onclick = () => {
-      if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
+      if (this.raceMode === "MISSION" && this.activeMission) {
+        this._startMission(this.activeMission.id);
+      } else if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
         this._startLicenseTest(this.activeLicenseTest.id);
       } else {
         this._resetPlayerToTrack();
@@ -690,7 +777,9 @@ class PixelTurismoApp {
     document.getElementById("btn-pause").onclick = () => this._pauseRace();
     document.getElementById("btn-resume").onclick = () => this._resumeRace();
     document.getElementById("btn-restart").onclick = () => {
-      if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
+      if (this.raceMode === "MISSION" && this.activeMission) {
+        this._startMission(this.activeMission.id);
+      } else if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
         this._startLicenseTest(this.activeLicenseTest.id);
       } else {
         this._startRace();
@@ -699,7 +788,11 @@ class PixelTurismoApp {
     document.getElementById("btn-quit-race").onclick = () => {
       this.audio.stopEngine();
       this.audio.startMenuBGM();
-      if (this.raceMode === "LICENSE") {
+      if (this.raceMode === "MISSION") {
+        this.state = "MISSIONS";
+        this._populateMissions();
+        this._showScreen("MISSIONS");
+      } else if (this.raceMode === "LICENSE") {
         this.state = "LICENSE";
         this._populateLicenseCenter();
         this._showScreen("LICENSE");
@@ -862,7 +955,9 @@ class PixelTurismoApp {
         if (e.code === "KeyV" || e.code === "KeyC") {
           if (!e.repeat) this._cycleCamera();
         } else if (e.code === "KeyR") {
-          if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
+          if (this.raceMode === "MISSION" && this.activeMission) {
+            if (!e.repeat) this._startMission(this.activeMission.id);
+          } else if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
             if (!e.repeat) this._startLicenseTest(this.activeLicenseTest.id);
           } else {
             this._resetPlayerToTrack();
@@ -878,6 +973,15 @@ class PixelTurismoApp {
       } else if (this.state === "LICENSE_RESULT") {
         if (e.code === "KeyR" && !e.repeat && this.activeLicenseTest) {
           this._startLicenseTest(this.activeLicenseTest.id);
+        }
+      } else if (this.state === "MISSION_RESULT") {
+        if (e.code === "KeyR" && !e.repeat && this.activeMission) {
+          this._startMission(this.activeMission.id);
+        }
+      } else if (this.state === "MISSION_BRIEFING") {
+        if (e.code === "Escape" && !e.repeat) {
+          this.state = "MISSIONS";
+          this._showScreen("MISSIONS");
         }
       }
       this.keys[e.code] = true;
@@ -1263,6 +1367,13 @@ class PixelTurismoApp {
       this.licenseGateMesh.destroy();
       this.licenseGateMesh = null;
     }
+    if (this.missionGateMesh) {
+      this.missionGateMesh.destroy();
+      this.missionGateMesh = null;
+    }
+    this.activeMission = null;
+    this.missionGeometry = null;
+    this.missionRuntime = null;
 
     if (this.trackInstance) {
       if (this.trackInstance.destroy) this.trackInstance.destroy();
@@ -1350,6 +1461,13 @@ class PixelTurismoApp {
       this.licenseGateMesh.destroy();
       this.licenseGateMesh = null;
     }
+    if (this.missionGateMesh) {
+      this.missionGateMesh.destroy();
+      this.missionGateMesh = null;
+    }
+    this.activeMission = null;
+    this.missionGeometry = null;
+    this.missionRuntime = null;
     if (this.trackInstance) {
       if (this.trackInstance.destroy) this.trackInstance.destroy();
       else this.trackInstance.mesh.destroy();
@@ -1567,7 +1685,9 @@ class PixelTurismoApp {
       this.state === "GARAGE" ||
       this.state === "TRACKS" ||
       this.state === "SETTINGS" ||
-      this.state === "LICENSE"
+      this.state === "LICENSE" ||
+      this.state === "MISSIONS" ||
+      this.state === "MISSION_BRIEFING"
     ) {
       this._updateAndRenderGarage(dt);
     } else if (this.state === "RACING") {
@@ -1579,7 +1699,7 @@ class PixelTurismoApp {
     } else if (this.state === "RESULTS") {
       this._updateFinishCinema(dt, true);
       this._renderRace(true);
-    } else if (this.state === "PAUSED" || this.state === "LICENSE_RESULT") {
+    } else if (this.state === "PAUSED" || this.state === "LICENSE_RESULT" || this.state === "MISSION_RESULT") {
       this._renderRace(false);
     }
 
@@ -1648,7 +1768,11 @@ class PixelTurismoApp {
     // Countdown logic
     if (!this.raceStarted) {
       this.countdownTimer -= dt;
-      const totalCd = this.raceMode === "LICENSE" && this.activeLicenseTest?.startSpeedMs > 0 ? 1.65 : 3.2;
+      const totalCd =
+        (this.raceMode === "LICENSE" && this.activeLicenseTest?.startSpeedMs > 0) ||
+        (this.raceMode === "MISSION" && this.activeMission?.startSpeedMs > 0)
+          ? 1.65
+          : 3.2;
       const stepCd = totalCd / 5.8;
       const lights = document.querySelectorAll("#start-lights .light");
       const litCount = Math.min(5, Math.max(0, Math.floor((totalCd - this.countdownTimer) / stepCd) + 1));
@@ -1700,8 +1824,8 @@ class PixelTurismoApp {
       stepCarPhysics(car, input, this.trackInstance, dt, this.raceTime, this.particles, this.cars);
 
       if (car.isPlayer && car.lap > prevLap) {
-        if (this.raceMode === "LICENSE") {
-          // Handled cleanly in _updateLicenseRun()
+        if (this.raceMode === "LICENSE" || this.raceMode === "MISSION") {
+          // Handled cleanly in _updateLicenseRun() / _updateMissionRun()
         } else if (this.raceMode === "TIME_TRIAL") {
           // Save best lap immediately in unlimited Time Trial!
           const trackId = this.trackInstance.def.id;
@@ -1731,7 +1855,7 @@ class PixelTurismoApp {
         }
       }
 
-      if (this.raceMode !== "TIME_TRIAL" && this.raceMode !== "LICENSE" && !car.finished && car.lap > this.lapCount) {
+      if (this.raceMode !== "TIME_TRIAL" && this.raceMode !== "LICENSE" && this.raceMode !== "MISSION" && !car.finished && car.lap > this.lapCount) {
         car.finished = true;
         car.finishTime = this.raceTime;
         if (car.isPlayer) {
@@ -1747,6 +1871,8 @@ class PixelTurismoApp {
 
     if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
       this._updateLicenseRun();
+    } else if (this.raceMode === "MISSION" && this.activeMission) {
+      this._updateMissionRun(dt);
     }
 
     // Update particles
@@ -1854,6 +1980,10 @@ class PixelTurismoApp {
     const reasonEl = document.getElementById("lic-res-reason");
     const targetsEl = document.getElementById("lic-res-targets");
     const rewardEl = document.getElementById("lic-res-reward");
+    const nextBtn = document.getElementById("btn-lic-next");
+    if (nextBtn) nextBtn.classList.add("hidden");
+    const backBtn = document.getElementById("btn-lic-back");
+    if (backBtn) backBtn.textContent = "◀ 返回執照中心";
 
     targetsEl.innerHTML = `
       <div class="rb-row"><span>🥇 金牌 GOLD 標準</span><b>${formatTime(test.gold)}</b></div>
@@ -1937,6 +2067,592 @@ class PixelTurismoApp {
     rewardEl.innerHTML = rewardMsgs.join("<br/>");
 
     this._showScreen("LICENSE_RESULT");
+  }
+
+  _populateMissions() {
+    const totalStats = getTotalMissionStats(this.save.missions);
+    const progPill = document.getElementById("missions-progress-pill");
+    if (progPill) progPill.textContent = `通關 ${totalStats.cleared}/${totalStats.total} · 🥇 ${totalStats.golds}`;
+    const credPill = document.getElementById("missions-credits-pill");
+    if (credPill) credPill.textContent = `CR ${this.save.credits.toLocaleString()}`;
+
+    const chaptersBar = document.getElementById("mission-chapters-bar");
+    if (!chaptersBar) return;
+    chaptersBar.innerHTML = "";
+
+    MISSION_CHAPTERS.forEach((ch) => {
+      const stats = getChapterStats(this.save.missions, ch.id);
+      const isSelected = this.selectedMissionChapter === ch.id;
+      const allGold = stats.golds === stats.total;
+      const tab = document.createElement("div");
+      tab.className = "mission-chapter-tab" + (isSelected ? " active" : "") + (allGold ? " all-gold" : "");
+      tab.innerHTML = `
+        <div class="mch-num" style="color:${ch.badgeColor}">CH.${ch.num} ${allGold ? "★" : ""}</div>
+        <div class="mch-title">${ch.title}</div>
+        <div class="mch-prog"><span>${stats.cleared}/${stats.total}</span><span>🥇${stats.golds}</span></div>
+      `;
+      tab.onclick = () => {
+        if (this.audio?.ensureContext) this.audio.ensureContext();
+        this.selectedMissionChapter = ch.id;
+        this._populateMissions();
+      };
+      chaptersBar.appendChild(tab);
+    });
+
+    const activeCh = getMissionChapter(this.selectedMissionChapter);
+    const chStats = getChapterStats(this.save.missions, activeCh.id);
+    const banner = document.getElementById("mission-chapter-banner");
+    if (banner) {
+      banner.style.borderLeftColor = activeCh.badgeColor;
+      banner.innerHTML = `
+        <div class="mcb-left">
+          <div class="mcb-title" style="color:${activeCh.badgeColor}">CHAPTER ${activeCh.num} · ${activeCh.title} (${activeCh.enTitle})</div>
+          <div class="mcb-desc">${activeCh.description}</div>
+        </div>
+        <div class="mcb-stats">
+          <span class="mcb-pill">通關 ${chStats.cleared}/${chStats.total}</span>
+          <span class="mcb-pill">🥇 全金 ${chStats.golds}/${chStats.total}</span>
+          <span class="mcb-pill">💰 獎金 ${activeCh.rewards.bronze.toLocaleString()}~${activeCh.rewards.gold.toLocaleString()} Cr</span>
+        </div>
+      `;
+    }
+
+    const grid = document.getElementById("mission-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+    MISSIONS.filter((m) => m.chapter === activeCh.id).forEach((m) => {
+      const tr = TRACK_DEFS.find((t) => t.id === m.trackId);
+      const car = CAR_DEFS.find((c) => c.id === m.carId);
+      const tMeta = MISSION_TYPE_META[m.type] || { label: m.type, color: "#38b6ff" };
+      const rec = this.save.missions[m.id] || { medal: "none", bestValue: null };
+      const medalClass = rec.medal !== "none" ? ` medal-${rec.medal}` : "";
+      const card = document.createElement("div");
+      card.className = "mission-card" + (rec.medal === "gold" ? " cleared-gold" : "");
+      card.innerHTML = `
+        <div class="license-card-head">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="lic-code" style="background:${activeCh.badgeColor}">${m.code}</span>
+            <span class="mission-type-badge" style="background:${tMeta.color}">${tMeta.label}</span>
+          </div>
+          <span class="lic-medal-pill${medalClass}">${MEDAL_LABELS[rec.medal] || MEDAL_LABELS.none}</span>
+        </div>
+        <div class="lic-title">${m.title}</div>
+        <div class="lic-desc">${m.description}</div>
+        <div class="lic-meta-row">
+          <span>📍 ${tr ? tr.zhName : m.trackId}</span>
+          <span>🚗 ${car ? this._shortCarLabel(car) : m.carId}</span>
+        </div>
+        <div class="lic-targets">
+          <span>🥇 ${formatMissionMetric(m, m.gold, formatTime)}</span>
+          <span>🥈 ${formatMissionMetric(m, m.silver, formatTime)}</span>
+          <span>🥉 ${formatMissionMetric(m, m.bronze, formatTime)}</span>
+        </div>
+        <div class="lic-best-row">
+          <span>BEST: ${rec.bestValue !== null ? formatMissionMetric(m, rec.bestValue, formatTime) : "--"}</span>
+          <span class="lic-start-tag">任務簡報 ▶</span>
+        </div>
+      `;
+      card.onclick = () => {
+        if (this.audio?.ensureContext) this.audio.ensureContext();
+        this._openMissionBriefing(m.id);
+      };
+      grid.appendChild(card);
+    });
+  }
+
+  _openMissionBriefing(missionId) {
+    const m = MISSIONS.find((x) => x.id === missionId);
+    if (!m) return;
+    this.pendingBriefingMissionId = m.id;
+    const ch = getMissionChapter(m.chapter);
+    const tr = TRACK_DEFS.find((t) => t.id === m.trackId);
+    const car = CAR_DEFS.find((c) => c.id === m.carId);
+    const tMeta = MISSION_TYPE_META[m.type] || { label: m.type, color: "#38b6ff" };
+    const rewards = getMissionRewards(m);
+    const rec = this.save.missions[m.id] || { medal: "none", bestValue: null };
+
+    const codeEl = document.getElementById("mb-code");
+    codeEl.textContent = m.code;
+    codeEl.style.background = ch.badgeColor;
+    const typeEl = document.getElementById("mb-type");
+    typeEl.textContent = `${tMeta.label} · ${tMeta.en}`;
+    typeEl.style.background = tMeta.color;
+    const medalEl = document.getElementById("mb-medal");
+    medalEl.className = "lic-medal-pill" + (rec.medal !== "none" ? ` medal-${rec.medal}` : "");
+    medalEl.textContent = MEDAL_LABELS[rec.medal] || MEDAL_LABELS.none;
+
+    document.getElementById("mb-title").textContent = m.title;
+    document.getElementById("mb-chapter").textContent = `CHAPTER ${ch.num} · ${ch.title} (${ch.enTitle})`;
+    document.getElementById("mb-desc").textContent = m.description;
+    document.getElementById("mb-specs").innerHTML = `
+      <div class="mb-spec-box"><label>指定車輛 CAR (原廠規格)</label><b>${car ? `${car.zhName} (${car.actualHP} PS · ${car.drivetrain})` : m.carId}</b></div>
+      <div class="mb-spec-box"><label>任務賽道 CIRCUIT</label><b>${tr ? tr.zhName : m.trackId}${m.laps ? ` · ${m.laps} 圈` : " · 指定區段"}</b></div>
+    `;
+
+    const failRules = [];
+    if (m.strictNoWall) failRules.push("嚴禁撞牆");
+    if (m.strictNoOffTrack) failRules.push("嚴禁衝出賽道");
+    if (m.strictNoCarHit) failRules.push("嚴禁碰撞對手車輛");
+    if (m.type === "brake_stop") failRules.push("嚴禁衝出紅色停止線");
+    if (m.type === "defend") failRules.push("必須以 P1 衝線守住領先");
+    const rulesEl = document.getElementById("mb-rules");
+    if (failRules.length > 0) {
+      rulesEl.classList.remove("hidden");
+      rulesEl.textContent = `⚠️ 失格條件：${failRules.join(" · ")}`;
+    } else {
+      rulesEl.classList.add("hidden");
+    }
+
+    document.getElementById("mb-targets").innerHTML = `
+      <div class="rb-row"><span>🥇 金牌 GOLD 目標</span><b>${formatMissionMetric(m, m.gold, formatTime)} · +${rewards.gold.toLocaleString()} Cr</b></div>
+      <div class="rb-row"><span>🥈 銀牌 SILVER 目標</span><b>${formatMissionMetric(m, m.silver, formatTime)} · +${rewards.silver.toLocaleString()} Cr</b></div>
+      <div class="rb-row"><span>🥉 銅牌 BRONZE 目標</span><b>${formatMissionMetric(m, m.bronze, formatTime)} · +${rewards.bronze.toLocaleString()} Cr</b></div>
+    `;
+    document.getElementById("mb-best").textContent = `目前最高紀錄：${
+      rec.bestValue !== null ? formatMissionMetric(m, rec.bestValue, formatTime) : "尚未完成"
+    }`;
+
+    this.state = "MISSION_BRIEFING";
+    this._showScreen("MISSION_BRIEFING");
+  }
+
+  _startMission(missionId) {
+    const mission = MISSIONS.find((m) => m.id === missionId);
+    if (!mission) return;
+
+    this.audio.stopMenuBGM();
+    this.audio.startEngine();
+    this.raceMode = "MISSION";
+    this.activeLicenseTest = null;
+    this.licenseGeometry = null;
+    this.activeMission = mission;
+    this.selectedMissionChapter = mission.chapter;
+
+    if (this.licenseGateMesh) {
+      this.licenseGateMesh.destroy();
+      this.licenseGateMesh = null;
+    }
+    if (this.missionGateMesh) {
+      this.missionGateMesh.destroy();
+      this.missionGateMesh = null;
+    }
+    if (this.trackInstance) {
+      if (this.trackInstance.destroy) this.trackInstance.destroy();
+      else this.trackInstance.mesh.destroy();
+    }
+
+    const trackDef = TRACK_DEFS.find((t) => t.id === mission.trackId) || TRACK_DEFS[0];
+    this.trackInstance = buildTrackInstance(this.renderer.gl, trackDef);
+    const spline = this.trackInstance.spline;
+    this.missionGeometry = resolveMissionGeometry(spline, mission);
+    this.missionGateMesh = buildMissionGateMesh(this.renderer.gl, spline, mission, this.missionGeometry);
+
+    const carDef = CAR_DEFS.find((c) => c.id === mission.carId) || CAR_DEFS[0];
+    const rivals = Array.isArray(mission.rivals) ? mission.rivals : [];
+    const totalGrid = 1 + rivals.length;
+    const playerCar = new CarEntity(carDef, mission.colorIdx || 0, true, 0);
+    playerCar.tunedPhysics = null; // Fixed factory spec like GT7 Missions
+
+    const startS = this.missionGeometry.startS;
+    const startSample = spline.sampleAtS(startS);
+    playerCar.pos = [...startSample.pos];
+    playerCar.pos[1] = getRoadSurfaceY(startSample, 0, trackDef) + 0.015;
+    playerCar.heading = Math.atan2(startSample.tangent[0], startSample.tangent[2]);
+    playerCar.angularVel = 0;
+    playerCar.trackS = startS;
+    playerCar.prevTrackS = startS;
+    playerCar.lap = 1;
+    playerCar.crossedStart = !this.missionGeometry.isLapBased;
+    playerCar.totalDistance = this.missionGeometry.isLapBased ? -(spline.totalLength - startS) : 0;
+    playerCar.lapStartTime = 0;
+    playerCar.currentLapTime = 0;
+    playerCar.bestLapTime = Infinity;
+    playerCar.lapTimes = [];
+    playerCar.finished = false;
+    playerCar.finishTime = 0;
+    playerCar.collisionCount = 0;
+    playerCar.lastHitTime = -10;
+    playerCar.ersBattery = 1.0;
+
+    const initSpeed = mission.startSpeedMs || 0;
+    playerCar.speed = initSpeed;
+    playerCar.vel = initSpeed > 0 ? Vec3.scale(startSample.tangent, initSpeed) : [0, 0, 0];
+    if (initSpeed > 0) {
+      const ratios = carDef.physics.gearRatios || [3.2, 2.1, 1.5, 1.15, 0.92, 0.78];
+      let bestG = 1;
+      for (let g = 1; g <= ratios.length; g++) {
+        const gFrac = (initSpeed / carDef.physics.topSpeedMs) * (ratios[g - 1] / ratios[ratios.length - 1]);
+        if (gFrac <= 0.88) {
+          bestG = g;
+          break;
+        }
+        bestG = g;
+      }
+      playerCar.gear = bestG;
+      playerCar.rpm = Math.min(carDef.redlineRPM * 0.86, Math.max(carDef.physics.idleRPM || 1200, carDef.redlineRPM * 0.68));
+    } else {
+      playerCar.gear = 1;
+      playerCar.rpm = carDef.physics.idleRPM || (carDef.isF12026 ? 4200 : 1100);
+    }
+
+    this.cars = [];
+    const driverPool = pickRandomDrivers(rivals.length);
+    const tierSkillMap = { AMATEUR: 0.95, PRO: 1.03, GT_LEGEND: 1.10 };
+    const aiTier = mission.aiTier || "PRO";
+    const baseSkill = tierSkillMap[aiTier] || 1.03;
+
+    rivals.forEach((rv, idx) => {
+      const rDef = CAR_DEFS.find((c) => c.id === rv.carId) || CAR_DEFS[0];
+      const ai = new CarEntity(rDef, rv.colorIdx ?? (idx % rDef.colors.length), false, idx);
+      ai.driver = driverPool[idx] || null;
+      ai.aiTier = aiTier;
+      ai.aiSkill = baseSkill + (idx % 3) * 0.006;
+
+      const deltaS = rv.aheadDist || 0;
+      const rS = ((startS + deltaS) % spline.totalLength + spline.totalLength) % spline.totalLength;
+      const rSample = spline.sampleAtS(rS);
+      const lat = rv.lane || 0;
+      ai.pos = Vec3.add(rSample.pos, Vec3.scale(rSample.right, lat));
+      ai.pos[1] = getRoadSurfaceY(rSample, lat, trackDef) + 0.015;
+      ai.heading = Math.atan2(rSample.tangent[0], rSample.tangent[2]);
+      ai.trackS = rS;
+      ai.prevTrackS = rS;
+      ai.lap = 1;
+      ai.crossedStart = !this.missionGeometry.isLapBased;
+      ai.totalDistance = playerCar.totalDistance + deltaS;
+      ai.aiTargetOffset = lat * 0.6;
+      const rSpd = rv.speedMs !== undefined ? rv.speedMs : initSpeed;
+      ai.speed = rSpd;
+      ai.vel = rSpd > 0 ? Vec3.scale(rSample.tangent, rSpd) : [0, 0, 0];
+      this.cars.push(ai);
+    });
+    this.cars.push(playerCar);
+
+    this.playerCar = playerCar;
+    this.particles = [];
+    this.countdownTimer = initSpeed > 0 ? 1.65 : 2.9;
+    this.raceStarted = false;
+    this.raceTime = 0;
+    this.bannerTimer = 0;
+    this._lastLightCount = 0;
+
+    const initialRank = this._getStandings().indexOf(playerCar) + 1;
+    this.missionRuntime = {
+      driftScore: 0,
+      currentDriftChain: 0,
+      driftComboTimer: 0,
+      prevCollisions: 0,
+      startPos: initialRank,
+      totalRivals: rivals.length,
+      offRoadTimer: 0,
+    };
+
+    const fwd = [Math.sin(playerCar.heading), 0, Math.cos(playerCar.heading)];
+    this.camPos = Vec3.add(playerCar.pos, Vec3.add(Vec3.scale(fwd, -6.8), [0, 2.6, 0]));
+    this.camTarget = Vec3.add(playerCar.pos, [0, 1.0, 0]);
+
+    document.getElementById("hud-pos-total").textContent = `/${totalGrid}`;
+    document.getElementById("tip-space").textContent = carDef.isF12026 ? "MOM 350kW 電能加速" : "手煞車甩尾";
+    document.getElementById("tc-boost").textContent = carDef.isF12026 ? "⚡ MOM" : "DRIFT 甩尾";
+    this.touchState = { steer: 0, gas: false, brake: false, boost: false, lookBack: false };
+    this._wasLookingBack = false;
+    this._lastTowerRender = 0;
+    this._lastTowerPos = 0;
+    this._syncTouchVisibility();
+    document.getElementById("aero-pill").classList.toggle("hidden", !carDef.isF12026);
+    document.getElementById("hud-pos-box").classList.toggle("hidden", rivals.length === 0);
+    document.getElementById("start-lights").classList.remove("hidden");
+    document.getElementById("race-banner").classList.add("hidden");
+    this._updateMissionHUDGoal();
+
+    if (document.activeElement && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
+    this.state = "RACING";
+    this._showScreen("RACING");
+  }
+
+  _updateMissionHUDGoal() {
+    const el = document.getElementById("license-hud-goal");
+    if (!el) return;
+    if (this.raceMode !== "MISSION" || !this.activeMission || !this.playerCar || !this.missionRuntime) {
+      if (this.raceMode !== "LICENSE") el.classList.add("hidden");
+      return;
+    }
+    el.classList.remove("hidden");
+    const m = this.activeMission;
+    const g = this.missionGeometry;
+    const p = this.playerCar;
+    const rt = this.missionRuntime;
+    const remDist = Math.max(0, Math.round(g.targetDist - p.totalDistance));
+
+    let text = "";
+    let border = "#38b6ff";
+
+    if (m.type === "brake_stop") {
+      const remStop = Math.max(0, Math.round(g.stopMinDist - p.totalDistance));
+      const hint = p.totalDistance >= g.stopMinDist ? "🛑 進入煞停區！全力煞停！" : `距離煞停區 ${remStop}m`;
+      border = this.raceTime <= m.gold ? "#38d67a" : this.raceTime <= m.bronze ? "#ffd15c" : "#ff5263";
+      text = `🎯 ${m.code} ｜ 🥇${formatTime(m.gold)} ｜ ⏱ ${formatTime(this.raceTime)} ｜ ${hint}`;
+    } else if (m.type === "drift_score") {
+      const liveTotal = Math.round(rt.driftScore + rt.currentDriftChain);
+      const chainStr = rt.currentDriftChain > 15 ? ` (+${Math.round(rt.currentDriftChain)})` : "";
+      border = liveTotal >= m.gold ? "#ffd15c" : liveTotal >= m.bronze ? "#c97bff" : "#5a78b5";
+      text = `🎯 ${m.code} ｜ 💨 甩尾分 ${liveTotal.toLocaleString()}${chainStr} ｜ 🥇${m.gold.toLocaleString()} 🥈${m.silver.toLocaleString()} 🥉${m.bronze.toLocaleString()} ｜ 剩餘 ${remDist}m`;
+    } else if (m.type === "overtake") {
+      const standings = this._getStandings();
+      const pos = standings.indexOf(p) + 1;
+      const overtaken = Math.max(0, rt.startPos - pos);
+      const targetOvertakes = Math.max(1, rt.startPos - 1);
+      border = pos <= m.gold ? "#38d67a" : pos <= m.bronze ? "#ffd15c" : "#38b6ff";
+      const goalTxt = m.metric === "time" ? `🥇P1 ≤ ${formatTime(m.gold)}` : `🥇P${m.gold} 🥈P${m.silver} 🥉P${m.bronze}`;
+      text = `🎯 ${m.code} ｜ 🏎 已超車 ${overtaken}/${targetOvertakes} (目前 P${pos}) ｜ ${goalTxt} ｜ 剩餘 ${remDist}m`;
+    } else if (m.type === "defend") {
+      const standings = this._getStandings();
+      const pos = standings.indexOf(p) + 1;
+      const runnerUp = standings.find((c) => !c.isPlayer);
+      const refSpd = Math.max(24, Math.abs(p.speed) * 0.65 + (p.def.physics?.topSpeedMs || 70) * 0.35);
+      const gap = runnerUp ? (p.totalDistance - runnerUp.totalDistance) / refSpd : 0;
+      const statusTxt = pos === 1 ? `🛡 防守領先中 (+${Math.max(0, gap).toFixed(2)}s)` : `⚠️ 已被超越 (目前 P${pos})！快搶回 P1`;
+      border = pos === 1 && gap >= m.gold ? "#38d67a" : pos === 1 ? "#ffd15c" : "#ff5263";
+      text = `🎯 ${m.code} ｜ ${statusTxt} ｜ 🥇+${m.gold.toFixed(1)}s ｜ 剩餘 ${remDist}m`;
+    } else if (m.type === "clean_race") {
+      const standings = this._getStandings();
+      const pos = standings.indexOf(p) + 1;
+      const elapsed = g.isLapBased && g.laps === 1 ? p.currentLapTime : this.raceTime;
+      const statusTxt =
+        m.metric === "position"
+          ? `✨ 零碰撞 ｜ 目前 P${pos} (🥇P${m.gold}) ｜ 剩餘 ${remDist}m`
+          : `✨ 零碰撞計時 ｜ 🥇${formatTime(m.gold)} ｜ ⏱ ${formatTime(elapsed)} ｜ 剩餘 ${remDist}m`;
+      border = "#4de89a";
+      text = `🎯 ${m.code} ｜ ${statusTxt}`;
+    } else {
+      // sector_time
+      const deltaGold = this.raceTime - m.gold;
+      const deltaStr = `${deltaGold <= 0 ? "" : "+"}${deltaGold.toFixed(2)}s`;
+      border = this.raceTime <= m.gold ? "#38d67a" : this.raceTime <= m.bronze ? "#ffd15c" : "#ff5263";
+      text = `🎯 ${m.code} ｜ 🥇${formatTime(m.gold)} 🥈${formatTime(m.silver)} 🥉${formatTime(m.bronze)} ｜ ⏱ ${deltaStr} ｜ 剩餘 ${remDist}m`;
+    }
+
+    el.style.borderColor = border;
+    el.textContent = text;
+  }
+
+  _updateMissionRun(dt) {
+    const m = this.activeMission;
+    const g = this.missionGeometry;
+    const p = this.playerCar;
+    const rt = this.missionRuntime;
+    if (!m || !g || !p || !rt) return;
+
+    // 1. Check strict fail conditions (wall hit, car collision, off-track, wrong way)
+    const proj = this.trackInstance.spline.findClosestNearS(p.pos, p.trackS, 45);
+    const hw = proj.sample.w * 0.5;
+    const bOff = proj.sample.bridge ? 0.55 : this.trackInstance.def.barrierOffset ?? 4.5;
+    const wallLimit = Math.max(hw * 0.5, hw + bOff - 1.32);
+    const hitWallNow = Math.abs(proj.lateral) >= wallLimit;
+    const newCollision = p.collisionCount > rt.prevCollisions;
+
+    if (m.strictNoWall && (hitWallNow || (newCollision && this.cars.length === 1))) {
+      this._finishMission(false, "COLLISION // 撞擊護欄！此任務嚴禁碰牆或靠牆反彈。", 0, false);
+      return;
+    }
+    if (m.strictNoCarHit && newCollision) {
+      this._finishMission(false, "COLLISION // 發生碰撞！此任務要求全程零碰撞完成。", 0, false);
+      return;
+    }
+    if (m.strictNoOffTrack && p.offRoad) {
+      this._finishMission(false, "OUT OF TRACK // 衝出賽道！偏離柏油路與路肩即判任務失敗。", 0, false);
+      return;
+    }
+    if (p.totalDistance < -45) {
+      this._finishMission(false, "偏離起跑方向或逆向行駛！", 0, false);
+      return;
+    }
+
+    // 2. Drift Score accumulation (for drift_score missions)
+    if (m.type === "drift_score") {
+      if (newCollision || hitWallNow) {
+        // Wall hit cancels unbanked drift chain (classic GT7 drift penalty)
+        rt.currentDriftChain = 0;
+        rt.driftComboTimer = 0;
+      } else if (!p.offRoad && p.speed > 8.5) {
+        const slipAngle = Math.atan2(Math.abs(p.lateralSpeed), Math.max(4, Math.abs(p.speed)));
+        const isDrifting = slipAngle > 0.13 || (p.slipRatio > 0.28 && Math.abs(p.lateralSpeed) > 1.6);
+        if (isDrifting) {
+          const angleBonus = Math.min(1.35, slipAngle * 2.4 + p.slipRatio * 0.45);
+          const speedFactor = Math.min(48, p.speed);
+          rt.currentDriftChain += angleBonus * speedFactor * 30 * dt;
+          rt.driftComboTimer = 1.4;
+        } else if (rt.driftComboTimer > 0) {
+          rt.driftComboTimer -= dt;
+          if (rt.driftComboTimer <= 0 && rt.currentDriftChain > 0) {
+            rt.driftScore += rt.currentDriftChain;
+            rt.currentDriftChain = 0;
+          }
+        }
+      } else if (rt.currentDriftChain > 0 && p.offRoad) {
+        rt.driftScore += rt.currentDriftChain * 0.5;
+        rt.currentDriftChain = 0;
+        rt.driftComboTimer = 0;
+      }
+    }
+    rt.prevCollisions = p.collisionCount;
+
+    this._updateMissionHUDGoal();
+
+    // 3. Check finish condition per mission type
+    if (m.type === "brake_stop") {
+      if (p.totalDistance > g.stopMaxDist) {
+        this._finishMission(false, "衝過紅色終點煞停區！請提早重煞並控制煞車時機。", this.raceTime, false);
+      } else if (p.totalDistance >= g.stopMinDist && Math.abs(p.speed) < 0.85) {
+        this._finishMission(true, "", this.raceTime, true);
+      }
+      return;
+    }
+
+    const reachedFinish = g.isLapBased ? p.lap > g.laps : p.totalDistance >= g.targetDist;
+    if (!reachedFinish) return;
+
+    if (m.type === "drift_score") {
+      const totalPts = Math.round(rt.driftScore + rt.currentDriftChain);
+      this._finishMission(true, "", totalPts, true);
+    } else if (m.type === "sector_time") {
+      this._finishMission(true, "", this.raceTime, true);
+    } else if (m.type === "clean_race") {
+      if (m.metric === "position") {
+        const pos = this._getStandings().indexOf(p) + 1;
+        this._finishMission(true, "", pos, pos === 1);
+      } else {
+        const tVal = g.isLapBased && g.laps === 1 && p.lapTimes.length > 0 ? p.lapTimes[0] : this.raceTime;
+        this._finishMission(true, "", tVal, true);
+      }
+    } else if (m.type === "overtake") {
+      const standings = this._getStandings();
+      const pos = standings.indexOf(p) + 1;
+      if (m.metric === "time") {
+        if (pos !== 1) {
+          this._finishMission(false, `未能超越對手！最終排名 P${pos}，必須以 P1 衝過終點線。`, this.raceTime, false);
+        } else {
+          this._finishMission(true, "", this.raceTime, true);
+        }
+      } else {
+        this._finishMission(true, "", pos, pos === 1);
+      }
+    } else if (m.type === "defend") {
+      const standings = this._getStandings();
+      const pos = standings.indexOf(p) + 1;
+      const runnerUp = standings.find((c) => !c.isPlayer);
+      const refSpd = Math.max(24, Math.abs(p.speed) * 0.65 + (p.def.physics?.topSpeedMs || 70) * 0.35);
+      const gap = runnerUp ? Math.max(0, (p.totalDistance - runnerUp.totalDistance) / refSpd) : 0;
+      if (pos !== 1) {
+        this._finishMission(false, `領先失守！最終排名 P${pos}，必須死守第 1 位直到終點線。`, 0, false);
+      } else {
+        this._finishMission(true, "", gap, true);
+      }
+    }
+  }
+
+  _finishMission(passed, reason = "", value = 0, finishedP1 = true) {
+    if (this.state !== "RACING") return;
+    const m = this.activeMission;
+    if (!m) return;
+    this.audio.stopEngine();
+    this.state = "MISSION_RESULT";
+
+    const titleEl = document.getElementById("lic-res-title");
+    const medalEl = document.getElementById("lic-res-medal");
+    const timeEl = document.getElementById("lic-res-time-row");
+    const reasonEl = document.getElementById("lic-res-reason");
+    const targetsEl = document.getElementById("lic-res-targets");
+    const rewardEl = document.getElementById("lic-res-reward");
+    const nextBtn = document.getElementById("btn-lic-next");
+    const backBtn = document.getElementById("btn-lic-back");
+    if (backBtn) backBtn.textContent = "◀ 返回任務列表";
+
+    const rewards = getMissionRewards(m);
+    targetsEl.innerHTML = `
+      <div class="rb-row"><span>🥇 金牌 GOLD 目標</span><b>${formatMissionMetric(m, m.gold, formatTime)} (+${rewards.gold.toLocaleString()} Cr)</b></div>
+      <div class="rb-row"><span>🥈 銀牌 SILVER 目標</span><b>${formatMissionMetric(m, m.silver, formatTime)} (+${rewards.silver.toLocaleString()} Cr)</b></div>
+      <div class="rb-row"><span>🥉 銅牌 BRONZE 目標</span><b>${formatMissionMetric(m, m.bronze, formatTime)} (+${rewards.bronze.toLocaleString()} Cr)</b></div>
+    `;
+
+    let medal = "none";
+    if (passed) {
+      medal = evaluateMissionMedal(m, value, finishedP1);
+      if (medal === "none") {
+        passed = false;
+        reason = `最終成績 ${formatMissionMetric(m, value, formatTime)} 未達銅牌門檻 (${formatMissionMetric(m, m.bronze, formatTime)})，請再接再厲！`;
+      }
+    }
+
+    if (!passed) {
+      this.audio.playBeep(190, 0.35);
+      titleEl.textContent = `${m.code} ${m.title} // MISSION FAILED`;
+      medalEl.className = "lic-res-medal failed";
+      medalEl.textContent = "❌ FAILED // 任務失敗";
+      timeEl.textContent = `RESULT: ${formatMissionMetric(m, value, formatTime)}`;
+      reasonEl.classList.remove("hidden");
+      reasonEl.textContent = reason;
+      rewardEl.classList.add("hidden");
+      if (nextBtn) nextBtn.classList.add("hidden");
+      this._showScreen("MISSION_RESULT");
+      return;
+    }
+
+    this.audio.playBeep(880, 0.35);
+    const prev = this.save.missions[m.id] || { medal: "none", bestValue: null };
+    const prevRank = MEDAL_RANK[prev.medal] || 0;
+    const newRank = MEDAL_RANK[medal];
+
+    const rewardParts = [];
+    let totalBonus = 0;
+    if (prevRank < 1 && newRank >= 1) {
+      totalBonus += rewards.bronze;
+      rewardParts.push(`🥉 首次銅牌 +${rewards.bronze.toLocaleString()} Cr`);
+    }
+    if (prevRank < 2 && newRank >= 2) {
+      totalBonus += rewards.silver;
+      rewardParts.push(`🥈 首次銀牌 +${rewards.silver.toLocaleString()} Cr`);
+    }
+    if (prevRank < 3 && newRank >= 3) {
+      totalBonus += rewards.gold;
+      rewardParts.push(`🥇 首次金牌 +${rewards.gold.toLocaleString()} Cr`);
+    }
+    if (totalBonus === 0) {
+      const replayBonus = Math.round((rewards[medal] || rewards.bronze) * 0.2);
+      totalBonus = replayBonus;
+      rewardParts.push(`🔁 重玩獎勵 +${replayBonus.toLocaleString()} Cr`);
+    }
+
+    const improved = isBetterMissionValue(m, value, prev.bestValue);
+    this.save.missions[m.id] = {
+      medal: newRank > prevRank ? medal : prev.medal,
+      bestValue: improved ? value : prev.bestValue,
+    };
+    this.save.credits += totalBonus;
+    writeSave(this.save);
+
+    const ch = getMissionChapter(m.chapter);
+    const chStats = getChapterStats(this.save.missions, m.chapter);
+    const curIdx = MISSIONS.findIndex((x) => x.id === m.id);
+    const hasNext = curIdx >= 0 && curIdx < MISSIONS.length - 1;
+    if (nextBtn) nextBtn.classList.toggle("hidden", !hasNext);
+
+    titleEl.textContent = `${m.code} ${m.title} // MISSION CLEAR!`;
+    medalEl.className = "lic-res-medal";
+    medalEl.textContent = `${MEDAL_LABELS[medal]}${newRank > prevRank ? "  ✨ NEW TROPHY!" : ""}`;
+    timeEl.textContent = `RESULT: ${formatMissionMetric(m, value, formatTime)}${improved ? "  ⚡ 新紀錄!" : ""}`;
+    reasonEl.classList.add("hidden");
+
+    const rewardMsgs = [
+      `${rewardParts.join(" · ")} ｜ 最新餘額：${this.save.credits.toLocaleString()} Cr`,
+      `🏆 CH.${ch.num} ${ch.title} 進度：通關 ${chStats.cleared}/${chStats.total} · 全金 ${chStats.golds}/${chStats.total}`,
+    ];
+    rewardEl.classList.remove("hidden");
+    rewardEl.innerHTML = rewardMsgs.join("<br/>");
+
+    this._showScreen("MISSION_RESULT");
   }
 
   _onPlayerFinish() {
@@ -2251,6 +2967,8 @@ class PixelTurismoApp {
     }
     if (this.raceMode === "LICENSE" && this.licenseGateMesh) {
       this.renderer.drawMesh(this.licenseGateMesh, Mat4.identity());
+    } else if (this.raceMode === "MISSION" && this.missionGateMesh) {
+      this.renderer.drawMesh(this.missionGateMesh, Mat4.identity());
     }
 
     for (const car of this.cars) {
@@ -2291,6 +3009,17 @@ class PixelTurismoApp {
       lapTimeDisp = this.activeLicenseTest.type === "FULL_LAP" ? p.currentLapTime : this.raceTime;
       const savedBest = this.save.licenses[this.activeLicenseTest.id]?.bestTime;
       bestTimeDisp = savedBest !== null && savedBest !== undefined ? savedBest : this.activeLicenseTest.gold;
+    } else if (this.raceMode === "MISSION" && this.activeMission) {
+      const g = this.missionGeometry;
+      lapText = g && g.isLapBased ? `${this.activeMission.code} · ${Math.min(g.laps, p.lap)}/${g.laps}` : this.activeMission.code;
+      lapTimeDisp = g && g.isLapBased && g.laps === 1 ? p.currentLapTime : this.raceTime;
+      const savedBest = this.save.missions[this.activeMission.id]?.bestValue;
+      bestTimeDisp =
+        this.activeMission.metric === "time"
+          ? savedBest !== null && savedBest !== undefined
+            ? savedBest
+            : this.activeMission.gold
+          : Infinity;
     }
     document.getElementById("hud-lap").textContent = lapText;
     document.getElementById("hud-lap-time").textContent = formatTime(lapTimeDisp);
@@ -2317,7 +3046,7 @@ class PixelTurismoApp {
   _updateTimingTower(standings, playerPos) {
     const tower = document.getElementById("hud-timing-tower");
     if (!tower) return;
-    if (this.raceMode !== "GRAND_PRIX" || standings.length <= 1) {
+    if ((this.raceMode !== "GRAND_PRIX" && this.raceMode !== "MISSION") || standings.length <= 1) {
       tower.classList.add("hidden");
       return;
     }
@@ -2687,7 +3416,7 @@ class PixelTurismoApp {
 
     // Powertrain badge (reflects active garage upgrades when not in License mode)
     const activePS =
-      this.raceMode === "LICENSE"
+      this.raceMode === "LICENSE" || this.raceMode === "MISSION"
         ? car.def.actualHP
         : getTunedCarStats(car.def, this.save.upgrades[car.def.id]).actualPS;
     ctx.fillStyle = "#8ea3c9";
