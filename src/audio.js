@@ -284,15 +284,17 @@ export class RetroAudio {
   triggerShift(direction, car) {
     if (!this.ctx || this.muted || !this.noiseBuffer) return;
     const t = this.ctx.currentTime;
+    const shiftTime = car?.tunedPhysics?.shiftTime ?? car?.def?.physics?.shiftTime ?? 0.14;
     if (direction > 0) {
-      // Brief ignition fuel-cut on upshift + exhaust pop
-      this.shiftCutUntil = t + 0.065;
-      if (car && car.rpm > car.def.redlineRPM * 0.72) {
+      // Ignition/clutch fuel-cut scaled to the car's actual gearbox speed + exhaust pop
+      const cutDur = Math.max(0.035, Math.min(0.18, shiftTime * 0.65));
+      this.shiftCutUntil = t + cutDur;
+      if (car && car.rpm > car.def.redlineRPM * 0.68) {
         this.triggerBackfire(0.75);
       }
     } else if (direction < 0) {
-      // Downshift exhaust crackle
-      this.triggerBackfire(0.55);
+      // Downshift rev-match exhaust crackle
+      this.triggerBackfire(0.6);
     }
   }
 

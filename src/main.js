@@ -8,7 +8,7 @@ import {
   defaultUpgrades,
   getTunedCarStats,
   getUpgradeCost,
-} from "./cars.js?v=15";
+} from "./cars.js?v=18";
 import {
   CarEntity,
   computeAIInput,
@@ -16,8 +16,8 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=17";
-import { RetroAudio } from "./audio.js?v=15";
+} from "./physics.js?v=18";
+import { RetroAudio } from "./audio.js?v=18";
 import { IdleGuard } from "./idleGuard.js";
 import {
   LICENSE_TIERS,
@@ -2348,10 +2348,13 @@ class PixelTurismoApp {
     ctx.fillStyle = "#dce6f7";
     ctx.fill();
 
-    // Shift Light Indicator (flashes at high RPM or on upshift)
+    // Shift Light Indicator (synced with each car's upshiftFrac, rev-limiter & shiftFlash)
     const revFrac = car.rpm / car.def.redlineRPM;
-    const shiftBlink = (revFrac > 0.94 && Math.floor(performance.now() / 65) % 2 === 0) || car.shiftFlash > 0;
-    const shiftHot = revFrac > 0.87 || car.shiftFlash > 0;
+    const upshiftThresh = car.tunedPhysics?.upshiftFrac || car.def.physics?.upshiftFrac || 0.95;
+    const shiftBlink =
+      ((revFrac >= upshiftThresh - 0.03 || car.revLimiterTimer > 0) && Math.floor(performance.now() / 60) % 2 === 0) ||
+      car.shiftFlash > 0;
+    const shiftHot = revFrac >= upshiftThresh - 0.08 || car.shiftFlash > 0;
     ctx.beginPath();
     ctx.arc(cx, cy - 35, 6, 0, Math.PI * 2);
     ctx.fillStyle = shiftBlink ? "#ffffff" : shiftHot ? "#ff2a38" : "#241922";

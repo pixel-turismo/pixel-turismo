@@ -37,6 +37,9 @@ export function getTunedCarStats(carDef, upgrades = null) {
   const gripMult = 1 + tirLv * 0.055;    // up to +22%
   const steerMult = 1 + tirLv * 0.05;    // up to +20%
 
+  const baseSteer = carDef.physics.steerResponse || 1.0;
+  const baseShift = carDef.physics.shiftTime || 0.16;
+
   return {
     actualPS: Math.round(carDef.actualHP * (1 + engLv * 0.05 + drvLv * 0.03)),
     topSpeedKmh: Math.round(carDef.topSpeedKmh * topMult),
@@ -46,7 +49,8 @@ export function getTunedCarStats(carDef, upgrades = null) {
       accel: carDef.physics.accel * accelMult,
       brakePower: carDef.physics.brakePower * brakeMult,
       grip: carDef.physics.grip * gripMult,
-      steerResponse: steerMult,
+      steerResponse: baseSteer * steerMult,
+      shiftTime: Math.max(0.035, baseShift * (1 - drvLv * 0.08)),
     },
   };
 }
@@ -71,6 +75,8 @@ export const CAR_DEFS = [
     bodyStyle: "jdm_coupe",
     wingStyle: "gt",
     dualRoundTail: true,
+    exhaustStyle: "dual_split",
+    wheelStyle: "nismo6",
     colors: [
       { name: "Bayside Blue", hex: "#1b56c6", rim: "#d2d6de" },
       { name: "Midnight Purple II", hex: "#4a236b", rim: "#e2c87a" },
@@ -79,11 +85,25 @@ export const CAR_DEFS = [
     physics: {
       accel: 19.5,
       topSpeedMs: 79,
-      grip: 1.16,
-      downforce: 0.25,
+      grip: 1.18,
+      downforce: 0.28,
       driftFactor: 0.92,
-      brakePower: 34,
+      brakePower: 34.5,
       gears: 6,
+      gearRatios: [3.82, 2.36, 1.68, 1.31, 1.00, 0.79],
+      idleRPM: 1050,
+      shiftTime: 0.19,
+      upshiftFrac: 0.95,
+      downshiftFrac: 0.50,
+      torqueProfile: "turbo_lag",
+      turboLag: 0.62,
+      engineBrake: 1.05,
+      aeroDragCoeff: 0.000165,
+      suspStiff: 1.15,
+      turnInBias: 0.99,
+      oversteerBias: -0.04,
+      wheelspinFactor: 0.18,
+      steerResponse: 1.02,
     },
     description: "RB26DETT 雙渦輪直列六缸引擎搭配 ATTESA E-TS PRO 四輪驅動系統，東瀛戰神巔峰代表。",
   },
@@ -106,6 +126,8 @@ export const CAR_DEFS = [
     bodyStyle: "modern_coupe",
     wingStyle: "gt",
     dualRoundTail: true,
+    exhaustStyle: "quad",
+    wheelStyle: "nismo6",
     accentHex: "#d91e2a",
     colors: [
       { name: "Brilliant White", hex: "#eef1f5", rim: "#262a32" },
@@ -115,11 +137,25 @@ export const CAR_DEFS = [
     physics: {
       accel: 24.5,
       topSpeedMs: 88,
-      grip: 1.24,
-      downforce: 0.42,
+      grip: 1.26,
+      downforce: 0.44,
       driftFactor: 0.94,
-      brakePower: 38,
+      brakePower: 39,
       gears: 6,
+      gearRatios: [4.05, 2.30, 1.59, 1.25, 1.00, 0.79],
+      idleRPM: 1000,
+      shiftTime: 0.09,
+      upshiftFrac: 0.96,
+      downshiftFrac: 0.50,
+      torqueProfile: "turbo_modern",
+      turboLag: 0.24,
+      engineBrake: 1.12,
+      aeroDragCoeff: 0.00017,
+      suspStiff: 1.55,
+      turnInBias: 1.01,
+      oversteerBias: -0.05,
+      wheelspinFactor: 0.14,
+      steerResponse: 1.06,
     },
     description: "VR38DETT 3.8L V6 雙渦輪增壓搭配碳纖維空力套件，出彎加速極為兇猛。",
   },
@@ -141,6 +177,8 @@ export const CAR_DEFS = [
     engineType: "i6_turbo",
     bodyStyle: "curvy_coupe",
     wingStyle: "hoop",
+    exhaustStyle: "dual_split",
+    wheelStyle: "nismo6",
     colors: [
       { name: "Renaissance Red", hex: "#d62229", rim: "#cfd5de" },
       { name: "Quicksilver", hex: "#9aa3b2", rim: "#cfd5de" },
@@ -151,9 +189,23 @@ export const CAR_DEFS = [
       topSpeedMs: 78,
       grip: 1.08,
       downforce: 0.22,
-      driftFactor: 0.84,
+      driftFactor: 0.83,
       brakePower: 33,
       gears: 6,
+      gearRatios: [3.82, 2.36, 1.68, 1.31, 1.00, 0.79],
+      idleRPM: 950,
+      shiftTime: 0.21,
+      upshiftFrac: 0.95,
+      downshiftFrac: 0.48,
+      torqueProfile: "turbo_lag",
+      turboLag: 0.72,
+      engineBrake: 0.95,
+      aeroDragCoeff: 0.000148,
+      suspStiff: 0.98,
+      turnInBias: 1.03,
+      oversteerBias: 0.16,
+      wheelspinFactor: 0.68,
+      steerResponse: 1.0,
     },
     description: "搭載傳奇 2JZ-GTE 直列六缸雙渦輪引擎，高轉後段加速渾厚，FR 漂移樂趣十足。",
   },
@@ -176,6 +228,8 @@ export const CAR_DEFS = [
     bodyStyle: "wedge_mr",
     wingStyle: "gt",
     blackRoof: true,
+    exhaustStyle: "dual_split",
+    wheelStyle: "classic5",
     colors: [
       { name: "Championship White", hex: "#f2efe6", rim: "#f2efe6" },
       { name: "Formula Red", hex: "#d42027", rim: "#cfd5de" },
@@ -184,11 +238,25 @@ export const CAR_DEFS = [
     physics: {
       accel: 20.0,
       topSpeedMs: 77,
-      grip: 1.2,
-      downforce: 0.34,
+      grip: 1.21,
+      downforce: 0.35,
       driftFactor: 0.9,
-      brakePower: 36,
+      brakePower: 36.5,
       gears: 6,
+      gearRatios: [3.07, 1.96, 1.43, 1.13, 0.91, 0.72],
+      idleRPM: 1100,
+      shiftTime: 0.17,
+      upshiftFrac: 0.96,
+      downshiftFrac: 0.52,
+      torqueProfile: "na_highrev",
+      turboLag: 0,
+      engineBrake: 1.18,
+      aeroDragCoeff: 0.000152,
+      suspStiff: 1.38,
+      turnInBias: 1.14,
+      oversteerBias: 0.10,
+      wheelspinFactor: 0.44,
+      steerResponse: 1.12,
     },
     description: "冼拿參與調校的中置引擎純種跑車，輕量化鋁合金車身與高轉自然進氣 VTEC 反應精準。",
   },
@@ -210,6 +278,8 @@ export const CAR_DEFS = [
     engineType: "rotary",
     bodyStyle: "curvy_coupe",
     wingStyle: "gt",
+    exhaustStyle: "single_r",
+    wheelStyle: "nismo6",
     colors: [
       { name: "Sunburst Yellow", hex: "#ebc31e", rim: "#cfd5de" },
       { name: "Titanium Grey", hex: "#68707d", rim: "#a5acb8" },
@@ -220,9 +290,23 @@ export const CAR_DEFS = [
       topSpeedMs: 75.5,
       grip: 1.15,
       downforce: 0.28,
-      driftFactor: 0.82,
+      driftFactor: 0.81,
       brakePower: 35,
       gears: 5,
+      gearRatios: [3.48, 2.02, 1.39, 1.00, 0.72],
+      idleRPM: 1300,
+      shiftTime: 0.18,
+      upshiftFrac: 0.96,
+      downshiftFrac: 0.48,
+      torqueProfile: "rotary",
+      turboLag: 0.42,
+      engineBrake: 0.92,
+      aeroDragCoeff: 0.00015,
+      suspStiff: 1.22,
+      turnInBias: 1.11,
+      oversteerBias: 0.18,
+      wheelspinFactor: 0.56,
+      steerResponse: 1.1,
     },
     description: "13B-REW 雙轉子雙渦輪引擎與完美 50:50 前後配重，極致靈活的彎道舞者。",
   },
@@ -245,6 +329,8 @@ export const CAR_DEFS = [
     bodyStyle: "rally_sedan",
     wingStyle: "rally",
     hoodScoop: true,
+    exhaustStyle: "single_r",
+    wheelStyle: "rally_gold",
     colors: [
       { name: "Sonic Blue Mica", hex: "#1b4ec4", rim: "#e0b83a" },
       { name: "Feather White", hex: "#edeff2", rim: "#e0b83a" },
@@ -252,11 +338,25 @@ export const CAR_DEFS = [
     physics: {
       accel: 21.0,
       topSpeedMs: 74,
-      grip: 1.22,
+      grip: 1.23,
       downforce: 0.28,
       driftFactor: 0.91,
       brakePower: 35,
       gears: 5,
+      gearRatios: [3.08, 2.06, 1.54, 1.15, 0.83],
+      idleRPM: 1050,
+      shiftTime: 0.19,
+      upshiftFrac: 0.95,
+      downshiftFrac: 0.50,
+      torqueProfile: "turbo_lag",
+      turboLag: 0.50,
+      engineBrake: 1.08,
+      aeroDragCoeff: 0.00018,
+      suspStiff: 1.05,
+      turnInBias: 1.02,
+      oversteerBias: -0.02,
+      wheelspinFactor: 0.16,
+      steerResponse: 1.06,
     },
     description: "為紀念 WRC 三連霸打造的寬體限量神車，水平對臥渦輪與四驅抓地力在髮夾彎如魚得水。",
   },
@@ -279,6 +379,8 @@ export const CAR_DEFS = [
     bodyStyle: "rally_sedan",
     wingStyle: "rally",
     stripeHex: "#f4f6fa",
+    exhaustStyle: "single_r",
+    wheelStyle: "rally_gold",
     colors: [
       { name: "Passion Red", hex: "#cf2228", rim: "#f2f4f8" },
       { name: "Scotia White", hex: "#eef0f4", rim: "#d2d6de" },
@@ -287,11 +389,25 @@ export const CAR_DEFS = [
     physics: {
       accel: 21.2,
       topSpeedMs: 74.5,
-      grip: 1.23,
+      grip: 1.24,
       downforce: 0.3,
       driftFactor: 0.9,
-      brakePower: 35,
+      brakePower: 35.5,
       gears: 5,
+      gearRatios: [2.79, 1.95, 1.44, 1.10, 0.82],
+      idleRPM: 1050,
+      shiftTime: 0.18,
+      upshiftFrac: 0.95,
+      downshiftFrac: 0.50,
+      torqueProfile: "turbo_lag",
+      turboLag: 0.48,
+      engineBrake: 1.1,
+      aeroDragCoeff: 0.00018,
+      suspStiff: 1.14,
+      turnInBias: 1.05,
+      oversteerBias: 0.0,
+      wheelspinFactor: 0.16,
+      steerResponse: 1.09,
     },
     description: "Tommi Mäkinen 冠軍特別版！4G63T 渦輪引擎搭配 AYC 主動舵角控制，攻克連續 S 彎利器。",
   },
@@ -314,6 +430,8 @@ export const CAR_DEFS = [
     bodyStyle: "ae86_hatch",
     wingStyle: "lip",
     wheelSpokes: 8,
+    exhaustStyle: "single_r",
+    wheelStyle: "watanabe8",
     accentHex: "#16181e",
     colors: [
       { name: "High-Tech Two-Tone (Panda)", hex: "#f4f6fa", accent: "#16181e", rim: "#2c3038" },
@@ -328,6 +446,19 @@ export const CAR_DEFS = [
       driftFactor: 0.72,
       brakePower: 29.5,
       gears: 5,
+      gearRatios: [3.59, 2.02, 1.38, 1.00, 0.86],
+      idleRPM: 950,
+      shiftTime: 0.26,
+      upshiftFrac: 0.96,
+      downshiftFrac: 0.48,
+      torqueProfile: "na_highrev",
+      turboLag: 0,
+      engineBrake: 0.95,
+      aeroDragCoeff: 0.000175,
+      suspStiff: 0.76,
+      turnInBias: 1.12,
+      oversteerBias: 0.24,
+      wheelspinFactor: 0.52,
       steerResponse: 1.16,
     },
     description: "940 kg 極輕量 FR 經典山道戰車！搭載 4A-GE 高轉雙凸引擎與標誌性黑白熊貓塗裝、經典跳燈及 8 輻深唇輪圈，指哪打哪、甩尾動態極為順滑。",
@@ -350,6 +481,8 @@ export const CAR_DEFS = [
     engineType: "flat6_na",
     bodyStyle: "porsche_911",
     wingStyle: "swan_gt3",
+    exhaustStyle: "center_dual",
+    wheelStyle: "centerlock",
     colors: [
       { name: "Ice Grey / Pyro Red", hex: "#cfd6e0", rim: "#cf262b" },
       { name: "Shark Blue", hex: "#1b78d4", rim: "#262a32" },
@@ -358,11 +491,25 @@ export const CAR_DEFS = [
     physics: {
       accel: 23.8,
       topSpeedMs: 83,
-      grip: 1.34,
-      downforce: 0.68,
+      grip: 1.35,
+      downforce: 0.72,
       driftFactor: 0.95,
-      brakePower: 42,
+      brakePower: 43,
       gears: 7,
+      gearRatios: [3.75, 2.38, 1.72, 1.34, 1.11, 0.96, 0.84],
+      idleRPM: 1300,
+      shiftTime: 0.08,
+      upshiftFrac: 0.965,
+      downshiftFrac: 0.54,
+      torqueProfile: "na_highrev",
+      turboLag: 0,
+      engineBrake: 1.38,
+      aeroDragCoeff: 0.00021,
+      suspStiff: 1.95,
+      turnInBias: 1.09,
+      oversteerBias: 0.08,
+      wheelspinFactor: 0.32,
+      steerResponse: 1.12,
     },
     description: "9000 RPM 自然進氣水平對臥六缸高轉嘶吼，配備天鵝頸巨型尾翼，高速彎下壓力驚人。",
   },
@@ -384,6 +531,9 @@ export const CAR_DEFS = [
     engineType: "v8_turbo",
     bodyStyle: "wedge_mr",
     wingStyle: "f40",
+    dualRoundTail: true,
+    exhaustStyle: "center_triple",
+    wheelStyle: "classic5",
     colors: [
       { name: "Rosso Corsa", hex: "#d91b22", rim: "#d2d6de" },
       { name: "Giallo Modena", hex: "#edc41c", rim: "#d2d6de" },
@@ -393,9 +543,23 @@ export const CAR_DEFS = [
       topSpeedMs: 90,
       grip: 1.15,
       downforce: 0.36,
-      driftFactor: 0.86,
+      driftFactor: 0.85,
       brakePower: 37,
       gears: 5,
+      gearRatios: [2.77, 1.71, 1.23, 0.96, 0.77],
+      idleRPM: 1150,
+      shiftTime: 0.24,
+      upshiftFrac: 0.95,
+      downshiftFrac: 0.48,
+      torqueProfile: "turbo_lag",
+      turboLag: 0.85,
+      engineBrake: 1.08,
+      aeroDragCoeff: 0.000155,
+      suspStiff: 1.42,
+      turnInBias: 1.15,
+      oversteerBias: 0.22,
+      wheelspinFactor: 0.78,
+      steerResponse: 1.1,
     },
     description: "恩佐·法拉利最後的遺作！1100 公斤極輕車重與雙渦輪 V8 帶來最純粹狂野的機械操控。",
   },
@@ -417,6 +581,8 @@ export const CAR_DEFS = [
     engineType: "v12_na",
     bodyStyle: "wedge_extreme",
     wingStyle: "gt",
+    exhaustStyle: "quad",
+    wheelStyle: "classic5",
     colors: [
       { name: "Bianco Perlato", hex: "#f0f1f4", rim: "#d9b95b" },
       { name: "Giallo Fly", hex: "#f0c818", rim: "#cfd5de" },
@@ -427,9 +593,23 @@ export const CAR_DEFS = [
       topSpeedMs: 83.5,
       grip: 1.1,
       downforce: 0.28,
-      driftFactor: 0.85,
+      driftFactor: 0.84,
       brakePower: 34,
       gears: 5,
+      gearRatios: [2.23, 1.62, 1.09, 0.85, 0.71],
+      idleRPM: 1050,
+      shiftTime: 0.27,
+      upshiftFrac: 0.95,
+      downshiftFrac: 0.48,
+      torqueProfile: "v12_na",
+      turboLag: 0,
+      engineBrake: 1.12,
+      aeroDragCoeff: 0.000185,
+      suspStiff: 1.18,
+      turnInBias: 1.08,
+      oversteerBias: 0.20,
+      wheelspinFactor: 0.70,
+      steerResponse: 1.02,
     },
     description: "甘迪尼經典楔形美學與自然進氣 5.2L V12 引擎，80 年代海報超跑的永恆圖騰。",
   },
@@ -452,6 +632,8 @@ export const CAR_DEFS = [
     bodyStyle: "hyper_lm",
     wingStyle: "gt",
     roofScoop: true,
+    exhaustStyle: "center_dual",
+    wheelStyle: "centerlock",
     colors: [
       { name: "Papaya Orange", hex: "#f06816", rim: "#262a32" },
       { name: "Historic Silver", hex: "#b8c0cc", rim: "#262a32" },
@@ -459,11 +641,25 @@ export const CAR_DEFS = [
     physics: {
       accel: 26.8,
       topSpeedMs: 100.5,
-      grip: 1.24,
-      downforce: 0.48,
+      grip: 1.25,
+      downforce: 0.50,
       driftFactor: 0.9,
-      brakePower: 40,
+      brakePower: 40.5,
       gears: 6,
+      gearRatios: [3.23, 2.19, 1.71, 1.39, 1.16, 0.93],
+      idleRPM: 1250,
+      shiftTime: 0.13,
+      upshiftFrac: 0.96,
+      downshiftFrac: 0.52,
+      torqueProfile: "v12_na",
+      turboLag: 0,
+      engineBrake: 1.32,
+      aeroDragCoeff: 0.000142,
+      suspStiff: 1.78,
+      turnInBias: 1.17,
+      oversteerBias: 0.16,
+      wheelspinFactor: 0.72,
+      steerResponse: 1.15,
     },
     description: "紀念 1995 勒芒冠軍的輕量化神獸，中央駕駛座與 BMW 6.1L 自然進氣 V12 爆發 680 匹馬力。",
   },
@@ -486,6 +682,8 @@ export const CAR_DEFS = [
     bodyStyle: "viper",
     wingStyle: "none",
     racingStripes: "#f2f4f8",
+    exhaustStyle: "center_dual",
+    wheelStyle: "classic5",
     colors: [
       { name: "GTS Blue / White Stripes", hex: "#1b44b8", rim: "#d2d6de" },
       { name: "Viper Red / White Stripes", hex: "#c81e24", rim: "#d2d6de" },
@@ -495,9 +693,23 @@ export const CAR_DEFS = [
       topSpeedMs: 82.8,
       grip: 1.06,
       downforce: 0.22,
-      driftFactor: 0.81,
+      driftFactor: 0.80,
       brakePower: 34,
       gears: 6,
+      gearRatios: [2.66, 1.78, 1.30, 1.00, 0.74, 0.58],
+      idleRPM: 850,
+      shiftTime: 0.25,
+      upshiftFrac: 0.94,
+      downshiftFrac: 0.46,
+      torqueProfile: "muscle_v10",
+      turboLag: 0,
+      engineBrake: 1.22,
+      aeroDragCoeff: 0.000168,
+      suspStiff: 1.06,
+      turnInBias: 1.04,
+      oversteerBias: 0.26,
+      wheelspinFactor: 0.88,
+      steerResponse: 1.02,
     },
     description: "8.0L V10 巨獸級大排量與經典藍底白雙條紋塗裝，充滿初代 GT 封面記憶的美式毒蛇。",
   },
@@ -520,6 +732,8 @@ export const CAR_DEFS = [
     bodyStyle: "lemans_classic",
     wingStyle: "none",
     racingStripes: "#eb6b1c",
+    exhaustStyle: "center_dual",
+    wheelStyle: "classic5",
     colors: [
       { name: "Gulf Sky Blue / Orange", hex: "#5cb2e0", rim: "#2a2e38" },
       { name: "Black / Silver Stripes", hex: "#20242c", rim: "#cfd5de" },
@@ -529,9 +743,23 @@ export const CAR_DEFS = [
       topSpeedMs: 93,
       grip: 1.12,
       downforce: 0.3,
-      driftFactor: 0.86,
+      driftFactor: 0.85,
       brakePower: 34,
       gears: 4,
+      gearRatios: [2.20, 1.56, 1.18, 0.92],
+      idleRPM: 1000,
+      shiftTime: 0.26,
+      upshiftFrac: 0.95,
+      downshiftFrac: 0.48,
+      torqueProfile: "v8_classic",
+      turboLag: 0,
+      engineBrake: 1.15,
+      aeroDragCoeff: 0.000145,
+      suspStiff: 0.88,
+      turnInBias: 1.08,
+      oversteerBias: 0.18,
+      wheelspinFactor: 0.74,
+      steerResponse: 1.04,
     },
     description: "1966 年稱霸勒芒 24 小時耐力賽的傳奇低矮戰車，427 立方英吋 7.0L V8 聲浪震耳欲聾。",
   },
@@ -554,6 +782,8 @@ export const CAR_DEFS = [
     bodyStyle: "lemans_gt1",
     wingStyle: "gt1",
     accentHex: "#f4f6fa",
+    exhaustStyle: "center_dual",
+    wheelStyle: "centerlock",
     colors: [
       { name: "Team TTE Red & White", hex: "#d61e26", rim: "#cfd5de" },
       { name: "Test Carbon Black", hex: "#22252c", rim: "#d9b95b" },
@@ -561,11 +791,25 @@ export const CAR_DEFS = [
     physics: {
       accel: 28.0,
       topSpeedMs: 99.5,
-      grip: 1.46,
-      downforce: 0.85,
+      grip: 1.48,
+      downforce: 0.88,
       driftFactor: 0.96,
-      brakePower: 46,
+      brakePower: 47,
       gears: 6,
+      gearRatios: [2.85, 2.08, 1.62, 1.30, 1.08, 0.90],
+      idleRPM: 1800,
+      shiftTime: 0.09,
+      upshiftFrac: 0.96,
+      downshiftFrac: 0.54,
+      torqueProfile: "turbo_modern",
+      turboLag: 0.32,
+      engineBrake: 1.48,
+      aeroDragCoeff: 0.00019,
+      suspStiff: 2.35,
+      turnInBias: 1.18,
+      oversteerBias: 0.06,
+      wheelspinFactor: 0.42,
+      steerResponse: 1.16,
     },
     description: "GT2 最強代表原型賽車！僅 900 公斤的碳纖維底盤與地面效應下壓力，直道極速逼近 360 km/h。",
   },
@@ -587,6 +831,8 @@ export const CAR_DEFS = [
     engineType: "f1_2026",
     bodyStyle: "f1_2026",
     wingStyle: "f1_active",
+    exhaustStyle: "center_f1",
+    wheelStyle: "aero_f1",
     isF12026: true,
     colors: [
       { name: "Carbon Papaya / Cyan", hex: "#1b1f29", accent: "#ff6a18", accent2: "#1ae0f0", rim: "#1ae0f0" },
@@ -597,14 +843,38 @@ export const CAR_DEFS = [
       accel: 34.5,
       topSpeedMs: 103.5,
       grip: 1.72,
-      downforce: 1.35,
+      downforce: 1.38,
       driftFactor: 0.98,
       brakePower: 58,
       gears: 8,
+      gearRatios: [3.10, 2.42, 1.94, 1.58, 1.32, 1.13, 0.98, 0.86],
+      idleRPM: 4200,
+      shiftTime: 0.04,
+      upshiftFrac: 0.965,
+      downshiftFrac: 0.56,
+      torqueProfile: "f1_hybrid",
+      turboLag: 0.08,
+      engineBrake: 1.65,
+      aeroDragCoeff: 0.000225,
+      suspStiff: 3.1,
+      turnInBias: 1.24,
+      oversteerBias: 0.03,
+      wheelspinFactor: 0.36,
+      steerResponse: 1.24,
     },
     description: "符合 2026 年 F1 新世代規則的原型賽車！更輕巧靈活底盤、50/50 油電混合動力，搭載主動式 X/Z 雙模式空力尾翼與 MOM (Manual Override Mode) 350kW 電能超車加速鍵！",
   },
 ];
+
+export function getCarExhaustOffsets(carDef) {
+  const style = carDef.exhaustStyle || "dual_split";
+  if (style === "center_f1") return [[0, 0.34, -1.96]];
+  if (style === "center_triple") return [[-0.14, 0.25, -2.22], [0, 0.25, -2.22], [0.14, 0.25, -2.22]];
+  if (style === "center_dual") return [[-0.13, 0.24, -2.24], [0.13, 0.24, -2.24]];
+  if (style === "quad") return [[-0.56, 0.24, -2.22], [-0.40, 0.24, -2.22], [0.40, 0.24, -2.22], [0.56, 0.24, -2.22]];
+  if (style === "single_r") return [[0.46, 0.24, -2.18]];
+  return [[-0.48, 0.24, -2.20], [0.48, 0.24, -2.20]];
+}
 
 export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   const palette = carDef.colors[colorIndex % carDef.colors.length];
@@ -666,15 +936,16 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(0.52, 0.72, -1.9, 0.05, 0.68, 0.46, carbon);
     body.addBox(0, 0.48, -1.92, 1.0, 0.06, 0.22, carbon);
     body.addBox(0, 0.86, -1.86, 0.08, 0.14, 0.24, carbon);
-    // Rear Diffuser
+    // Rear Diffuser + Center F1 Exhaust Pipe
     body.addBox(0, 0.16, -1.78, 0.96, 0.12, 0.38, carbon);
+    body.addBox(0, 0.36, -1.94, 0.11, 0.11, 0.14, [0.58, 0.60, 0.65]);
     // Active Aero upper rear wing element (pivots around y=0.96, z=-1.92!)
     activeWing.addBox(0, 0, 0, 1.04, 0.06, 0.32, accent);
     // Rear rain / ERS harvest LED light
     brakeLights.addBox(0, 0.3, -1.98, 0.14, 0.14, 0.08, [1.0, 0.15, 0.15]);
 
     // Exposed F1 Wheels (18-inch style with colored aero wheel cover ring)
-    const wheelMesh = buildWheelMesh(gl, 0.34, 0.34, carbon, rim);
+    const wheelMesh = buildWheelMesh(gl, 0.34, 0.34, carbon, rim, 16, false, "aero_f1");
     return {
       body: body.build(gl),
       brakeLights: brakeLights.build(gl),
@@ -875,16 +1146,107 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(0.36, roofY1 + 0.04, -0.25, 0.04, 0.08, 0.9, carbon);
   }
 
-  // Side mirrors
-  body.addBox(-hw - 0.08, roofY0 + 0.08, 0.45, 0.16, 0.1, 0.16, primary);
-  body.addBox(hw + 0.08, roofY0 + 0.08, 0.45, 0.16, 0.1, 0.16, primary);
+  // Side mirrors (stalk + housing)
+  const mirrorCol = carDef.id === "r35_nismo" || carDef.id === "toyota_gt_one" ? carbon : primary;
+  body.addBox(-hw - 0.08, roofY0 + 0.08, 0.45, 0.16, 0.1, 0.16, mirrorCol);
+  body.addBox(hw + 0.08, roofY0 + 0.08, 0.45, 0.16, 0.1, 0.16, mirrorCol);
 
-  // Front intercooler / air intake grille + Rear carbon diffuser + Twin exhausts
-  body.addBox(0, 0.32, hz - 0.01, bodyWidth * 0.56, 0.18, 0.06, [0.06, 0.07, 0.09]);
-  body.addBox(0, 0.24, -hz - 0.01, bodyWidth * 0.64, 0.14, 0.08, carbon);
+  // Front Splitter / Chin Lip, Intercooler Grille, Side Skirts & Rear Carbon Diffuser
+  body.addBox(0, 0.32, hz - 0.01, bodyWidth * 0.58, 0.18, 0.06, [0.06, 0.07, 0.09]);
+  if (!isAE86) {
+    const splitterCol = carDef.id === "r35_nismo" ? accent : carbon;
+    body.addBox(0, 0.19, hz + 0.03, bodyWidth * 0.98, 0.05, 0.24, splitterCol);
+    // Side skirts along lower rocker
+    body.addBox(-hw - 0.005, 0.21, 0, 0.05, 0.07, bodyLen * 0.62, splitterCol);
+    body.addBox(hw + 0.005, 0.21, 0, 0.05, 0.07, bodyLen * 0.62, splitterCol);
+  }
+  body.addBox(0, 0.23, -hz - 0.01, bodyWidth * 0.68, 0.14, 0.1, carbon);
+  // Diffuser vertical strakes on high-aero GT / Supercars / Le Mans
+  if (
+    carDef.id === "r35_nismo" ||
+    carDef.id === "porsche_gt3rs" ||
+    carDef.id === "mclaren_f1_lm" ||
+    carDef.id === "toyota_gt_one" ||
+    carDef.id === "ferrari_f40"
+  ) {
+    for (const fx of [-0.42, -0.21, 0.21, 0.42]) {
+      body.addBox(fx, 0.21, -hz - 0.04, 0.03, 0.12, 0.14, [0.08, 0.09, 0.11]);
+    }
+  }
+
+  // Authentic Car-Specific Exhaust Pipes (matched to getCarExhaustOffsets)
   const metal = [0.76, 0.78, 0.82];
-  body.addBox(-0.48, 0.24, -hz - 0.04, 0.12, 0.1, 0.12, metal);
-  body.addBox(0.48, 0.24, -hz - 0.04, 0.12, 0.1, 0.12, metal);
+  const exhaustInner = [0.08, 0.08, 0.10];
+  const exhaustStyle = carDef.exhaustStyle || "dual_split";
+  const addTailpipe = (ex, ey, w = 0.11, h = 0.09) => {
+    body.addBox(ex, ey, -hz - 0.045, w, h, 0.13, metal);
+    body.addBox(ex, ey, -hz - 0.095, w * 0.65, h * 0.65, 0.04, exhaustInner);
+  };
+  if (exhaustStyle === "center_triple") {
+    // Iconic Ferrari F40 triple center exhaust
+    addTailpipe(-0.14, 0.24, 0.10, 0.09);
+    addTailpipe(0, 0.24, 0.10, 0.09);
+    addTailpipe(0.14, 0.24, 0.10, 0.09);
+  } else if (exhaustStyle === "center_dual") {
+    // GT3 RS / McLaren F1 LM / Ford GT40 / Toyota GT-One / Viper GTS
+    addTailpipe(-0.13, 0.24, 0.11, 0.09);
+    addTailpipe(0.13, 0.24, 0.11, 0.09);
+  } else if (exhaustStyle === "quad") {
+    // R35 NISMO / Countach QV
+    addTailpipe(-0.56, 0.24, 0.10, 0.09);
+    addTailpipe(-0.41, 0.24, 0.10, 0.09);
+    addTailpipe(0.41, 0.24, 0.10, 0.09);
+    addTailpipe(0.56, 0.24, 0.10, 0.09);
+  } else if (exhaustStyle === "single_r") {
+    // AE86 / Impreza 22B / Evo VI / RX-7 single right cannon muffler
+    addTailpipe(0.46, 0.24, 0.13, 0.11);
+  } else {
+    // Dual split (R34 / Supra / NSX-R)
+    addTailpipe(-0.48, 0.24, 0.12, 0.10);
+    addTailpipe(0.48, 0.24, 0.12, 0.10);
+  }
+
+  // Per-Model Signature Body Details (NACA ducts, intakes, hood vents, fog lamps)
+  if (carDef.id === "ferrari_f40") {
+    // F40 side NACA intakes & black horizontal side groove
+    body.addBox(-hw - 0.008, 0.50, -0.35, 0.03, 0.12, 0.48, carbon);
+    body.addBox(hw + 0.008, 0.50, -0.35, 0.03, 0.12, 0.48, carbon);
+    body.addBox(0, 0.28 + noseHeight + 0.01, 1.05, 0.34, 0.03, 0.24, carbon);
+  } else if (carDef.id === "countach_qv") {
+    // Countach iconic rear-quarter upper airbox scoops + side vents
+    body.addBox(-hw * 0.78, 0.26 + bodyHeight + 0.08, -0.78, 0.24, 0.15, 0.62, primary);
+    body.addBox(hw * 0.78, 0.26 + bodyHeight + 0.08, -0.78, 0.24, 0.15, 0.62, primary);
+    body.addBox(-hw * 0.78, 0.26 + bodyHeight + 0.08, -0.46, 0.18, 0.11, 0.05, carbon);
+    body.addBox(hw * 0.78, 0.26 + bodyHeight + 0.08, -0.46, 0.18, 0.11, 0.05, carbon);
+  } else if (carDef.id === "porsche_gt3rs") {
+    // GT3 RS front hood nostrils & front fender louvers
+    body.addBox(-0.28, 0.27 + noseHeight, 1.32, 0.22, 0.04, 0.34, carbon);
+    body.addBox(0.28, 0.27 + noseHeight, 1.32, 0.22, 0.04, 0.34, carbon);
+  } else if (carDef.id === "mclaren_f1_lm") {
+    // McLaren F1 LM front fender louvers & central seat headrest silhouette
+    body.addBox(-hw * 0.66, 0.27 + noseHeight, zF, 0.26, 0.03, 0.38, carbon);
+    body.addBox(hw * 0.66, 0.27 + noseHeight, zF, 0.26, 0.03, 0.38, carbon);
+    body.addBox(0, roofY0 + 0.22, -0.05, 0.22, 0.22, 0.14, accent);
+  } else if (carDef.id === "viper_gts") {
+    // Viper GTS hood NACA scoop + twin extractor vents
+    body.addBox(0, 0.27 + noseHeight, 1.38, 0.28, 0.04, 0.36, carbon);
+    body.addBox(-0.46, 0.27 + noseHeight, 0.92, 0.22, 0.03, 0.32, carbon);
+    body.addBox(0.46, 0.27 + noseHeight, 0.92, 0.22, 0.03, 0.32, carbon);
+  } else if (carDef.id === "ford_gt40") {
+    // GT40 twin front radiator nostrils
+    body.addBox(-0.34, 0.27 + noseHeight, 1.28, 0.28, 0.04, 0.42, carbon);
+    body.addBox(0.34, 0.27 + noseHeight, 1.28, 0.28, 0.04, 0.42, carbon);
+  } else if (carDef.id === "subaru_22b" || carDef.id === "evo6_tme") {
+    // Rally front fog lights & hood extraction vents
+    body.addBox(-hw * 0.58, 0.34, hz + 0.01, 0.20, 0.12, 0.04, [1.0, 0.92, 0.55]);
+    body.addBox(hw * 0.58, 0.34, hz + 0.01, 0.20, 0.12, 0.04, [1.0, 0.92, 0.55]);
+    if (carDef.id === "evo6_tme") {
+      body.addBox(0, 0.28 + noseHeight, 1.08, 0.52, 0.05, 0.34, carbon);
+    }
+  } else if (carDef.id === "r34_gtr" || carDef.id === "supra_a80") {
+    // Exposed metallic front-mount intercooler behind bumper grille
+    body.addBox(0, 0.30, hz + 0.005, bodyWidth * 0.44, 0.13, 0.04, [0.70, 0.74, 0.80]);
+  }
 
   // Mid-engine rear deck cooling louvers (F40 / Countach / F1 LM / NSX-R)
   if (carDef.drivetrain === "MR") {
@@ -957,7 +1319,7 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(hw * 0.64, 0.26 + noseHeight * 0.62, hz - 0.02, 0.32, 0.13, 0.06, headlight);
   }
 
-  // Taillights (Iconic GT-R quad round with dark bezel or wide GT strip)
+  // Taillights (Model-Specific: GT-R/F40 quad round, GT3 RS/NSX full-width lightbar, RX-7 bezel, GT40 round, etc.)
   const tailY = 0.26 + bodyHeight * 0.65;
   if (carDef.dualRoundTail) {
     body.addBox(-0.54, tailY, -hz - 0.005, 0.42, 0.18, 0.03, carbon);
@@ -965,13 +1327,29 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     [-0.64, -0.44, 0.44, 0.64].forEach((tx) => {
       brakeLights.addBox(tx, tailY, -hz - 0.015, 0.13, 0.13, 0.05, [1.0, 0.14, 0.14]);
     });
+  } else if (carDef.id === "porsche_gt3rs" || carDef.id === "nsx_r") {
+    // Full-width illuminated rear lightbar
+    body.addBox(0, tailY, -hz - 0.005, bodyWidth * 0.86, 0.14, 0.03, carbon);
+    brakeLights.addBox(0, tailY, -hz - 0.015, bodyWidth * 0.82, 0.08, 0.05, [1.0, 0.12, 0.14]);
+  } else if (carDef.id === "rx7_fd") {
+    // Smoked rear taillight strip housing with triple-pod glow
+    body.addBox(0, tailY, -hz - 0.005, bodyWidth * 0.82, 0.15, 0.03, carbon);
+    brakeLights.addBox(-hw * 0.58, tailY, -hz - 0.015, 0.36, 0.09, 0.05, [1.0, 0.14, 0.14]);
+    brakeLights.addBox(hw * 0.58, tailY, -hz - 0.015, 0.36, 0.09, 0.05, [1.0, 0.14, 0.14]);
+  } else if (carDef.id === "ford_gt40") {
+    // Classic twin round Le Mans tail lamps
+    brakeLights.addBox(-hw * 0.58, tailY, -hz - 0.015, 0.16, 0.16, 0.05, [1.0, 0.14, 0.14]);
+    brakeLights.addBox(hw * 0.58, tailY, -hz - 0.015, 0.16, 0.16, 0.05, [1.0, 0.14, 0.14]);
   } else {
     brakeLights.addBox(-hw * 0.62, tailY, -hz - 0.01, 0.34, 0.12, 0.05, [1.0, 0.14, 0.14]);
     brakeLights.addBox(hw * 0.62, tailY, -hz - 0.01, 0.34, 0.12, 0.05, [1.0, 0.14, 0.14]);
   }
 
-  const wheelSegs = carDef.wheelSpokes === 8 ? 16 : 12;
-  const wheelMesh = buildWheelMesh(gl, wheelRadius, wheelWidth, [0.11, 0.11, 0.13], rim, wheelSegs, carDef.wheelSpokes === 8);
+  const wStyle = carDef.wheelStyle || "nismo6";
+  const wheelSegs =
+    wStyle === "watanabe8" ? 16 : wStyle === "classic5" ? 10 : wStyle === "centerlock" ? 14 : 12;
+  const deepDish = wStyle === "watanabe8" || wStyle === "classic5";
+  const wheelMesh = buildWheelMesh(gl, wheelRadius, wheelWidth, [0.11, 0.11, 0.13], rim, wheelSegs, deepDish, wStyle);
   return {
     body: body.build(gl),
     brakeLights: brakeLights.build(gl),
@@ -986,8 +1364,13 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   };
 }
 
-function buildWheelMesh(gl, radius, width, tireCol, rimCol, segs = 12, deepDish = false) {
+function buildWheelMesh(gl, radius, width, tireCol, rimCol, segs = 12, deepDish = false, wheelStyle = "nismo6") {
   const mb = new MeshBuilder();
   mb.addWheel(0, 0, 0, radius, width, segs, tireCol, rimCol, deepDish);
+  // Centerlock racing nut hub accent for GT3 RS / McLaren F1 LM / Toyota GT-One / 2026 F1
+  if (wheelStyle === "centerlock" || wheelStyle === "aero_f1") {
+    const nutCol = wheelStyle === "aero_f1" ? rimCol : [0.92, 0.18, 0.20];
+    mb.addBox(0, 0, 0, width * 0.94, radius * 0.24, radius * 0.24, nutCol);
+  }
   return mb.build(gl);
 }

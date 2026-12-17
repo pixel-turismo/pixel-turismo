@@ -1,4 +1,66 @@
 import { Vec3 } from "./math.js";
+import { getCarExhaustOffsets } from "./cars.js";
+
+export function evalTorqueCurve(profile, rpmFrac) {
+  const r = Math.max(0.1, Math.min(1.04, rpmFrac));
+  switch (profile) {
+    case "na_highrev":
+      // Builds steadily and screams at high RPM (AE86, NSX-R, 911 GT3 RS)
+      return 0.66 + 0.50 * Math.pow(Math.min(1, r / 0.92), 1.35) - (r > 0.96 ? (r - 0.96) * 1.4 : 0);
+    case "turbo_lag":
+      // Softer below 38% RPM, strong mid-to-high boost wave (R34, Supra, F40, 22B, Evo VI)
+      if (r < 0.38) return 0.60 + (r / 0.38) * 0.22;
+      return 0.82 + 0.34 * Math.sin(Math.min(1, (r - 0.34) / 0.64) * Math.PI * 0.78);
+    case "turbo_modern":
+      // Fast-spool broad plateau (R35 NISMO, Toyota GT-One)
+      return 0.78 + 0.35 * Math.sin(Math.min(1, (r - 0.08) / 0.92) * Math.PI * 0.74);
+    case "rotary":
+      // Smooth linear climb with electric high-RPM pull (RX-7 FD)
+      return 0.62 + 0.53 * Math.pow(Math.min(1, r / 0.95), 1.2);
+    case "muscle_v10":
+      // Massive low-to-mid torque, tapers gently near redline (Viper GTS)
+      return 0.92 + 0.23 * Math.sin(Math.min(1, r / 0.95) * Math.PI * 0.85) - (r > 0.84 ? (r - 0.84) * 0.85 : 0);
+    case "v8_classic":
+      // Broad muscular classic V8 curve (Ford GT40)
+      return 0.84 + 0.30 * Math.sin(Math.min(1, r / 0.95) * Math.PI * 0.82);
+    case "v12_na":
+      // Rich mid-range with ferocious V12 top end (Countach QV, McLaren F1 LM)
+      return 0.75 + 0.41 * Math.pow(Math.min(1, r / 0.94), 1.15);
+    case "f1_hybrid":
+      // Instant electric MGU-K bottom end + 13,500 RPM ICE scream (2026 F1)
+      return 0.90 + 0.25 * Math.pow(Math.min(1, r / 0.94), 0.9);
+    default:
+      return 0.78 + 0.32 * Math.sin(Math.min(1, r) * Math.PI * 0.78);
+  }
+}
+
+export function computeGearRpm(speed, gear, phys, redlineRPM) {
+  const ratios = phys.gearRatios || [3.2, 2.1, 1.5, 1.15, 0.92, 0.78];
+  const idleRPM = phys.idleRPM || 1050;
+  const gIdx = Math.max(0, Math.min(ratios.length - 1, (gear || 1) - 1));
+  const topRatio = ratios[ratios.length - 1];
+  const rpmPerMsTop = (redlineRPM * 0.96) / Math.max(20, phys.topSpeedMs || 78);
+  const driven = Math.abs(speed) * (ratios[gIdx] / topRatio) * rpmPerMsTop;
+  return Math.max(idleRPM, driven);
+}
+
+function emitExhaustBackfire(car, newFwd, newRight, particles, isDownshift = false) {
+  if (!particles) return;
+  const offsets = getCarExhaustOffsets(car.def);
+  for (let i = 0; i < offsets.length; i++) {
+    const [ex, ey, ez] = offsets[i];
+    const px = car.pos[0] + newRight[0] * ex + newFwd[0] * ez;
+    const py = car.pos[1] + ey;
+    const pz = car.pos[2] + newRight[2] * ex + newFwd[2] * ez;
+    particles.push({
+      pos: [px, py, pz],
+      vel: [-newFwd[0] * (3.2 + Math.random() * 1.6), 0.25 + Math.random() * 0.35, -newFwd[2] * (3.2 + Math.random() * 1.6)],
+      color: isDownshift ? [1.0, 0.72, 0.22] : [1.0, 0.48, 0.12],
+      size: isDownshift ? 0.30 : 0.40,
+      life: isDownshift ? 0.10 : 0.13,
+    });
+  }
+}
 
 export function getRoadSurfaceY(sample, lateral = 0, trackDef = null) {
   const hw = (sample.w || 14) * 0.5;
@@ -30,15 +92,34 @@ export class CarEntity {
     this.speed = 0;
     this.lateralSpeed = 0;
     this.slipRatio = 0;
-    this.rpm = 1400;
+    this.rpm = carDef.physics?.idleRPM || (carDef.isF12026 ? 4200 : 1050);
     this.gear = 1;
     this.shiftFlash = 0;
+    this.shiftTimer = 0;
+    this.shiftDuration = 0;
+    this.shiftCooldown = 0;
+    this.shiftDirection = 0;
+    this.turboSpool = 0;
+    this.wheelspin = 0;
+    this.revLimiterTimer = 0;
+    this.revMatchTimer = 0;
     this.braking = false;
     this.brakeLevel = 0;
     this.throttleInput = 0;
     this.brakeInput = 0;
     this.prevThrottle = 0;
     this.boostPressure = 0;
+    this.turboSpool = 0;
+    this.wheelspin = 0;
+    this.gear = 1;
+    this.rpm = this.def.physics?.idleRPM || (this.def.isF12026 ? 4200 : 1050);
+    this.shiftFlash = 0;
+    this.shiftTimer = 0;
+    this.shiftDuration = 0;
+    this.shiftCooldown = 0;
+    this.shiftDirection = 0;
+    this.revLimiterTimer = 0;
+    this.revMatchTimer = 0;
     this.pendingShift = 0;
     this.pendingBOV = 0;
     this.pendingCollision = 0;
@@ -109,6 +190,17 @@ export class CarEntity {
     this.brakeInput = 0;
     this.prevThrottle = 0;
     this.boostPressure = 0;
+    this.turboSpool = 0;
+    this.wheelspin = 0;
+    this.gear = 1;
+    this.rpm = this.def.physics?.idleRPM || (this.def.isF12026 ? 4200 : 1050);
+    this.shiftFlash = 0;
+    this.shiftTimer = 0;
+    this.shiftDuration = 0;
+    this.shiftCooldown = 0;
+    this.shiftDirection = 0;
+    this.revLimiterTimer = 0;
+    this.revMatchTimer = 0;
     this.pendingShift = 0;
     this.pendingBOV = 0;
     this.pendingCollision = 0;
@@ -139,16 +231,37 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
 
   car.throttleInput = throttle;
   car.brakeInput = brake;
+  const redlineRPM = car.def.redlineRPM || 8000;
+  const idleRPM = phys.idleRPM || (car.def.isF12026 ? 4200 : 1050);
+  const gearRatios = phys.gearRatios || [3.2, 2.1, 1.5, 1.15, 0.92, 0.78];
+  const totalGears = gearRatios.length;
+  const topRatio = gearRatios[totalGears - 1];
   const isTurboCar = car.def.engineType.includes("turbo") || car.def.engineType === "rotary";
+  const turboLag = phys.turboLag ?? (isTurboCar ? 0.5 : 0);
+
+  // Tick gearbox & rev-limiter timers
+  if (car.shiftTimer > 0) car.shiftTimer = Math.max(0, car.shiftTimer - dt);
+  if (car.shiftCooldown > 0) car.shiftCooldown = Math.max(0, car.shiftCooldown - dt);
+  if (car.revMatchTimer > 0) car.revMatchTimer = Math.max(0, car.revMatchTimer - dt);
+  if (car.revLimiterTimer > 0) car.revLimiterTimer = Math.max(0, car.revLimiterTimer - dt);
+
+  const curRpmFrac = Math.max(0.1, Math.min(1.04, car.rpm / redlineRPM));
   if (isTurboCar) {
-    const targetBoost = throttle > 0.12 ? Math.min(1.0, throttle * 0.62 + (car.rpm / car.def.redlineRPM) * 0.45) : 0;
-    if (car.isPlayer && car.prevThrottle > 0.45 && throttle < 0.14 && car.boostPressure > 0.36) {
-      car.pendingBOV = Math.max(car.pendingBOV, car.boostPressure);
+    // Realistic turbo spool build (slower on classic big-turbo cars like F40/Supra, snappy on R35/GT-One)
+    const spoolGate = Math.min(1, Math.max(0.12, (curRpmFrac - 0.16) / 0.44));
+    const targetSpool = throttle > 0.12 && car.shiftTimer <= 0 ? Math.min(1.0, throttle * (0.28 + 0.72 * spoolGate)) : 0;
+    const spoolUpRate = 1.0 / Math.max(0.14, turboLag * 0.62);
+    const spoolDownRate = 7.8;
+    if (car.isPlayer && car.prevThrottle > 0.45 && throttle < 0.14 && car.turboSpool > 0.36) {
+      car.pendingBOV = Math.max(car.pendingBOV, car.turboSpool);
     }
-    car.boostPressure += (targetBoost - car.boostPressure) * Math.min(1, dt * (throttle > 0.12 ? 4.8 : 8.5));
+    car.turboSpool += (targetSpool - car.turboSpool) * Math.min(1, dt * (targetSpool > car.turboSpool ? spoolUpRate : spoolDownRate));
+    car.boostPressure = car.turboSpool;
   } else if (car.def.isF12026) {
-    car.boostPressure = car.momActive ? 1.0 : car.ersBattery * 0.45;
+    car.turboSpool = car.momActive ? 1.0 : car.ersBattery * 0.45;
+    car.boostPressure = car.turboSpool;
   } else {
+    car.turboSpool = 0;
     car.boostPressure = 0;
   }
   car.prevThrottle = throttle;
@@ -214,15 +327,58 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
     (car.aeroMode === "X" ? 1.07 : 1.0) *
     (car.momActive ? 1.06 : 1.0) *
     (1 + car.slipstreamActive * 0.045);
-  const aeroDrag = 0.00016 * dragMult * (1 + phys.downforce * 0.1);
+  const baseAeroDrag = phys.aeroDragCoeff || 0.00016;
+  const aeroDrag = baseAeroDrag * dragMult * (1 + phys.downforce * 0.08);
   const rollingRes = car.onGravel ? 7.5 : car.offRoad ? 4.6 : 0.012;
 
+  const activeGear = Math.max(1, Math.min(totalGears, car.gear || 1));
+  const curGearRatio = gearRatios[activeGear - 1];
+  const gearRel = curGearRatio / topRatio;
+  const isShifting = car.shiftTimer > 0;
+  const isUpshiftCut = isShifting && car.shiftDirection > 0;
+
+  // Low-gear launch wheelspin (pronounced on high-power FR/MR cars, minimal on 4WD)
+  const wheelspinSens = phys.wheelspinFactor ?? (car.def.drivetrain === "4WD" ? 0.16 : 0.55);
+  const launchZone = activeGear <= 2 && vFwd >= -0.5 && vFwd < 26 && !isShifting;
+  const rawWheelspin =
+    launchZone && throttle > 0.55
+      ? Math.max(0, (throttle - 0.45) * wheelspinSens * (1.0 - vFwd / 28) * (activeGear === 1 ? 1.0 : 0.55) * (car.offRoad ? 1.45 : 1.0))
+      : 0;
+  car.wheelspin += (Math.min(1, rawWheelspin) - car.wheelspin) * Math.min(1, dt * 10);
+
+  // Rev-limiter bounce when pinned at redline
+  let revLimiterCut = 1.0;
+  if (car.rpm >= redlineRPM * 0.992 && throttle > 0.4 && activeGear === totalGears) {
+    if (car.revLimiterTimer <= 0) car.revLimiterTimer = 0.09;
+    revLimiterCut = car.revLimiterTimer > 0.045 ? 0.15 : 1.0;
+  }
+
   let accelForce = 0;
-  if (throttle > 0) {
+  if (throttle > 0 && !isShifting) {
     const speedRatio = Math.max(0, vFwd / topSpeed);
-    const torqueBand = Math.max(0, 1.2 - 0.96 * Math.pow(speedRatio, 1.6));
+    const torqueCurveMult = evalTorqueCurve(phys.torqueProfile, curRpmFrac);
+    const turboMult = isTurboCar ? (1.0 - turboLag * 0.16) + car.turboSpool * (turboLag * 0.24) : 1.0;
+    // Gear leverage gives punchier low-gear torque while smoothly tapering near top speed
+    const gearPunch = Math.min(1.36, 0.78 + gearRel * 0.16);
+    const speedTaper = Math.max(0, 1.18 - 0.98 * Math.pow(speedRatio, 1.65));
+    const tractionLoss = 1.0 - car.wheelspin * 0.20;
     const offTrackPowerCut = car.onGravel ? 0.45 : car.offRoad && vFwd > 24 ? 0.62 : 1.0;
-    accelForce += throttle * phys.accel * 0.4 * torqueBand * boostMult * offTrackPowerCut;
+    accelForce +=
+      throttle *
+      phys.accel *
+      0.385 *
+      torqueCurveMult *
+      turboMult *
+      gearPunch *
+      speedTaper *
+      tractionLoss *
+      boostMult *
+      offTrackPowerCut *
+      revLimiterCut;
+  } else if (throttle < 0.08 && vFwd > 2.2 && !isShifting) {
+    // Engine braking proportional to RPM, gear ratio & per-car compression
+    const engBrakeCoeff = phys.engineBrake || 1.0;
+    accelForce -= engBrakeCoeff * (0.45 + curRpmFrac * 1.45) * Math.min(2.2, gearRel * 0.85);
   }
 
   car.braking = false;
@@ -253,20 +409,42 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
   if (vFwd < -18) vFwd = -18;
 
   const gripBase = phys.grip * (car.onGravel ? 0.54 : car.offRoad ? 0.68 : car.onKerb ? 0.94 : 1.0);
-  const downforceGrip = (phys.downforce + extraDownforce) * Math.min(1.35, (vFwd * vFwd) / 4500);
+  const downforceGrip = (phys.downforce + extraDownforce) * Math.min(1.45, (vFwd * vFwd) / 4400);
   const totalGrip = gripBase + downforceGrip;
 
+  // Per-drivetrain & per-car handling character (FR / 4WD / MR / RR / F1)
   const df = phys.driftFactor ?? 0.90;
-  let trailBite = 1.0;
-  if (car.braking) trailBite = car.brakeLevel < 0.72 ? (1.12 + (1 - df) * 0.14) : 0.88;
-  else if (throttle > 0.8 && (car.def.drivetrain === "4WD" || car.def.drivetrain === "FF")) trailBite = 0.95;
+  const turnInBias = phys.turnInBias ?? 1.05;
+  const oversteerBias = phys.oversteerBias ?? 0.08;
+  let trailBite = turnInBias;
+  if (car.braking) {
+    // Trail-braking loads front tires: MR/RR rotate eagerly, 4WD stays composed
+    trailBite *= car.brakeLevel < 0.72 ? (1.10 + (1 - df) * 0.14) : 0.88;
+  } else if (throttle > 0.72 && Math.abs(steerIn) > 0.18) {
+    if (car.def.drivetrain === "4WD") {
+      // 4WD pulls cleanly out of corners with mild on-power understeer stability
+      trailBite *= 0.94;
+    } else if (car.def.drivetrain === "FR" || car.def.drivetrain === "MR" || car.def.drivetrain === "RR") {
+      // RWD throttle-on rotation scaled by car's oversteerBias
+      trailBite *= 1.0 + Math.max(0, oversteerBias) * 0.24 * throttle;
+    }
+  }
 
   const dirSign = vFwd >= -0.2 ? 1 : -1;
   const turnAuthority = Math.min(1, Math.abs(vFwd) / 5.5);
   const canDrift = handbrake && !car.def.isF12026 && Math.abs(vFwd) > 7;
+  const powerOversteer =
+    !canDrift &&
+    !car.def.isF12026 &&
+    car.def.drivetrain !== "4WD" &&
+    throttle > 0.82 &&
+    Math.abs(steerIn) > 0.48 &&
+    oversteerBias > 0.15 &&
+    Math.abs(vFwd) > 12 &&
+    Math.abs(vFwd) < 46;
   const heavyTrailDrift = !canDrift && car.braking && car.brakeLevel > 0.55 && Math.abs(steerIn) > 0.35 && df < 0.82 && Math.abs(vFwd) > 14;
   const handbrakeTurnBoost = canDrift ? (1.58 + (1 - df) * 0.68) : 1.0;
-  const requestedYaw = (car.steerAngle * 3.15 * turnAuthority * handbrakeTurnBoost * trailBite * dirSign) / (1 + Math.abs(vFwd) * 0.0042);
+  const requestedYaw = (car.steerAngle * 3.05 * turnAuthority * handbrakeTurnBoost * trailBite * dirSign) / (1 + Math.abs(vFwd) * 0.0042);
   const reqLatAccel = Math.abs(vFwd * requestedYaw);
   const maxLatAccel = totalGrip * (canDrift ? 12.2 : 16.5);
   let yawRate = requestedYaw;
@@ -287,8 +465,10 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
   const latSlipDamp = canDrift
     ? 1.18 * (0.65 + df * 0.42)
     : heavyTrailDrift
-      ? 4.6 * totalGrip * (0.76 + df * 0.28)
-      : 6.0 * totalGrip;
+      ? 4.5 * totalGrip * (0.76 + df * 0.28)
+      : powerOversteer
+        ? 5.1 * totalGrip * (0.85 + df * 0.15)
+        : 6.0 * totalGrip;
   const worldVel = Vec3.add(Vec3.scale(forward, vFwd), Vec3.scale(right, vLat));
   let nextFwd = Vec3.dot(worldVel, newFwd);
   let nextLat = Vec3.dot(worldVel, newRight);
@@ -296,12 +476,14 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
   if (canDrift && Math.abs(steerIn) > 0.15) {
     const kickScale = 0.22 + (1 - df) * 0.16;
     nextLat -= Math.sign(steerIn) * Math.min(16, Math.abs(nextFwd) * kickScale) * Math.abs(steerIn) * dt * 5.8;
+  } else if (powerOversteer) {
+    nextLat -= Math.sign(steerIn) * Math.min(6, Math.abs(nextFwd) * 0.08 * oversteerBias) * dt * 4.0;
   }
 
   nextLat *= Math.exp(-latSlipDamp * dt);
 
   const slip = Math.abs(nextLat) / (Math.abs(nextFwd) + 4);
-  car.slipRatio = Math.min(1, Math.max(slip * 1.65, canDrift ? 0.55 : car.scrubLoad * 0.72));
+  car.slipRatio = Math.min(1, Math.max(slip * 1.65, car.wheelspin * 0.75, canDrift ? 0.55 : car.scrubLoad * 0.72));
 
   if (Math.abs(nextFwd) > 2.5) {
     const cornerLoad = Math.min(2.6, reqLatAccel / 12);
@@ -316,10 +498,19 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
   car.pos = Vec3.add(car.pos, Vec3.scale(car.vel, dt));
   car.speed = nextFwd;
   car.lateralSpeed = nextLat;
-  car.wheelSpin += (car.speed / 0.33) * dt;
+  car.wheelSpin += ((car.speed + car.wheelspin * 11) / 0.33) * dt;
 
-  car.bodyRoll += (Math.max(-0.08, Math.min(0.08, (nextLat * 0.008) - steerIn * 0.035)) - car.bodyRoll) * Math.min(1, dt * 10);
-  car.bodyPitch += (Math.max(-0.05, Math.min(0.05, -accelForce * 0.0018)) - car.bodyPitch) * Math.min(1, dt * 10);
+  // Suspension-stiffness-scaled body roll, brake dive, accel squat, and upshift torque-cut nod
+  const suspStiff = phys.suspStiff || 1.2;
+  const suspFlex = 1.0 / Math.sqrt(Math.max(0.5, suspStiff));
+  const maxRoll = 0.085 * suspFlex;
+  const maxPitch = 0.055 * suspFlex;
+  const shiftPitchJolt = isUpshiftCut ? 0.014 * suspFlex : 0;
+  const targetRoll = Math.max(-maxRoll, Math.min(maxRoll, (nextLat * 0.0085 - steerIn * 0.036) * suspFlex));
+  const targetPitch = Math.max(-maxPitch, Math.min(maxPitch, -accelForce * 0.0019 * suspFlex + shiftPitchJolt));
+  const suspDamp = Math.min(1, dt * (8.5 + suspStiff * 2.2));
+  car.bodyRoll += (targetRoll - car.bodyRoll) * suspDamp;
+  car.bodyPitch += (targetPitch - car.bodyPitch) * suspDamp;
 
   const proj = spline.findClosestNearS(car.pos, car.trackS, 45);
   car.prevTrackS = car.trackS;
@@ -375,27 +566,63 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
     }
   }
 
-  const prevGear = car.gear;
+  // Realistic Gearbox Simulation with Gear Ratios, Hysteresis, Shift Cut, Rev-Matching & Over-Rev Protection
   if (car.speed < -0.5) {
     car.gear = 0;
-    car.rpm = 1800 + Math.min(4500, Math.abs(car.speed) * 260);
+    car.shiftTimer = 0;
+    car.rpm = idleRPM + Math.min(redlineRPM * 0.55, Math.abs(car.speed) * 240);
   } else {
-    const gears = phys.gears || 6;
-    const normSpd = Math.max(0, car.speed) / phys.topSpeedMs;
-    car.gear = Math.max(1, Math.min(gears, Math.floor(normSpd * gears * 0.96) + 1));
-    const gearFloor = ((car.gear - 1) / gears) * phys.topSpeedMs * 0.88;
-    const gearCeil = (car.gear / gears) * phys.topSpeedMs * 1.04;
-    const inGearFrac = Math.max(0, Math.min(1.05, (car.speed - gearFloor) / Math.max(5, gearCeil - gearFloor)));
-    car.rpm = (car.def.isF12026 ? 4200 : 1250) + inGearFrac * (car.def.redlineRPM - (car.def.isF12026 ? 4200 : 1250));
-  }
-  if (car.gear > prevGear && car.gear > 1) {
-    car.shiftFlash = 0.14;
-    if (car.isPlayer && car.speed > 6) car.pendingShift = 1;
-    if (particles) {
-      particles.push({ pos: [car.pos[0] - newFwd[0] * 2.1, car.pos[1] + 0.3, car.pos[2] - newFwd[2] * 2.1], vel: [-newFwd[0] * 3, 0.3, -newFwd[2] * 3], color: [1, 0.55, 0.15], size: 0.42, life: 0.12 });
+    if (car.gear < 1) car.gear = 1;
+    if (car.gear > totalGears) car.gear = totalGears;
+
+    const upshiftFrac = phys.upshiftFrac || 0.955;
+    const downshiftFrac = phys.downshiftFrac || 0.50;
+    const drivenRPM = computeGearRpm(Math.max(0, car.speed), car.gear, phys, redlineRPM);
+
+    // Auto-shift with hysteresis & cooldown (zero gear hunting at boundary speeds)
+    if (car.shiftTimer <= 0 && car.shiftCooldown <= 0) {
+      if (car.gear < totalGears && throttle > 0.14 && drivenRPM >= redlineRPM * upshiftFrac) {
+        car.gear += 1;
+        car.shiftDuration = phys.shiftTime || 0.16;
+        car.shiftTimer = car.shiftDuration;
+        car.shiftCooldown = Math.max(0.28, car.shiftDuration + 0.16);
+        car.shiftDirection = 1;
+        car.shiftFlash = 0.16;
+        if (car.isPlayer && car.speed > 6) car.pendingShift = 1;
+        if (car.speed > 14) emitExhaustBackfire(car, newFwd, newRight, particles, false);
+      } else if (car.gear > 1) {
+        const lowerRPM = computeGearRpm(Math.max(0, car.speed), car.gear - 1, phys, redlineRPM);
+        const wantDownshift =
+          drivenRPM <= redlineRPM * downshiftFrac ||
+          (car.braking && drivenRPM <= redlineRPM * Math.min(0.68, downshiftFrac + 0.14));
+        // Over-rev guard: never allow high-speed downshift that would spike past 92% redline
+        if (wantDownshift && lowerRPM < redlineRPM * 0.92) {
+          car.gear -= 1;
+          car.shiftDuration = (phys.shiftTime || 0.16) * (car.braking ? 0.45 : 0.65);
+          car.shiftTimer = car.shiftDuration;
+          car.shiftCooldown = car.braking ? 0.10 : 0.22;
+          car.shiftDirection = -1;
+          car.revMatchTimer = 0.16;
+          if (car.isPlayer && car.speed > 10) car.pendingShift = -1;
+          if (car.speed > 20 && (car.braking || throttle < 0.15)) {
+            emitExhaustBackfire(car, newFwd, newRight, particles, true);
+          }
+        }
+      }
     }
-  } else if (car.gear < prevGear && car.gear >= 1 && car.isPlayer && car.speed > 12) {
-    car.pendingShift = -1;
+
+    // Exact target RPM from active gear ratio + launch wheelspin flare + rev-match blip
+    const gearRPM = computeGearRpm(Math.max(0, car.speed), car.gear, phys, redlineRPM);
+    const wheelspinFlare = car.wheelspin * redlineRPM * 0.16;
+    const revMatchBlip = car.revMatchTimer > 0 ? Math.sin((car.revMatchTimer / 0.18) * Math.PI) * redlineRPM * 0.06 : 0;
+    const revBounce = car.revLimiterTimer > 0.045 ? -redlineRPM * 0.025 : 0;
+    const clutchFreeRev = car.speed < 1.2 && throttle > 0.1 ? throttle * redlineRPM * 0.34 : 0;
+    const targetRPM = Math.max(
+      idleRPM,
+      Math.min(redlineRPM * 1.015, gearRPM + wheelspinFlare + revMatchBlip + clutchFreeRev + revBounce)
+    );
+    const rpmLerp = car.shiftTimer > 0 ? Math.min(1, dt * 16) : Math.min(1, dt * 22);
+    car.rpm += (targetRPM - car.rpm) * rpmLerp;
   }
   car.shiftFlash = Math.max(0, car.shiftFlash - dt);
 
@@ -518,16 +745,18 @@ export function computeAIInput(car, track, allCars, dt) {
     }
     if (d >= 20 && d <= 80 && Math.abs(rawCv) > Math.abs(leadSignedCurv)) leadSignedCurv = rawCv;
 
-    // Speed-dependent aerodynamic downforce & steering envelope matched to actual car physics
+    // Speed-dependent aerodynamic downforce, drivetrain stability & steering envelope matched to per-car physics
     const estV = Math.min(phys.topSpeedMs, Math.max(16, Math.sqrt((16.5 * (phys.grip + phys.downforce * 0.5)) / cv)));
-    const dynDownforce = (phys.downforce || 0.2) * Math.min(1.35, (estV * estV) / 4500);
+    const dynDownforce = (phys.downforce || 0.2) * Math.min(1.45, (estV * estV) / 4400);
     const dynGrip = phys.grip + dynDownforce;
-    const vGrip = Math.sqrt((15.4 * dynGrip) / cv);
-    const vSteer = 1.38 / cv;
+    const stabilityMargin = 1.0 - Math.max(0, (phys.oversteerBias || 0) - 0.14) * 0.25;
+    const vGrip = Math.sqrt((15.4 * dynGrip) / cv) * stabilityMargin;
+    const vSteer = (1.36 * (phys.turnInBias || 1.05)) / cv;
     const hairpinMargin = cv > 0.042 ? 0.84 : 1.0;
     const cornerV = Math.min(vGrip, vSteer) * cornerMult * hairpinMargin;
 
-    const effBrake = Math.max(11.0, ((phys.brakePower || 34) * 0.44 * brakeMult * weightBrakeBonus) + (estV * estV) * 0.00014);
+    const dragBrake = (estV * estV) * (phys.aeroDragCoeff || 0.00016) * 0.9;
+    const effBrake = Math.max(11.0, ((phys.brakePower || 34) * 0.44 * brakeMult * weightBrakeBonus) + dragBrake);
     const effDist = Math.max(0, d - rampBuffer);
     const allowV = effDist <= 0 ? cornerV : Math.sqrt(cornerV * cornerV + 2 * effBrake * effDist);
     if (allowV < safeSpeed) safeSpeed = allowV;
