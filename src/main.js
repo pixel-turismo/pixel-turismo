@@ -13,9 +13,10 @@ import {
   getUpgradeCost,
   getUpgradeStageCost,
   isUpgradeOwned,
+  isF1Car,
   normalizeCarUpgrades,
   pickRandomDrivers,
-} from "./cars.js?v=23";
+} from "./cars.js?v=24";
 import {
   CarEntity,
   computeAIInput,
@@ -375,6 +376,100 @@ export function triggerGamepadRumble(gp, { duration = 110, weakMagnitude = 0.25,
   } catch (_) {
     return false;
   }
+}
+
+export function selectRaceOpponents(
+  playerIdx,
+  count = 5,
+  sameCar = false,
+  playerUpgrades = null,
+  playerColorIdx = 0
+) {
+  const playerCarDef = CAR_DEFS[playerIdx] || CAR_DEFS[0];
+
+  if (sameCar) {
+    const colors = playerCarDef.colors;
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      list.push({
+        carIdx: playerIdx,
+        colorIdx: (playerColorIdx + 1 + i) % colors.length,
+      });
+    }
+    return list;
+  }
+
+  // F1-Exclusive Matchmaking: any F1 car races strictly against other F1 cars (never GT1/Le Mans/street)
+  if (isF1Car(playerCarDef)) {
+    const f1Other = [];
+    const f1All = [];
+    for (let idx = 0; idx < CAR_DEFS.length; idx++) {
+      if (isF1Car(CAR_DEFS[idx])) {
+        f1All.push(idx);
+        if (idx !== playerIdx) f1Other.push(idx);
+      }
+    }
+
+    // Shuffle distinct other F1 models first so grids vary from race to race
+    for (let i = f1Other.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [f1Other[i], f1Other[j]] = [f1Other[j], f1Other[i]];
+    }
+
+    const f1Cycle = [...f1All];
+    for (let i = f1Cycle.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [f1Cycle[i], f1Cycle[j]] = [f1Cycle[j], f1Cycle[i]];
+    }
+
+    const chosenIndices = [];
+    for (let i = 0; i < count; i++) {
+      if (i < f1Other.length) {
+        chosenIndices.push(f1Other[i]);
+      } else {
+        chosenIndices.push(f1Cycle[(i - f1Other.length) % f1Cycle.length]);
+      }
+    }
+
+    // Vary paint schemes across repeated F1 models so each slot looks distinct
+    const colorSeenCount = new Map();
+    return chosenIndices.map((idx) => {
+      const colors = CAR_DEFS[idx].colors;
+      const seen = colorSeenCount.get(idx) || 0;
+      colorSeenCount.set(idx, seen + 1);
+      const baseOffset = idx === playerIdx ? (playerColorIdx + 1) % colors.length : 0;
+      return {
+        carIdx: idx,
+        colorIdx: (baseOffset + seen) % colors.length,
+      };
+    });
+  }
+
+  // Non-F1 cars: PP-proximity matchmaking, strictly excluding F1 cars
+  const playerPP = calcCarPP(playerCarDef, playerUpgrades);
+  const candidates = CAR_DEFS.map((c, idx) => ({
+    idx,
+    pp: calcCarPP(c, null),
+    diff: Math.abs(calcCarPP(c, null) - playerPP),
+  }))
+    .filter((x) => x.idx !== playerIdx && !isF1Car(CAR_DEFS[x.idx]))
+    .sort((a, b) => a.diff - b.diff);
+
+  // Prefer cars within ±110 PP of the player's current PP, filling from closest overall if needed
+  const closePool = candidates.filter((x) => x.diff <= 110);
+  const working = closePool.length >= count ? [...closePool] : candidates.slice(0, Math.max(count + 2, count));
+  // Lightly shuffle within the close PP pool for varied grids while staying balanced
+  for (let i = Math.min(working.length - 1, count + 3); i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = working[i];
+    working[i] = working[j];
+    working[j] = tmp;
+  }
+
+  return working.slice(0, count).map((x) => ({
+    carIdx: x.idx,
+    colorIdx: Math.floor(Math.random() * CAR_DEFS[x.idx].colors.length),
+  }));
 }
 
 class PixelTurismoApp {
@@ -1973,43 +2068,14 @@ class PixelTurismoApp {
   }
 
   _pickOpponents(playerIdx, count = 5, sameCar = false) {
-    if (sameCar) {
-      const colors = CAR_DEFS[playerIdx].colors;
-      const list = [];
-      for (let i = 0; i < count; i++) {
-        list.push({
-          carIdx: playerIdx,
-          colorIdx: (this.selectedColorIdx + 1 + i) % colors.length,
-        });
-      }
-      return list;
-    }
-
-    const playerCarDef = CAR_DEFS[playerIdx];
-    const playerPP = calcCarPP(playerCarDef, this.save.upgrades[playerCarDef.id]);
-    const candidates = CAR_DEFS.map((c, idx) => ({
-      idx,
-      pp: calcCarPP(c, null),
-      diff: Math.abs(calcCarPP(c, null) - playerPP),
-    }))
-      .filter((x) => x.idx !== playerIdx)
-      .sort((a, b) => a.diff - b.diff);
-
-    // Prefer cars within ±110 PP of the player's current PP, filling from closest overall if needed
-    const closePool = candidates.filter((x) => x.diff <= 110);
-    const working = closePool.length >= count ? [...closePool] : candidates.slice(0, Math.max(count + 2, count));
-    // Lightly shuffle within the close PP pool for varied grids while staying balanced
-    for (let i = Math.min(working.length - 1, count + 3); i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const tmp = working[i];
-      working[i] = working[j];
-      working[j] = tmp;
-    }
-
-    return working.slice(0, count).map((x) => ({
-      carIdx: x.idx,
-      colorIdx: Math.floor(Math.random() * CAR_DEFS[x.idx].colors.length),
-    }));
+    const playerCarDef = CAR_DEFS[playerIdx] || CAR_DEFS[0];
+    return selectRaceOpponents(
+      playerIdx,
+      count,
+      sameCar,
+      this.save.upgrades[playerCarDef.id],
+      this.selectedColorIdx
+    );
   }
 
   _cycleCamera() {

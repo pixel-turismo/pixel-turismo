@@ -182,6 +182,16 @@ export function getPPBadgeTier(pp) {
   return { cls: "pp-street", color: "#4de89a", label: "STREET" };
 }
 
+export function isF1Car(carDef) {
+  return !!(
+    carDef &&
+    (carDef.isF1 ||
+      carDef.isOpenWheel ||
+      carDef.isF12026 ||
+      (typeof carDef.category === "string" && carDef.category.includes("F1")))
+  );
+}
+
 export const CAR_DEFS = [
   {
     id: "r34_gtr",
