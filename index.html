@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=14" />
+  <link rel="stylesheet" href="style.css?v=15" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -37,7 +37,8 @@
         <button id="btn-time-trial" class="gt-btn">⏱ TIME TRIAL / 單圈計時挑戰</button>
         <button id="btn-license-center" class="gt-btn">🎓 LICENSE CENTER / 考車牌執照中心</button>
         <button id="btn-garage" class="gt-btn">🚗 GARAGE / 16 輛名車圖鑑</button>
-        <button id="btn-settings" class="gt-btn">⚙ DISPLAY &amp; AUDIO / 畫質設定</button>
+        <button id="btn-settings" class="gt-btn">⚙ SETTINGS / 系統與賽道輔助設定</button>
+        <button id="btn-title-save" class="gt-btn">💾 SAVE DATA / 存檔管理與備份</button>
       </div>
 
       <div class="title-footer">
@@ -48,6 +49,8 @@
           <span><b>A / D</b> 左 / 右轉向</span>
           <span><b>SPACE</b> 手煞車甩尾 / 2026 F1 MOM電能加速</span>
           <span><b>V</b> 轉換視角</span>
+          <span><b>Q</b> 倒後鏡</span>
+          <span><b>ESC</b> 暫停</span>
           <span><b>R</b> 重置賽道</span>
         </div>
       </div>
@@ -169,62 +172,108 @@
       </div>
     </div>
 
-    <!-- SETTINGS MODAL -->
+    <!-- SETTINGS & SAVE MANAGEMENT MODAL -->
     <div id="screen-settings" class="overlay-screen modal-backdrop">
-      <div class="modal-box">
-        <h2>DISPLAY &amp; AUDIO // 復古畫質與音效設定</h2>
-        <div class="setting-row">
-          <label>內部渲染解析度 Resolution</label>
-          <select id="set-res">
-            <option value="320x200">320 × 200 (超復古 PS1 顆粒)</option>
-            <option value="384x240">384 × 240 (經典 GT 銳利像素)</option>
-            <option value="480x270">480 × 270 (寬螢幕復古像素)</option>
-            <option value="640x400" selected>640 × 400 (高解析像素 · 預設)</option>
-            <option value="1920x1080">1920 × 1080 (1080p 全高清)</option>
-          </select>
+      <div class="modal-box settings-modal">
+        <h2>SETTINGS // 系統設定與存檔管理</h2>
+        <div class="settings-tabs" role="tablist">
+          <button class="settings-tab-btn active" data-tab="display" type="button">🎨 畫質與輔助</button>
+          <button class="settings-tab-btn" data-tab="audio" type="button">🔊 音效與操作</button>
+          <button class="settings-tab-btn" data-tab="save" type="button">💾 存檔管理</button>
         </div>
-        <div class="setting-row">
-          <label>PS1 頂點抖動 Vertex Snapping</label>
-          <input type="checkbox" id="set-snap" checked />
-        </div>
-        <div class="setting-row">
-          <label>PS1 4×4 Bayer 色階抖動 Dithering</label>
-          <input type="checkbox" id="set-dither" checked />
-        </div>
-        <div class="setting-row">
-          <label>CRT 掃描線濾鏡 Scanlines</label>
-          <input type="checkbox" id="set-scanlines" checked />
-        </div>
-        <div class="setting-row">
-          <label>靜音 Mute Audio</label>
-          <input type="checkbox" id="set-mute" />
-        </div>
-        <div class="setting-row">
-          <label>主音量 Volume <b id="set-vol-val">75%</b></label>
-          <input type="range" id="set-vol" min="0" max="100" step="5" value="75" />
-        </div>
-        <div class="setting-row">
-          <label>行動裝置觸控按鈕 Touch Controls</label>
-          <select id="set-touch">
-            <option value="auto" selected>自動偵測 (Auto)</option>
-            <option value="on">永遠顯示 (Always On)</option>
-            <option value="off">關閉 (Off)</option>
-          </select>
-        </div>
-        <div class="setting-row">
-          <label>轉向／搖桿靈敏度 <b id="set-sens-val">1.0×</b></label>
-          <input type="range" id="set-sens" min="0.6" max="1.5" step="0.05" value="1.0" />
-        </div>
-        <div class="save-backup-box">
-          <div class="save-backup-title">💾 本地存檔備份 (Base64 存檔碼)</div>
-          <textarea id="save-code-input" class="save-code-input" rows="3" placeholder="點擊『匯出存檔碼』產生字串，或貼上其他裝置的存檔碼後按『匯入存檔碼』..."></textarea>
-          <div class="save-backup-actions">
-            <button id="btn-export-save" class="gt-btn small" type="button">📤 匯出存檔碼</button>
-            <button id="btn-import-save" class="gt-btn small" type="button">📥 匯入存檔碼</button>
+
+        <div id="settings-panel-display" class="settings-panel active">
+          <div class="settings-group">
+            <div class="settings-group-title">📺 畫面與復古濾鏡</div>
+            <div class="setting-row">
+              <label>內部渲染解析度 Resolution</label>
+              <select id="set-res">
+                <option value="320x200">320 × 200 (超復古 PS1 顆粒)</option>
+                <option value="384x240">384 × 240 (經典 GT 銳利像素)</option>
+                <option value="480x270">480 × 270 (寬螢幕復古像素)</option>
+                <option value="640x400" selected>640 × 400 (高解析像素 · 預設)</option>
+                <option value="1920x1080">1920 × 1080 (1080p 全高清)</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <label>PS1 頂點抖動 Vertex Snapping</label>
+              <input type="checkbox" id="set-snap" checked />
+            </div>
+            <div class="setting-row">
+              <label>PS1 4×4 Bayer 色階抖動 Dithering</label>
+              <input type="checkbox" id="set-dither" checked />
+            </div>
+            <div class="setting-row">
+              <label>CRT 掃描線濾鏡 Scanlines</label>
+              <input type="checkbox" id="set-scanlines" checked />
+            </div>
           </div>
-          <div id="save-status-msg" class="save-status-msg"></div>
+
+          <div class="settings-group">
+            <div class="settings-group-title">🏁 賽道輔助與賽事介面 (GT7 風格)</div>
+            <div class="setting-row">
+              <label>賽道行車線與煞車區 Racing Line</label>
+              <select id="set-assist-line">
+                <option value="both" selected>全開：最佳行車線 + 煞車區</option>
+                <option value="braking">僅顯示煞車減速區</option>
+                <option value="off">關閉 (Off)</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <label>即時排名列表顯示 Timing Tower</label>
+              <select id="set-tower-display">
+                <option value="driver" selected>車手名（含國旗 🇯🇵/🇭🇰）</option>
+                <option value="car">車輛型號名稱</option>
+              </select>
+            </div>
+          </div>
         </div>
-        <button id="btn-settings-close" class="gt-btn primary full">儲存並返回</button>
+
+        <div id="settings-panel-audio" class="settings-panel">
+          <div class="settings-group">
+            <div class="settings-group-title">🔊 引擎聲浪與音量</div>
+            <div class="setting-row">
+              <label>靜音 Mute Audio</label>
+              <input type="checkbox" id="set-mute" />
+            </div>
+            <div class="setting-row">
+              <label>主音量 Volume <b id="set-vol-val">75%</b></label>
+              <input type="range" id="set-vol" min="0" max="100" step="5" value="75" />
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-title">🎮 操控與觸控靈敏度</div>
+            <div class="setting-row">
+              <label>行動裝置觸控按鈕 Touch Controls</label>
+              <select id="set-touch">
+                <option value="auto" selected>自動偵測 (Auto)</option>
+                <option value="on">永遠顯示 (Always On)</option>
+                <option value="off">關閉 (Off)</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <label>轉向／搖桿靈敏度 <b id="set-sens-val">1.00×</b></label>
+              <input type="range" id="set-sens" min="0.6" max="1.5" step="0.05" value="1.0" />
+            </div>
+          </div>
+        </div>
+
+        <div id="settings-panel-save" class="settings-panel">
+          <div id="save-summary-box" class="save-summary-box"></div>
+          <div class="save-backup-box">
+            <div class="save-backup-title">💾 跨裝置存檔碼備份 (Base64 字串)</div>
+            <textarea id="save-code-input" class="save-code-input" rows="3" placeholder="點擊『匯出存檔碼』產生字串，或貼上其他裝置的存檔碼後按『匯入存檔碼』..."></textarea>
+            <div class="save-backup-actions">
+              <button id="btn-export-save" class="gt-btn small" type="button">📤 匯出存檔碼</button>
+              <button id="btn-import-save" class="gt-btn small" type="button">📥 匯入存檔碼</button>
+              <button id="btn-reset-save" class="gt-btn small danger" type="button">🗑 重置存檔</button>
+            </div>
+            <div id="save-status-msg" class="save-status-msg"></div>
+          </div>
+        </div>
+
+        <button id="btn-settings-close" class="gt-btn primary full">儲存設定並返回</button>
       </div>
     </div>
 
@@ -353,6 +402,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=19"></script>
+  <script type="module" src="src/main.js?v=20"></script>
 </body>
 </html>

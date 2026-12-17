@@ -1,5 +1,39 @@
 import { MeshBuilder } from "./renderer.js";
 
+export const DRIVER_ROSTER = [
+  { id: "jp_takahashi", name: "K. Takahashi", flag: "🇯🇵", country: "JPN" },
+  { id: "hk_wong", name: "A. Wong", flag: "🇭🇰", country: "HKG" },
+  { id: "gb_bennett", name: "O. Bennett", flag: "🇬🇧", country: "GBR" },
+  { id: "de_richter", name: "L. Richter", flag: "🇩🇪", country: "DEU" },
+  { id: "it_rossi", name: "M. Rossi", flag: "🇮🇹", country: "ITA" },
+  { id: "fr_moreau", name: "T. Moreau", flag: "🇫🇷", country: "FRA" },
+  { id: "br_silva", name: "G. Silva", flag: "🇧🇷", country: "BRA" },
+  { id: "au_cooper", name: "J. Cooper", flag: "🇦🇺", country: "AUS" },
+  { id: "nl_vermeer", name: "M. Vermeer", flag: "🇳🇱", country: "NLD" },
+  { id: "fi_hakkinen", name: "K. Hakkinen", flag: "🇫🇮", country: "FIN" },
+  { id: "es_navarro", name: "C. Navarro", flag: "🇪🇸", country: "ESP" },
+  { id: "us_miller", name: "D. Miller", flag: "🇺🇸", country: "USA" },
+  { id: "kr_park", name: "J. Park", flag: "🇰🇷", country: "KOR" },
+  { id: "ca_tremblay", name: "N. Tremblay", flag: "🇨🇦", country: "CAN" },
+  { id: "mc_bianchi", name: "L. Bianchi", flag: "🇲🇨", country: "MCO" },
+  { id: "ch_keller", name: "S. Keller", flag: "🇨🇭", country: "CHE" },
+  { id: "at_gruber", name: "F. Gruber", flag: "🇦🇹", country: "AUT" },
+  { id: "be_peeters", name: "T. Peeters", flag: "🇧🇪", country: "BEL" },
+  { id: "nz_lawson", name: "L. Lawson", flag: "🇳🇿", country: "NZL" },
+  { id: "se_lindqvist", name: "E. Lindqvist", flag: "🇸🇪", country: "SWE" },
+];
+
+export function pickRandomDrivers(count) {
+  const pool = [...DRIVER_ROSTER];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = pool[i];
+    pool[i] = pool[j];
+    pool[j] = tmp;
+  }
+  return pool.slice(0, Math.min(count, pool.length));
+}
+
 function hexToRgb(hex) {
   const n = parseInt(hex.replace("#", ""), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];

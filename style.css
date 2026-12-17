@@ -734,12 +734,103 @@ body {
 .modal-box.wide {
   width: min(760px, 95vw);
 }
+.modal-box.settings-modal {
+  width: min(560px, 95vw);
+  max-height: min(88dvh, 660px);
+  overflow-y: auto;
+  gap: 12px;
+}
 .modal-box h2 {
   font-size: 16px;
   letter-spacing: 1.5px;
   color: #ffd15c;
   border-bottom: 1px solid #2f4062;
   padding-bottom: 8px;
+}
+
+.settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.settings-tab-btn {
+  background: rgba(16, 24, 42, 0.85);
+  border: 1px solid #354a75;
+  color: #9eb2d8;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 8px 6px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.settings-tab-btn:hover {
+  border-color: #6b96eb;
+  color: #ffffff;
+}
+.settings-tab-btn.active {
+  background: linear-gradient(180deg, rgba(32, 90, 196, 0.92), rgba(20, 56, 130, 0.95));
+  border-color: #7eb8ff;
+  color: #ffffff;
+  box-shadow: inset 0 -2px 0 #ffd15c;
+}
+
+.settings-panel {
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+}
+.settings-panel.active {
+  display: flex;
+}
+
+.settings-group {
+  background: rgba(14, 21, 38, 0.82);
+  border: 1px solid #2e4066;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.settings-group-title {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #82b4ff;
+  border-bottom: 1px solid #243352;
+  padding-bottom: 5px;
+}
+
+.save-summary-box {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.save-stat-card {
+  background: rgba(14, 22, 40, 0.9);
+  border: 1px solid #324670;
+  padding: 8px 10px;
+  text-align: center;
+}
+.save-stat-card label {
+  display: block;
+  font-size: 10px;
+  color: #8ea3c9;
+  margin-bottom: 2px;
+}
+.save-stat-card b {
+  font-size: 14px;
+  color: #ffd15c;
+}
+
+.gt-btn.danger {
+  border-color: #c93842;
+  border-left-color: #ff4f5a;
+  background: rgba(88, 20, 28, 0.85);
+  color: #ffd6d9;
+}
+.gt-btn.danger:hover {
+  background: rgba(132, 26, 36, 0.95);
 }
 
 .setting-row {
@@ -755,6 +846,7 @@ body {
   border: 1px solid #485e8c;
   padding: 5px 8px;
   font-family: inherit;
+  max-width: 55%;
 }
 
 .save-backup-box {

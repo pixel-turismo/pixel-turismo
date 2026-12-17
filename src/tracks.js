@@ -2211,6 +2211,9 @@ export function buildTrackInstance(gl, trackDef) {
     return Mat4.fromBasisPos(s0.right, s0.up, s0.tangent, podPos);
   });
 
+  // 5. GT7-style Soft Best Racing Line & Braking Zone Assist Meshes
+  const { racingLineMesh, brakingZoneMesh } = buildRacingLineMeshes(gl, spline);
+
   const mesh = mb.build(gl);
   const tunnelLightsMesh = unlitMb.build(gl);
   return {
@@ -2218,6 +2221,8 @@ export function buildTrackInstance(gl, trackDef) {
     spline,
     mesh,
     tunnelLightsMesh,
+    racingLineMesh,
+    brakingZoneMesh,
     gantryLights: {
       podMatrices,
       podOffMesh,
@@ -2227,9 +2232,124 @@ export function buildTrackInstance(gl, trackDef) {
     destroy() {
       mesh.destroy();
       tunnelLightsMesh.destroy();
+      racingLineMesh.destroy();
+      brakingZoneMesh.destroy();
       podOffMesh.destroy();
       podRedMesh.destroy();
       podGreenMesh.destroy();
     },
+  };
+}
+
+function buildRacingLineMeshes(gl, spline) {
+  const samples = spline.samples;
+  const n = samples.length;
+  const segLen = spline.totalLength / Math.max(1, n);
+
+  // Compute smooth out-in-out Apex lateral offset
+  let lat = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const hw = (samples[i].w || 14) * 0.5;
+    let nearSigned = 0;
+    let leadSigned = 0;
+    for (let k = -6; k <= 8; k++) {
+      const c = samples[(i + k + n) % n].curvature || 0;
+      if (Math.abs(c) > Math.abs(nearSigned)) nearSigned = c;
+    }
+    for (let k = 9; k <= 24; k++) {
+      const c = samples[(i + k) % n].curvature || 0;
+      if (Math.abs(c) > Math.abs(leadSigned)) leadSigned = c;
+    }
+    let off = 0;
+    if (Math.abs(nearSigned) > 0.042) {
+      off = -Math.sign(nearSigned) * hw * 0.34;
+    } else if (Math.abs(nearSigned) > 0.0065) {
+      off = -Math.sign(nearSigned) * hw * 0.44;
+    } else if (Math.abs(leadSigned) > 0.0085) {
+      off = Math.sign(leadSigned) * hw * 0.42;
+    }
+    lat[i] = Math.max(-hw * 0.62, Math.min(hw * 0.62, off));
+  }
+
+  // 4 smoothing passes so the racing line sweeps gracefully around corners
+  let tmp = new Float64Array(n);
+  for (let pass = 0; pass < 4; pass++) {
+    for (let i = 0; i < n; i++) {
+      tmp[i] = lat[(i - 1 + n) % n] * 0.25 + lat[i] * 0.5 + lat[(i + 1) % n] * 0.25;
+    }
+    lat.set(tmp);
+  }
+
+  // Compute Braking Zone intensity [0..1] ahead of corners
+  let brake = new Float64Array(n);
+  const topV = 76;
+  const effBrake = 14.5;
+  for (let i = 0; i < n; i++) {
+    let safeV = topV;
+    const lookSteps = Math.min(Math.floor(175 / segLen), Math.floor(n * 0.25));
+    for (let k = 1; k <= lookSteps; k++) {
+      const d = k * segLen;
+      const cv = Math.max(0.0014, Math.abs(samples[(i + k) % n].curvature || 0));
+      const cornerV = Math.min(Math.sqrt((18.5) / cv), 1.38 / cv);
+      const allowV = Math.sqrt(cornerV * cornerV + 2 * effBrake * Math.max(0, d - 6));
+      if (allowV < safeV) safeV = allowV;
+    }
+    const curCv = Math.max(0.0014, Math.abs(samples[i].curvature || 0));
+    const curAllow = Math.min(topV, Math.sqrt(19.5 / curCv));
+    const drop = curAllow - safeV;
+    brake[i] = Math.max(0, Math.min(1, drop / 16.0));
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < n; i++) {
+      tmp[i] = brake[(i - 1 + n) % n] * 0.25 + brake[i] * 0.5 + brake[(i + 1) % n] * 0.25;
+    }
+    brake.set(tmp);
+  }
+
+  const lineMb = new MeshBuilder();
+  const brakeMb = new MeshBuilder();
+  const lineHalfW = 0.24;
+
+  const samplePt = (idx, extraLat, lift) => {
+    const s = samples[idx];
+    const l = lat[idx] + extraLat;
+    const y = s.pos[1] + (s.right[1] || 0) * l + lift;
+    return [
+      s.pos[0] + s.right[0] * l + s.up[0] * lift * 0.0,
+      y,
+      s.pos[2] + s.right[2] * l,
+    ];
+  };
+
+  for (let i = 0; i < n; i++) {
+    const iNext = (i + 1) % n;
+    const b = brake[i];
+    // Soft pastel sky-blue/white on accel -> soft pastel coral/peach on braking
+    const col = [
+      0.52 + b * 0.34,
+      0.74 - b * 0.24,
+      0.86 - b * 0.40,
+    ];
+    const p0L = samplePt(i, -lineHalfW, 0.045);
+    const p0R = samplePt(i, lineHalfW, 0.045);
+    const p1L = samplePt(iNext, -lineHalfW, 0.045);
+    const p1R = samplePt(iNext, lineHalfW, 0.045);
+    lineMb.addQuad(p0L, p0R, p1R, p1L, col, [2, 2], [0, 0, 1, 1], samples[i].up);
+
+    // Subtle soft braking-zone transverse marker bars (spaced cleanly every 3 samples)
+    if (i % 3 === 0 && b > 0.32) {
+      const stripHalfW = 1.25;
+      const bCol = [0.84, 0.48 + (1 - b) * 0.14, 0.44];
+      const q0L = samplePt(i, -stripHalfW, 0.036);
+      const q0R = samplePt(i, stripHalfW, 0.036);
+      const q1L = samplePt(iNext, -stripHalfW, 0.036);
+      const q1R = samplePt(iNext, stripHalfW, 0.036);
+      brakeMb.addQuad(q0L, q0R, q1R, q1L, bCol, [2, 2], [0, 0, 1, 1], samples[i].up);
+    }
+  }
+
+  return {
+    racingLineMesh: lineMb.build(gl),
+    brakingZoneMesh: brakeMb.build(gl),
   };
 }
