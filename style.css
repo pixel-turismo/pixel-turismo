@@ -2352,3 +2352,69 @@ body {
 .gamepad-toast.visible {
   opacity: 1;
 }
+
+/* GAMEPAD MENU NAVIGATION FOCUS RING */
+.gp-focus {
+  outline: 2.5px solid #3ce2ff !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 4px rgba(60, 226, 255, 0.28), 0 0 16px rgba(60, 226, 255, 0.45) !important;
+  position: relative;
+  z-index: 5;
+}
+
+/* PS5 DUALSENSE ADAPTIVE TRIGGERS CARD (SETTINGS) */
+.dualsense-card {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: rgba(12, 22, 42, 0.85);
+  border: 1px solid #2f4b7c;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dualsense-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dualsense-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #cfe4ff;
+}
+.dualsense-status {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #1b2842;
+  color: #9cb2d6;
+  border: 1px solid #354b75;
+}
+.dualsense-status.connected {
+  background: rgba(18, 72, 46, 0.9);
+  color: #74f7b0;
+  border-color: #3be08b;
+}
+.dualsense-status.unsupported {
+  background: rgba(66, 36, 24, 0.85);
+  color: #ffb87a;
+  border-color: #9e6232;
+}
+.dualsense-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.dualsense-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #c8d8f2;
+  cursor: pointer;
+}

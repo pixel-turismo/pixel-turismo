@@ -24,7 +24,8 @@ import {
   resolveCarCollisions,
   stepCarPhysics,
 } from "./physics.js?v=24";
-import { RetroAudio } from "./audio.js?v=23";
+import { RetroAudio } from "./audio.js?v=25";
+import { DualSenseController } from "./dualsense.js?v=25";
 import { IdleGuard } from "./idleGuard.js";
 import {
   LICENSE_TIERS,
@@ -241,6 +242,14 @@ export function readGamepadSnapshot(gp) {
     cycleCam: false,
     lookBack: false,
     pause: false,
+    navUp: false,
+    navDown: false,
+    navLeft: false,
+    navRight: false,
+    confirm: false,
+    back: false,
+    prevTab: false,
+    nextTab: false,
   };
   if (!gp || !gp.connected) return empty;
 
@@ -262,17 +271,16 @@ export function readGamepadSnapshot(gp) {
   const throttle = rawR2 > triggerDZ ? Math.min(1, (rawR2 - triggerDZ) / (1 - triggerDZ)) : 0;
   const brake = rawL2 > triggerDZ ? Math.min(1, (rawL2 - triggerDZ) / (1 - triggerDZ)) : 0;
 
-  // Left stick X (axes[0]) with 0.08 deadzone; negated so Left = +1, Right = -1 (matching KeyA / KeyD)
+  // Left stick X/Y (axes[0], axes[1]) with 0.08 deadzone; X negated so Left = +1, Right = -1
   const stickDZ = 0.08;
   const rawAxisX = gp.axes && typeof gp.axes[0] === "number" && isFinite(gp.axes[0]) ? gp.axes[0] : 0;
+  const rawAxisY = gp.axes && typeof gp.axes[1] === "number" && isFinite(gp.axes[1]) ? gp.axes[1] : 0;
   let steer = 0;
   if (Math.abs(rawAxisX) > stickDZ) {
     const norm = Math.min(1, (Math.abs(rawAxisX) - stickDZ) / (1 - stickDZ));
-    // Gentle non-linear curve (blend of linear + slightly finer center precision)
     const shaped = norm * 0.72 + norm * norm * 0.28;
     steer = rawAxisX < 0 ? shaped : -shaped;
   } else {
-    // D-pad Left (14) / Right (15) fallback when left stick is neutral
     if (btnPressed(14)) steer += 1;
     if (btnPressed(15)) steer -= 1;
   }
@@ -286,7 +294,70 @@ export function readGamepadSnapshot(gp) {
     cycleCam: btnPressed(3),
     lookBack: btnPressed(4) || btnPressed(5) || btnPressed(13),
     pause: btnPressed(9),
+    navUp: btnPressed(12) || rawAxisY < -0.55,
+    navDown: btnPressed(13) || rawAxisY > 0.55,
+    navLeft: btnPressed(14) || rawAxisX < -0.55,
+    navRight: btnPressed(15) || rawAxisX > 0.55,
+    confirm: btnPressed(0),
+    back: btnPressed(1),
+    prevTab: btnPressed(4),
+    nextTab: btnPressed(5),
   };
+}
+
+/**
+ * 2D spatial focus selector for Gamepad Menu Navigation.
+ * Chooses the nearest focusable item in the requested direction, or wraps linearly.
+ */
+export function pickNextFocusableIndex(rects, currentIdx, dir) {
+  if (!Array.isArray(rects) || rects.length === 0) return -1;
+  if (currentIdx < 0 || currentIdx >= rects.length) return 0;
+
+  const cur = rects[currentIdx];
+  const cx = cur.left + cur.width * 0.5;
+  const cy = cur.top + cur.height * 0.5;
+
+  let bestIdx = -1;
+  let bestScore = Infinity;
+
+  for (let i = 0; i < rects.length; i++) {
+    if (i === currentIdx) continue;
+    const r = rects[i];
+    const rx = r.left + r.width * 0.5;
+    const ry = r.top + r.height * 0.5;
+    const dx = rx - cx;
+    const dy = ry - cy;
+
+    let primary = 0;
+    let cross = 0;
+    if (dir === "up") {
+      if (dy >= -4) continue;
+      primary = -dy;
+      cross = Math.abs(dx);
+    } else if (dir === "down") {
+      if (dy <= 4) continue;
+      primary = dy;
+      cross = Math.abs(dx);
+    } else if (dir === "left") {
+      if (dx >= -4) continue;
+      primary = -dx;
+      cross = Math.abs(dy);
+    } else if (dir === "right") {
+      if (dx <= 4) continue;
+      primary = dx;
+      cross = Math.abs(dy);
+    }
+
+    const score = primary + cross * 2.4;
+    if (score < bestScore) {
+      bestScore = score;
+      bestIdx = i;
+    }
+  }
+
+  if (bestIdx >= 0) return bestIdx;
+  if (dir === "down" || dir === "right") return (currentIdx + 1) % rects.length;
+  return (currentIdx - 1 + rects.length) % rects.length;
 }
 
 export function triggerGamepadRumble(gp, { duration = 110, weakMagnitude = 0.25, strongMagnitude = 0.15 } = {}) {
@@ -357,9 +428,20 @@ class PixelTurismoApp {
     this.gamepadIndex = null;
     this.gamepadConnected = false;
     this.gamepadState = readGamepadSnapshot(null);
-    this._prevGamepadButtons = { cycleCam: false, pause: false };
+    this._prevGamepadButtons = {
+      cycleCam: false,
+      pause: false,
+      confirm: false,
+      back: false,
+      prevTab: false,
+      nextTab: false,
+    };
+    this._gpNavHoldDir = null;
+    this._gpNavNextMoveMs = 0;
+    this._gpFocusedEl = null;
     this._lastRumbleTime = 0;
     this._gamepadToastTimer = null;
+    this.dualsense = new DualSenseController(() => this._syncDualSenseUI());
     this._wasLookingBack = false;
     this._lastTowerRender = 0;
     this._lastTowerPos = 0;
@@ -483,6 +565,12 @@ class PixelTurismoApp {
       hud.classList.remove("hidden");
       this._handleViewportResize();
     }
+
+    if (name !== "RACING") {
+      // Immediately release DualSense adaptive trigger tension when leaving active driving
+      this.dualsense?.resetTriggers?.(true);
+    }
+    this._clearGamepadFocus();
   }
 
   _openSettings(tabName = "display") {
@@ -752,8 +840,28 @@ class PixelTurismoApp {
       };
       writeSave(this.save);
       this._syncTouchVisibility();
-      this._showScreen(this._settingsReturnState === "GARAGE" ? "GARAGE" : "TITLE");
+      this.state = this._settingsReturnState === "GARAGE" ? "GARAGE" : "TITLE";
+      this._showScreen(this.state);
     };
+
+    const dsConnectBtn = document.getElementById("btn-dualsense-connect");
+    if (dsConnectBtn) {
+      dsConnectBtn.onclick = async () => {
+        if (this.dualsense.isConnected()) {
+          await this.dualsense.disconnect();
+        } else {
+          await this.dualsense.connect();
+        }
+        this._syncDualSenseUI();
+      };
+    }
+    const dsToggle = document.getElementById("set-dualsense-enabled");
+    if (dsToggle) {
+      dsToggle.onchange = () => {
+        this.dualsense.setEnabled(dsToggle.checked);
+      };
+    }
+    this._syncDualSenseUI();
 
     document.getElementById("btn-garage-back").onclick = () => {
       this.state = "TITLE";
@@ -1040,8 +1148,30 @@ class PixelTurismoApp {
     const firstGestureUnlock = () => {
       this.audio.ensureContext();
     };
-    window.addEventListener("pointerdown", firstGestureUnlock, { passive: true });
+    window.addEventListener("pointerdown", () => {
+      this.audio.ensureContext();
+      this._clearGamepadFocus();
+    }, { passive: true });
     window.addEventListener("touchstart", firstGestureUnlock, { passive: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        if (this.state === "RACING") this.audio?.stopEngine?.();
+        this.dualsense?.resetTriggers?.(true);
+        if (this.audio?.ctx && this.audio.ctx.state === "running") {
+          this.audio.ctx.suspend().catch(() => {});
+        }
+      } else {
+        if (this.audio?.ctx && this.audio.ctx.state === "suspended" && !this.audio.muted) {
+          this.audio.ctx.resume().catch(() => {});
+        }
+        if (this.state === "RACING") this.audio?.startEngine?.();
+      }
+    });
+    const releaseTriggersOnExit = () => {
+      this.dualsense?.resetTriggers?.(true);
+    };
+    window.addEventListener("beforeunload", releaseTriggersOnExit);
+    window.addEventListener("pagehide", releaseTriggersOnExit);
     window.addEventListener("resize", () => this._handleViewportResize());
     window.addEventListener("orientationchange", () => {
       this._handleViewportResize();
@@ -1954,13 +2084,231 @@ class PixelTurismoApp {
     return null;
   }
 
-  _pollGamepad() {
+  _syncDualSenseUI() {
+    const statusEl = document.getElementById("dualsense-status");
+    const btnEl = document.getElementById("btn-dualsense-connect");
+    const toggleEl = document.getElementById("set-dualsense-enabled");
+    if (!statusEl || !btnEl) return;
+
+    const supported = this.dualsense.isSupported();
+    const connected = this.dualsense.isConnected();
+    statusEl.textContent = this.dualsense.getStatusText();
+    statusEl.classList.toggle("connected", connected);
+    statusEl.classList.toggle("unsupported", !supported);
+
+    if (!supported) {
+      btnEl.disabled = true;
+      btnEl.textContent = "🚫 此瀏覽器不支援 WebHID";
+      if (toggleEl) toggleEl.disabled = true;
+    } else if (connected) {
+      btnEl.disabled = false;
+      btnEl.textContent = "⏏ 中斷 DualSense 連接";
+      if (toggleEl) toggleEl.disabled = false;
+    } else {
+      btnEl.disabled = false;
+      btnEl.textContent = "🔌 連接 DualSense 手掣（USB / 藍牙）";
+      if (toggleEl) toggleEl.disabled = false;
+    }
+  }
+
+  _clearGamepadFocus() {
+    if (this._gpFocusedEl) {
+      this._gpFocusedEl.classList.remove("gp-focus");
+      this._gpFocusedEl = null;
+    }
+    document.querySelectorAll(".gp-focus").forEach((el) => el.classList.remove("gp-focus"));
+  }
+
+  _getActiveMenuContainer() {
+    const map = {
+      TITLE: "screen-title",
+      GARAGE: "screen-garage",
+      TUNE_CONFIRM: "screen-tune-confirm",
+      TRACKS: "screen-tracks",
+      LICENSE: "screen-license",
+      MISSIONS: "screen-missions",
+      MISSION_BRIEFING: "screen-mission-briefing",
+      SETTINGS: "screen-settings",
+      PAUSED: "screen-pause",
+      RESULTS: "screen-results",
+      LICENSE_RESULT: "screen-license-result",
+      MISSION_RESULT: "screen-license-result",
+    };
+    const id = map[this.state];
+    return id ? document.getElementById(id) : null;
+  }
+
+  _getFocusableMenuElements() {
+    const container = this._getActiveMenuContainer();
+    if (!container) return [];
+    const selector =
+      "button:not(:disabled), input:not(:disabled), select:not(:disabled), .car-item, .track-card, .license-card, .mission-card, .color-swatch";
+    return Array.from(container.querySelectorAll(selector)).filter((el) => {
+      if (el.offsetParent === null) return false;
+      if (el.closest(".hidden")) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+  }
+
+  _setGamepadFocus(el) {
+    this._clearGamepadFocus();
+    if (!el) return;
+    this._gpFocusedEl = el;
+    el.classList.add("gp-focus");
+    try {
+      el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    } catch (_) {}
+  }
+
+  _handleGamepadBack() {
+    const backBtnMap = {
+      GARAGE: "btn-garage-back",
+      TUNE_CONFIRM: "btn-tune-cancel",
+      TRACKS: "btn-tracks-back",
+      LICENSE: "btn-license-back",
+      MISSIONS: "btn-missions-back",
+      MISSION_BRIEFING: "btn-mb-cancel",
+      SETTINGS: "btn-settings-close",
+      PAUSED: "btn-resume",
+      RESULTS: "btn-res-garage",
+      LICENSE_RESULT: "btn-lic-back",
+      MISSION_RESULT: "btn-lic-back",
+    };
+    const btnId = backBtnMap[this.state];
+    if (!btnId) return;
+    const btn = document.getElementById(btnId);
+    if (btn && !btn.disabled && btn.offsetParent !== null) {
+      this.audio?.playBeep?.(420, 0.05, "sine");
+      btn.click();
+    }
+  }
+
+  _handleGamepadTabSwitch(delta) {
+    if (this.state === "SETTINGS") {
+      const tabs = ["display", "audio", "save"];
+      const activeBtn = document.querySelector(".settings-tab-btn.active");
+      const curIdx = Math.max(0, tabs.indexOf(activeBtn?.dataset?.tab || "display"));
+      const nextTab = tabs[(curIdx + delta + tabs.length) % tabs.length];
+      this._switchSettingsTab(nextTab);
+      this._clearGamepadFocus();
+      this.audio?.playBeep?.(580, 0.045, "sine");
+    } else if (this.state === "MISSIONS") {
+      const chapters = MISSION_CHAPTERS.map((c) => c.id);
+      const curIdx = Math.max(0, chapters.indexOf(this.selectedMissionChapter));
+      this.selectedMissionChapter = chapters[(curIdx + delta + chapters.length) % chapters.length];
+      this._populateMissions();
+      this._clearGamepadFocus();
+      this.audio?.playBeep?.(580, 0.045, "sine");
+    } else if (this.state === "GARAGE") {
+      const sorts = ["id", "pp_desc", "pp_asc"];
+      const curIdx = Math.max(0, sorts.indexOf(this.garageSort));
+      const nextSort = sorts[(curIdx + delta + sorts.length) % sorts.length];
+      const btn = document.querySelector(`.sort-btn[data-sort="${nextSort}"]`);
+      if (btn) {
+        btn.click();
+        this._clearGamepadFocus();
+        this.audio?.playBeep?.(580, 0.045, "sine");
+      }
+    }
+  }
+
+  _handleGamepadMenuNavigation(snap, nowMs) {
+    // 1. L1 / R1 quick tab/chapter switching
+    if (snap.prevTab && !this._prevGamepadButtons.prevTab) {
+      this._handleGamepadTabSwitch(-1);
+    } else if (snap.nextTab && !this._prevGamepadButtons.nextTab) {
+      this._handleGamepadTabSwitch(1);
+    }
+
+    // 2. Circle (B) -> Back / close modal
+    if (snap.back && !this._prevGamepadButtons.back) {
+      this._handleGamepadBack();
+      return;
+    }
+
+    // 3. Directional navigation (D-pad or Left Stick with debounce + smooth repeat)
+    let dir = null;
+    if (snap.navUp) dir = "up";
+    else if (snap.navDown) dir = "down";
+    else if (snap.navLeft) dir = "left";
+    else if (snap.navRight) dir = "right";
+
+    if (!dir) {
+      this._gpNavHoldDir = null;
+      this._gpNavNextMoveMs = 0;
+    } else if (dir !== this._gpNavHoldDir || nowMs >= this._gpNavNextMoveMs) {
+      const isInitial = dir !== this._gpNavHoldDir;
+      this._gpNavHoldDir = dir;
+      this._gpNavNextMoveMs = nowMs + (isInitial ? 280 : 145);
+
+      // If focused on a range slider, Left/Right adjusts value directly
+      if (
+        this._gpFocusedEl &&
+        this._gpFocusedEl.tagName === "INPUT" &&
+        this._gpFocusedEl.type === "range" &&
+        (dir === "left" || dir === "right")
+      ) {
+        const input = this._gpFocusedEl;
+        const step = Number(input.step) || 1;
+        const min = Number(input.min);
+        const max = Number(input.max);
+        const nextVal = Math.max(min, Math.min(max, Number(input.value) + (dir === "right" ? step : -step)));
+        input.value = String(nextVal);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        this.audio?.playBeep?.(540, 0.03, "sine");
+      } else {
+        const items = this._getFocusableMenuElements();
+        if (items.length > 0) {
+          const curIdx = items.indexOf(this._gpFocusedEl);
+          const rects = items.map((el) => el.getBoundingClientRect());
+          const nextIdx = curIdx < 0 ? 0 : pickNextFocusableIndex(rects, curIdx, dir);
+          if (nextIdx >= 0 && items[nextIdx]) {
+            this._setGamepadFocus(items[nextIdx]);
+            this.audio?.playBeep?.(500, 0.03, "sine");
+          }
+        }
+      }
+    }
+
+    // 4. Cross (A) -> Confirm / activate currently focused element
+    if (snap.confirm && !this._prevGamepadButtons.confirm) {
+      const items = this._getFocusableMenuElements();
+      let target = this._gpFocusedEl && items.includes(this._gpFocusedEl) ? this._gpFocusedEl : items[0];
+      if (!target) return;
+      this._setGamepadFocus(target);
+      this.audio?.playBeep?.(680, 0.05, "sine");
+
+      if (target.tagName === "INPUT" && target.type === "checkbox") {
+        target.checked = !target.checked;
+        target.dispatchEvent(new Event("change", { bubbles: true }));
+      } else if (target.tagName === "SELECT") {
+        if (target.options.length > 0) {
+          target.selectedIndex = (target.selectedIndex + 1) % target.options.length;
+          target.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      } else {
+        target.click();
+      }
+    }
+  }
+
+  _pollGamepad(nowMs = performance.now()) {
     const gp = this._getActiveGamepad();
     if (!gp) {
       if (this.gamepadConnected) {
         this.gamepadConnected = false;
         this.gamepadState = readGamepadSnapshot(null);
-        this._prevGamepadButtons = { cycleCam: false, pause: false };
+        this._prevGamepadButtons = {
+          cycleCam: false,
+          pause: false,
+          confirm: false,
+          back: false,
+          prevTab: false,
+          nextTab: false,
+        };
+        this._clearGamepadFocus();
       }
       return null;
     }
@@ -1971,26 +2319,47 @@ class PixelTurismoApp {
     }
 
     const snap = readGamepadSnapshot(gp);
-    this.gamepadState = snap;
 
-    // Wake AudioContext on controller input if user starts driving via gamepad
-    if (snap.throttle > 0.05 || snap.brake > 0.05 || snap.handbrakeOrBoost || snap.cycleCam || snap.pause) {
+    // Wake AudioContext on controller activity
+    if (
+      snap.throttle > 0.05 ||
+      snap.brake > 0.05 ||
+      snap.handbrakeOrBoost ||
+      snap.cycleCam ||
+      snap.pause ||
+      snap.confirm ||
+      snap.back
+    ) {
       this.audio?.ensureContext?.();
     }
 
-    // Edge-triggered Options button -> Pause / Resume
+    // Edge-triggered Options button -> Pause in Racing / Resume in Pause menu
     if (snap.pause && !this._prevGamepadButtons.pause) {
       if (this.state === "RACING") this._pauseRace();
       else if (this.state === "PAUSED") this._resumeRace();
     }
 
-    // Edge-triggered Triangle button -> Cycle Camera
-    if (snap.cycleCam && !this._prevGamepadButtons.cycleCam && this.state === "RACING") {
-      this._cycleCamera();
+    if (this.state === "RACING") {
+      // Strictly Driving Mode: route analog inputs to car physics & camera
+      this.gamepadState = snap;
+      if (snap.cycleCam && !this._prevGamepadButtons.cycleCam) {
+        this._cycleCamera();
+      }
+    } else {
+      // Strictly Menu Mode: zero out driving axes/buttons so menu inputs never leak into driving
+      this.gamepadState = {
+        ...readGamepadSnapshot(null),
+        connected: true,
+      };
+      this._handleGamepadMenuNavigation(snap, nowMs);
     }
 
     this._prevGamepadButtons.pause = snap.pause;
     this._prevGamepadButtons.cycleCam = snap.cycleCam;
+    this._prevGamepadButtons.confirm = snap.confirm;
+    this._prevGamepadButtons.back = snap.back;
+    this._prevGamepadButtons.prevTab = snap.prevTab;
+    this._prevGamepadButtons.nextTab = snap.nextTab;
     return gp;
   }
 
@@ -2101,8 +2470,8 @@ class PixelTurismoApp {
     const dt = Math.min(0.04, Math.max(0.001, (now - this.lastFrameTime) / 1000));
     this.lastFrameTime = now;
 
-    // Poll PlayStation / standard Gamepad every frame (also allows Options to resume when paused)
-    this._pollGamepad();
+    // Poll PlayStation / standard Gamepad every frame (menu nav or driving mode)
+    this._pollGamepad(now);
 
     if (this.state === "TITLE") {
       this._updateAndRenderTitle(dt);
@@ -2315,7 +2684,13 @@ class PixelTurismoApp {
       }
     }
 
-    this._updateGamepadRumble(this.playerCar, performance.now());
+    const nowMs = performance.now();
+    this._updateGamepadRumble(this.playerCar, nowMs);
+    if (this.raceStarted) {
+      this.dualsense?.updateDrivingTriggers?.(this.playerCar);
+    } else {
+      this.dualsense?.resetTriggers?.(false);
+    }
     this.audio.updateEngine(this.playerCar);
     this._updateHUD();
   }

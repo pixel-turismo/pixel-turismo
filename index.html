@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=19" />
+  <link rel="stylesheet" href="style.css?v=20" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -330,6 +330,19 @@
               <label>轉向／搖桿靈敏度 <b id="set-sens-val">1.00×</b></label>
               <input type="range" id="set-sens" min="0.6" max="1.5" step="0.05" value="1.0" />
             </div>
+            <div class="dualsense-card">
+              <div class="dualsense-head">
+                <span class="dualsense-title">🎮 PS5 DualSense 自適應扳機（實驗性 · 僅限電腦 Chrome / Edge）</span>
+                <span id="dualsense-status" class="dualsense-status">未連接</span>
+              </div>
+              <div class="dualsense-actions">
+                <button id="btn-dualsense-connect" class="gt-btn small" type="button">🔌 連接 DualSense 手掣（USB / 藍牙）</button>
+                <label class="dualsense-toggle-label">
+                  <input type="checkbox" id="set-dualsense-enabled" checked />
+                  啟用 R2 / L2 動態阻力回饋
+                </label>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -498,6 +511,6 @@
     <div id="gamepad-toast" class="gamepad-toast hidden" role="status" aria-live="polite">🎮 Controller Connected</div>
   </div>
 
-  <script type="module" src="src/main.js?v=24"></script>
+  <script type="module" src="src/main.js?v=25"></script>
 </body>
 </html>
