@@ -840,13 +840,24 @@ body {
   gap: 12px;
   font-size: 13px;
 }
-.setting-row select {
+.setting-row select,
+.setting-row input[type="text"] {
   background: #162038;
   color: #eef2f8;
   border: 1px solid #485e8c;
   padding: 5px 8px;
   font-family: inherit;
+  font-size: 12px;
   max-width: 55%;
+}
+.setting-row input[type="text"] {
+  width: 170px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.setting-row input[type="text"]:focus {
+  outline: none;
+  border-color: #38b6ff;
 }
 
 .save-backup-box {

@@ -66,6 +66,17 @@ export function computeDynamicRacePrize(laps, aiTier = "PRO", aiCount = 5, pos =
 const STORAGE_KEY = "pixel_turismo_save_v1";
 const LEGACY_STORAGE_KEY = "pixel_turismo_gt98_save_v1";
 
+export function sanitizePlayerName(raw) {
+  const s = typeof raw === "string" ? raw.trim().slice(0, 14) : "";
+  return s || "YOU";
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (ch) =>
+    ch === "&" ? "&amp;" : ch === "<" ? "&lt;" : ch === ">" ? "&gt;" : ch === '"' ? "&quot;" : "&#39;"
+  );
+}
+
 function defaultSave() {
   const licenses = {};
   for (const t of LICENSE_TESTS) {
@@ -93,6 +104,8 @@ function defaultSave() {
       camMode: 0,
       assistLineMode: "both",
       towerDisplay: "driver",
+      playerName: "YOU",
+      playerFlag: "🇭🇰",
     },
   };
 }
@@ -139,7 +152,12 @@ function normalizeSave(raw) {
     lastColorIdx: typeof raw.lastColorIdx === "number" ? Math.max(0, Math.floor(raw.lastColorIdx)) : 0,
     bestLaps: raw.bestLaps && typeof raw.bestLaps === "object" ? raw.bestLaps : {},
     bestPositions: raw.bestPositions && typeof raw.bestPositions === "object" ? raw.bestPositions : {},
-    settings: { ...base.settings, ...(raw.settings && typeof raw.settings === "object" ? raw.settings : {}) },
+    settings: {
+      ...base.settings,
+      ...(raw.settings && typeof raw.settings === "object" ? raw.settings : {}),
+      playerName: sanitizePlayerName(raw.settings?.playerName),
+      playerFlag: typeof raw.settings?.playerFlag === "string" ? raw.settings.playerFlag : base.settings.playerFlag,
+    },
   };
 }
 
@@ -275,6 +293,8 @@ class PixelTurismoApp {
     this.camMode = (s.camMode || 0) % this.camNames.length;
     this.assistLineMode = s.assistLineMode || "both";
     this.towerDisplay = s.towerDisplay || "driver";
+    this.playerName = sanitizePlayerName(s.playerName);
+    this.playerFlag = typeof s.playerFlag === "string" ? s.playerFlag : "🇭🇰";
 
     document.getElementById("set-res").value = s.resolution || "640x400";
     document.getElementById("set-snap").checked = this.renderer.ps1Snap;
@@ -282,6 +302,8 @@ class PixelTurismoApp {
     document.getElementById("set-scanlines").checked = this.renderer.scanlines;
     document.getElementById("set-assist-line").value = this.assistLineMode;
     document.getElementById("set-tower-display").value = this.towerDisplay;
+    document.getElementById("set-player-name").value = this.playerName;
+    document.getElementById("set-player-flag").value = this.playerFlag;
     document.getElementById("set-mute").checked = !!s.muted;
     document.getElementById("set-vol").value = String(Math.round(vol * 100));
     document.getElementById("set-vol-val").textContent = `${Math.round(vol * 100)}%`;
@@ -528,6 +550,9 @@ class PixelTurismoApp {
       this.renderer.scanlines = document.getElementById("set-scanlines").checked;
       this.assistLineMode = document.getElementById("set-assist-line").value || "both";
       this.towerDisplay = document.getElementById("set-tower-display").value || "driver";
+      this.playerName = sanitizePlayerName(document.getElementById("set-player-name").value);
+      document.getElementById("set-player-name").value = this.playerName;
+      this.playerFlag = document.getElementById("set-player-flag").value ?? "🇭🇰";
       this._lastTowerRender = 0;
       const muted = document.getElementById("set-mute").checked;
       const vol = (Number(document.getElementById("set-vol").value) || 0) / 100;
@@ -545,6 +570,8 @@ class PixelTurismoApp {
         scanlines: this.renderer.scanlines,
         assistLineMode: this.assistLineMode,
         towerDisplay: this.towerDisplay,
+        playerName: this.playerName,
+        playerFlag: this.playerFlag,
         muted,
         volume: vol,
         touchMode: this.touchMode,
@@ -1035,7 +1062,8 @@ class PixelTurismoApp {
       const svg = this._buildTrackSVG(tr);
       const best = this.save.bestLaps[tr.id];
       const bestPos = this.save.bestPositions[tr.id];
-      const bestTxt = best ? `BEST: ${formatTime(best.time)} (${best.car})` : "BEST: --:--.---";
+      const bestDriverTag = best?.driver && best.driver !== "YOU" ? `${escapeHtml(best.driver)} · ` : "";
+      const bestTxt = best ? `BEST: ${formatTime(best.time)} (${bestDriverTag}${best.car})` : "BEST: --:--.---";
       const posTxt = bestPos ? ` · 🏆 P${bestPos}` : "";
       const unlockBadge = unlocked
         ? `<div class="track-unlock-badge">✅ ${tr.unlockLabel}</div>`
@@ -1683,7 +1711,7 @@ class PixelTurismoApp {
             const byCar = { ...(prev.byCar || {}) };
             if (!byCar[car.def.id] || pBest < byCar[car.def.id]) byCar[car.def.id] = pBest;
             if (!prev.time || pBest < prev.time) {
-              this.save.bestLaps[trackId] = { time: pBest, car: car.def.zhName, byCar };
+              this.save.bestLaps[trackId] = { time: pBest, car: car.def.zhName, driver: this.playerName, byCar };
             } else {
               this.save.bestLaps[trackId] = { ...prev, byCar };
             }
@@ -1926,7 +1954,7 @@ class PixelTurismoApp {
         byCar[this.playerCar.def.id] = pBest;
       }
       this.save.bestLaps[trackId] = wasNewBestLap
-        ? { time: pBest, car: this.playerCar.def.zhName, byCar }
+        ? { time: pBest, car: this.playerCar.def.zhName, driver: this.playerName, byCar }
         : { ...(prevRecord || { time: pBest, car: this.playerCar.def.zhName }), byCar };
     }
 
@@ -1969,12 +1997,14 @@ class PixelTurismoApp {
 
     const tbody = document.getElementById("results-tbody");
     tbody.innerHTML = "";
+    const pFlagPrefix = this.playerFlag ? `${this.playerFlag} ` : "";
+    const pNameSafe = escapeHtml(this.playerName || "YOU");
     sorted.forEach((car, i) => {
       const tr = document.createElement("tr");
       if (car.isPlayer) tr.className = "player-row";
       const totalStr = car.finished ? formatTime(car.finishTime) : `+${Math.max(1, Math.round((this.playerCar.totalDistance - car.totalDistance) / 60))}s`;
       const nameHtml = car.isPlayer
-        ? `★ YOU — ${car.def.zhName}`
+        ? `★ ${pFlagPrefix}${pNameSafe} — ${car.def.zhName}`
         : this.towerDisplay === "driver" && car.driver
           ? `${car.driver.flag} ${car.driver.name} <small style="color:#8ea3c9">(${this._shortCarLabel(car.def)})</small>`
           : car.def.zhName;
@@ -2318,8 +2348,12 @@ class PixelTurismoApp {
       const car = standings[idx];
       const rank = idx + 1;
       const isPlayer = car.isPlayer;
+      const pFlagPrefix = this.playerFlag ? `${this.playerFlag} ` : "";
+      const pNameSafe = escapeHtml(this.playerName || "YOU");
       const label = isPlayer
-        ? `YOU · ${this._shortCarLabel(car.def)}`
+        ? this.towerDisplay === "driver"
+          ? `${pFlagPrefix}${pNameSafe}`
+          : `${pNameSafe} · ${this._shortCarLabel(car.def)}`
         : this.towerDisplay === "driver" && car.driver
           ? `${car.driver.flag} ${car.driver.name}`
           : this._shortCarLabel(car.def);

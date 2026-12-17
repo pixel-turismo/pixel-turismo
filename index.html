@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=15" />
+  <link rel="stylesheet" href="style.css?v=16" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -212,6 +212,28 @@
           <div class="settings-group">
             <div class="settings-group-title">🏁 賽道輔助與賽事介面 (GT7 風格)</div>
             <div class="setting-row">
+              <label>玩家名稱 Player Name</label>
+              <input type="text" id="set-player-name" maxlength="14" placeholder="YOU" />
+            </div>
+            <div class="setting-row">
+              <label>國家／國旗 Player Flag</label>
+              <select id="set-player-flag">
+                <option value="🇭🇰" selected>🇭🇰 香港 (HKG)</option>
+                <option value="">🌐 無國旗 (None)</option>
+                <option value="🇯🇵">🇯🇵 日本 (JPN)</option>
+                <option value="🇹🇼">🇹🇼 台灣 (TWN)</option>
+                <option value="🇬🇧">🇬🇧 英國 (GBR)</option>
+                <option value="🇺🇸">🇺🇸 美國 (USA)</option>
+                <option value="🇩🇪">🇩🇪 德國 (DEU)</option>
+                <option value="🇮🇹">🇮🇹 意大利 (ITA)</option>
+                <option value="🇫🇷">🇫🇷 法國 (FRA)</option>
+                <option value="🇦🇺">🇦🇺 澳洲 (AUS)</option>
+                <option value="🇨🇦">🇨🇦 加拿大 (CAN)</option>
+                <option value="🇰🇷">🇰🇷 韓國 (KOR)</option>
+                <option value="🇸🇬">🇸🇬 新加坡 (SGP)</option>
+              </select>
+            </div>
+            <div class="setting-row">
               <label>賽道行車線與煞車區 Racing Line</label>
               <select id="set-assist-line">
                 <option value="both" selected>全開：最佳行車線 + 煞車區</option>
@@ -402,6 +424,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=20"></script>
+  <script type="module" src="src/main.js?v=21"></script>
 </body>
 </html>
