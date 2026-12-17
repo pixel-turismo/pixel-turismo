@@ -24,7 +24,7 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=25";
+} from "./physics.js?v=26";
 import { RetroAudio } from "./audio.js?v=25";
 import { DualSenseController } from "./dualsense.js?v=25";
 import { IdleGuard } from "./idleGuard.js";
@@ -1910,7 +1910,7 @@ class PixelTurismoApp {
         }
         ai.driver = drivers[slot] || null;
         ai.aiTier = this.aiTier || "PRO";
-        ai.aiSkill = this.aiDifficulty + (this.aiCount - 1 - slot) * 0.008;
+        ai.aiSkill = this.aiDifficulty + (this.aiCount - 1 - slot) * 0.005;
         ai.placeOnGrid(this.trackInstance.spline, slot, totalGrid, trackDef);
         this.cars.push(ai);
       });
