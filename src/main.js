@@ -8,7 +8,7 @@ import {
   defaultUpgrades,
   getTunedCarStats,
   getUpgradeCost,
-} from "./cars.js?v=18";
+} from "./cars.js?v=19";
 import {
   CarEntity,
   computeAIInput,

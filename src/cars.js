@@ -1155,10 +1155,14 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   body.addBox(0, 0.32, hz - 0.01, bodyWidth * 0.58, 0.18, 0.06, [0.06, 0.07, 0.09]);
   if (!isAE86) {
     const splitterCol = carDef.id === "r35_nismo" ? accent : carbon;
-    body.addBox(0, 0.19, hz + 0.03, bodyWidth * 0.98, 0.05, 0.24, splitterCol);
-    // Side skirts along lower rocker
-    body.addBox(-hw - 0.005, 0.21, 0, 0.05, 0.07, bodyLen * 0.62, splitterCol);
-    body.addBox(hw + 0.005, 0.21, 0, 0.05, 0.07, bodyLen * 0.62, splitterCol);
+    body.addBox(0, 0.19, hz + 0.03, bodyWidth * 0.94, 0.05, 0.24, splitterCol);
+    // Side skirts strictly between rear and front wheel arches (never extending into front/rear wheels)
+    const skirtZ0 = zR + wheelRadius + 0.04;
+    const skirtZ1 = zF - wheelRadius - 0.04;
+    const skirtLen = Math.max(0.4, skirtZ1 - skirtZ0);
+    const skirtCenterZ = (skirtZ0 + skirtZ1) * 0.5;
+    body.addBox(-hw - 0.004, 0.21, skirtCenterZ, 0.05, 0.07, skirtLen, splitterCol);
+    body.addBox(hw + 0.004, 0.21, skirtCenterZ, 0.05, 0.07, skirtLen, splitterCol);
   }
   body.addBox(0, 0.23, -hz - 0.01, bodyWidth * 0.68, 0.14, 0.1, carbon);
   // Diffuser vertical strakes on high-aero GT / Supercars / Le Mans
@@ -1266,16 +1270,37 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(0, roofY1 + 0.02, -1.35, 0.06, 0.36, 0.95, accent);
   }
 
-  // Racing Stripes (Viper GTS / Ford GT40)
+  // Racing Stripes (Viper GTS / Ford GT40 — flush on rear deck, roof, and front hood within nose bounds)
   if (carDef.racingStripes) {
     const sc = hexToRgb(carDef.racingStripes);
+    const hoodEndZ = hz - 0.16;
     if (carDef.id === "viper_gts") {
-      body.addBox(-0.2, 0.28 + bodyHeight, 0.4, 0.18, 0.04, bodyLen * 0.88, sc);
-      body.addBox(0.2, 0.28 + bodyHeight, 0.4, 0.18, 0.04, bodyLen * 0.88, sc);
-      body.addBox(-0.2, roofY1 + 0.01, -0.68, 0.18, 0.03, 0.85, sc);
-      body.addBox(0.2, roofY1 + 0.01, -0.68, 0.18, 0.03, 0.85, sc);
+      const rearDeckZ0 = -hz + 0.10;
+      const rearDeckZ1 = cabinZ0 + 0.04;
+      const cowlZ0 = cabinZ1 - 0.02;
+      const cowlZ1 = 0.55;
+      const hoodLen = Math.max(0.2, hoodEndZ - cowlZ1);
+      const hoodCz = (cowlZ1 + hoodEndZ) * 0.5;
+      const roofStripeZ0 = cabinZ0 + 0.36;
+      const roofStripeZ1 = cabinZ1 - 0.43;
+      for (const sx of [-0.2, 0.2]) {
+        // Rear deck stripes
+        body.addBox(sx, 0.26 + bodyHeight + 0.006, (rearDeckZ0 + rearDeckZ1) * 0.5, 0.18, 0.024, rearDeckZ1 - rearDeckZ0, sc);
+        // Roof stripes
+        body.addBox(sx, roofY1 + 0.006, (roofStripeZ0 + roofStripeZ1) * 0.5, 0.18, 0.024, roofStripeZ1 - roofStripeZ0, sc);
+        // Cowl & sloped front hood stripes (strictly inside hood bounds)
+        body.addBox(sx, 0.26 + bodyHeight + 0.006, (cowlZ0 + cowlZ1) * 0.5, 0.18, 0.024, cowlZ1 - cowlZ0, sc);
+        body.addBox(sx, 0.26 + noseHeight + 0.006, hoodCz, 0.18, 0.024, hoodLen, sc);
+      }
     } else {
-      body.addBox(0, 0.28 + bodyHeight, 0, 0.42, 0.04, bodyLen * 0.94, sc);
+      const rearDeckZ0 = -hz + 0.10;
+      const rearDeckZ1 = cabinZ0 + 0.04;
+      const roofStripeZ0 = cabinZ0 + 0.36;
+      const roofStripeZ1 = cabinZ1 - 0.43;
+      const hoodStartZ = Math.max(0.55, cabinZ1 - 0.02);
+      body.addBox(0, 0.26 + bodyHeight + 0.006, (rearDeckZ0 + rearDeckZ1) * 0.5, 0.42, 0.024, rearDeckZ1 - rearDeckZ0, sc);
+      body.addBox(0, roofY1 + 0.006, (roofStripeZ0 + roofStripeZ1) * 0.5, 0.42, 0.024, roofStripeZ1 - roofStripeZ0, sc);
+      body.addBox(0, 0.26 + noseHeight + 0.006, (hoodStartZ + hoodEndZ) * 0.5, 0.42, 0.024, hoodEndZ - hoodStartZ, sc);
     }
   }
 
