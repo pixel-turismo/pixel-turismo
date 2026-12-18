@@ -1027,6 +1027,7 @@ export const CAR_DEFS = [
       { name: "Classic Red", hex: "#d62229", rim: "#cfd5de" },
       { name: "Mariner Blue", hex: "#1b68cc", rim: "#cfd5de" },
       { name: "Crystal White", hex: "#f0f2f5", rim: "#cfd5de" },
+      { name: "Sakura Pink", hex: "#f472b6", accent: "#1c1f26", rim: "#e2e6ee" },
     ],
     physics: {
       accel: 15.2,

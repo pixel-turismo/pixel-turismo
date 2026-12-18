@@ -16,7 +16,7 @@ import {
   isF1Car,
   normalizeCarUpgrades,
   pickRandomDrivers,
-} from "./cars.js?v=24";
+} from "./cars.js?v=25";
 import {
   CarEntity,
   computeAIInput,
