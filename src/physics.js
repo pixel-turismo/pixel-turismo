@@ -230,7 +230,8 @@ export class CarEntity {
     this.gridSide = side;
     const tier = this.aiTier || (this.aiSkill >= 1.07 ? "GT_LEGEND" : this.aiSkill >= 0.99 ? "PRO" : "AMATEUR");
     if (!this.isPlayer) {
-      if (tier === "GT_LEGEND") this.launchReactionTimer = 0.02 + Math.random() * 0.07;
+      if (tier === "SENNA") this.launchReactionTimer = 0.01 + Math.random() * 0.025;
+      else if (tier === "GT_LEGEND") this.launchReactionTimer = 0.02 + Math.random() * 0.07;
       else if (tier === "PRO") this.launchReactionTimer = 0.08 + Math.random() * 0.11;
       else this.launchReactionTimer = 0.16 + Math.random() * 0.14;
     } else {
@@ -353,16 +354,19 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
   }
 
   const speedNorm = Math.min(1, Math.abs(vFwd) / 75);
-  const maxSteer = 0.62 - speedNorm * 0.34;
-  car.steerAngle += ((steerIn * maxSteer) - car.steerAngle) * Math.min(1, dt * (car.isPlayer ? 6.5 : 8.5) * (phys.steerResponse || 1));
+  // Extra slow-speed hairpin steering lock below 18 m/s so F1 cars rotate cleanly around 180-deg Melco Hairpin
+  const slowHairpinLock = Math.abs(vFwd) < 18 ? (1.0 - Math.abs(vFwd) / 18) * 0.11 : 0;
+  const maxSteer = 0.62 - speedNorm * 0.34 + slowHairpinLock;
+  car.steerAngle += ((steerIn * maxSteer) - car.steerAngle) * Math.min(1, dt * (car.isPlayer ? 6.5 : 8.8) * (phys.steerResponse || 1));
 
-  const isLegendAI = !car.isPlayer && car.aiTier === "GT_LEGEND";
+  const isSennaAI = !car.isPlayer && car.aiTier === "SENNA";
+  const isLegendAI = !car.isPlayer && (car.aiTier === "GT_LEGEND" || isSennaAI);
   const catchup = !car.isPlayer && car.aiCatchupBoost > 0 ? car.aiCatchupBoost : 0;
   const topSpeed =
     phys.topSpeedMs *
     (car.aeroMode === "X" ? 1.07 : 1.0) *
     (car.momActive ? 1.06 : 1.0) *
-    (1 + car.slipstreamActive * (isLegendAI ? 0.08 : 0.062) + catchup * 0.58);
+    (1 + car.slipstreamActive * (isSennaAI ? 0.095 : isLegendAI ? 0.08 : 0.062) + catchup * 0.58);
   const baseAeroDrag = phys.aeroDragCoeff || 0.00016;
   const aeroDrag = baseAeroDrag * dragMult * (1 + phys.downforce * 0.08);
   const rollingRes = car.onGravel ? 7.5 : car.offRoad ? 4.6 : 0.012;
@@ -397,10 +401,10 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
     car.def.weightKg && car.def.weightKg < 720
       ? Math.min(0.09, (720 - car.def.weightKg) * 0.00046)
       : 0;
-  // GT LEGEND AI runs an ace qualifying setup (soft slicks & optimal corner-exit drive)
-  const legendDriveMult = isLegendAI ? 1.072 : 1.0;
-  const legendGripMult = isLegendAI ? 1.11 : 1.0;
-  const legendBrakeMult = isLegendAI ? 1.08 : 1.0;
+  // GT LEGEND & SENNA AI run ace qualifying setups (SENNA is the undisputed King of Macau & Street Circuits)
+  const legendDriveMult = isSennaAI ? 1.115 : isLegendAI ? 1.072 : 1.0;
+  const legendGripMult = isSennaAI ? 1.165 : isLegendAI ? 1.11 : 1.0;
+  const legendBrakeMult = isSennaAI ? 1.125 : isLegendAI ? 1.08 : 1.0;
 
   let accelForce = 0;
   if (throttle > 0 && !isShifting) {
@@ -566,7 +570,7 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
 
   if (Math.abs(nextFwd) > 2.5) {
     const cornerLoad = Math.min(2.6, reqLatAccel / 12);
-    const scrubScale = isLegendAI ? 0.84 : 1.0;
+    const scrubScale = isSennaAI ? 0.78 : isLegendAI ? 0.84 : 1.0;
     const steerScrub = Math.sin(Math.abs(car.steerAngle)) * cornerLoad * (canDrift ? 4.2 : 7.5 + totalGrip * 3.2) * scrubScale;
     const inducedAeroDrag = (phys.downforce + extraDownforce) * Math.abs(car.steerAngle) * Math.abs(nextFwd) * 0.14;
     const slipDragMult = canDrift ? 0.52 : scrubScale;
@@ -783,10 +787,14 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
   const tier =
     car.aiTier ||
     (car.aiSkill >= 1.07 ? "GT_LEGEND" : car.aiSkill >= 0.99 ? "PRO" : "AMATEUR");
+  const isSennaTier = tier === "SENNA";
+  const isEliteTier = tier === "GT_LEGEND" || isSennaTier;
   // Tight slot-by-slot micro-variation keeps packs competitive without backmarkers falling 7s/lap behind
-  const slotSpread = Math.max(-0.012, Math.min(0.012, (car.aiSkill - (tier === "GT_LEGEND" ? 1.10 : tier === "PRO" ? 1.03 : 0.96)) * 0.22));
+  const slotSpread = isSennaTier
+    ? 0
+    : Math.max(-0.012, Math.min(0.012, (car.aiSkill - (tier === "GT_LEGEND" ? 1.10 : tier === "PRO" ? 1.03 : 0.96)) * 0.22));
 
-  // Physics-grounded grip utilization (strictly 86%–96.5% of true tire limit; never > 100%)
+  // Physics-grounded grip utilization (strictly 86.5%–98.0% of true tire limit; never > 100%)
   let throttleCap = 0.925;
   let brakeMult = 0.80;
   let cornerMult = 0.865;
@@ -797,7 +805,17 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
   let rampBase = 5.0;
   let rampVel = 0.11;
 
-  if (tier === "PRO") {
+  if (isSennaTier) {
+    throttleCap = 1.0;
+    brakeMult = 0.968;
+    cornerMult = 0.980;
+    apexWeight = 0.98;
+    huntSlipstream = true;
+    steerMult = 1.22;
+    avoidDist = 7.0;
+    rampBase = 1.75;
+    rampVel = 0.038;
+  } else if (tier === "PRO") {
     throttleCap = 0.985;
     brakeMult = 0.895 + slotSpread * 0.4;
     cornerMult = 0.928 + slotSpread * 0.4;
@@ -823,20 +841,21 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
     cornerMult = 0.865 + slotSpread * 0.4;
   }
 
-  // Subtle positive-only catch-up when trailing behind the player (>1.35s); ZERO negative rubber-banding when leading!
+  // Subtle positive-only catch-up when trailing behind the player; ZERO negative rubber-banding when leading!
   const playerCar = allCars ? allCars.find((c) => c.isPlayer) : null;
   if (!car.isPlayer && playerCar && raceTime > 3.0) {
     const distBehindPlayer = playerCar.totalDistance - car.totalDistance;
     if (distBehindPlayer > 0) {
       const refSpeed = Math.max(24, Math.abs(playerCar.speed) || 45);
       const gapSec = distBehindPlayer / refSpeed;
-      if (gapSec > 1.35) {
-        const ramp = Math.min(1, (gapSec - 1.35) / 3.2);
-        const maxBonus = tier === "GT_LEGEND" ? 0.075 : tier === "PRO" ? 0.050 : 0.030;
+      const startGap = isSennaTier ? 0.90 : 1.35;
+      if (gapSec > startGap) {
+        const ramp = Math.min(1, (gapSec - startGap) / (isSennaTier ? 2.4 : 3.2));
+        const maxBonus = isSennaTier ? 0.095 : tier === "GT_LEGEND" ? 0.075 : tier === "PRO" ? 0.050 : 0.030;
         const targetCatchup = ramp * maxBonus;
-        car.aiCatchupBoost += (targetCatchup - (car.aiCatchupBoost || 0)) * Math.min(1, dt * 3.0);
+        car.aiCatchupBoost += (targetCatchup - (car.aiCatchupBoost || 0)) * Math.min(1, dt * 3.5);
       } else {
-        car.aiCatchupBoost = Math.max(0, (car.aiCatchupBoost || 0) - dt * 0.06);
+        car.aiCatchupBoost = Math.max(0, (car.aiCatchupBoost || 0) - dt * 0.07);
       }
     } else {
       car.aiCatchupBoost = 0;
@@ -850,22 +869,24 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
   const latSelf = Vec3.dot(Vec3.sub(car.pos, sampleNow.pos), sampleNow.right);
   const edgeRatio = Math.abs(latSelf) / Math.max(3.5, hwNow);
   const barRoom = Math.max(0.28, Math.min(1.0, ((track.def.barrierOffset ?? 4.5) - 0.75) / 2.0));
-  const effApexW = tier === "GT_LEGEND" ? apexWeight * Math.max(0.42, barRoom) : apexWeight * barRoom;
+  const effApexW = isEliteTier ? apexWeight * Math.max(isSennaTier ? 0.52 : 0.42, barRoom) : apexWeight * barRoom;
 
   // Detect corner exit (past apex, curvature ahead opening up) so AI gets back to full power cleanly
   const cvNowAbs = Math.abs(sampleNow.curvature);
   const cvExitAbs = Math.abs(spline.sampleAtS(car.trackS + 16).curvature);
-  const isOpeningExit = cvNowAbs > 0.008 && cvExitAbs < cvNowAbs * (tier === "GT_LEGEND" ? 0.80 : 0.74) && edgeRatio < 0.76;
+  const isOpeningExit = cvNowAbs > 0.008 && cvExitAbs < cvNowAbs * (isSennaTier ? 0.84 : isEliteTier ? 0.80 : 0.74) && edgeRatio < 0.76;
 
-  // Match lightweight-chassis & GT LEGEND ace setup bonuses from stepCarPhysics
+  // Match lightweight-chassis & GT LEGEND / SENNA setup bonuses from stepCarPhysics
   const lightChassisBonus =
     car.def.weightKg && car.def.weightKg < 720
       ? Math.min(0.09, (720 - car.def.weightKg) * 0.00046)
       : 0;
-  const effGripBase = phys.grip * (1 + lightChassisBonus) * (tier === "GT_LEGEND" ? 1.11 : 1.0);
+  const tierGripSetup = isSennaTier ? 1.165 : tier === "GT_LEGEND" ? 1.11 : 1.0;
+  const tierBrakeSetup = isSennaTier ? 1.125 : tier === "GT_LEGEND" ? 1.08 : 1.0;
+  const effGripBase = phys.grip * (1 + lightChassisBonus) * tierGripSetup;
   const curSpd = Math.max(0, car.speed);
   const rampBuffer = rampBase + curSpd * rampVel;
-  let safeSpeed = phys.topSpeedMs * (tier === "GT_LEGEND" ? 1.06 : tier === "PRO" ? 1.01 : 0.94);
+  let safeSpeed = phys.topSpeedMs * (isSennaTier ? 1.08 : tier === "GT_LEGEND" ? 1.06 : tier === "PRO" ? 1.01 : 0.94);
   let immediateCurv = 0;
   let nearCurv = 0;
   let nearSignedCurv = 0;
@@ -906,15 +927,15 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
     const dynGrip = effGripBase + dynDownforce;
     const stabilityMargin = 1.0 - Math.max(0, (phys.oversteerBias || 0) - 0.16) * 0.22;
     const vGrip = Math.sqrt((16.2 * dynGrip) / cv) * stabilityMargin;
-    const vSteer = ((tier === "GT_LEGEND" ? 1.66 : 1.60) * (phys.turnInBias || 1.05)) / cv;
-    const hairpinMargin = cv > 0.060 ? 0.93 : 1.0;
+    const vSteer = ((isSennaTier ? 1.74 : isEliteTier ? 1.66 : 1.60) * (phys.turnInBias || 1.05)) / cv;
+    const hairpinMargin = cv > 0.115 ? 0.88 : cv > 0.060 ? 0.93 : 1.0;
     const cornerV = Math.min(vGrip, vSteer) * cornerMult * hairpinMargin;
 
     // Conservative actual braking decel (0.51 vs physical 0.56) -> dynamic brake distance (v^2 - v_corner^2) / (2 * a)
     const dragBrake = (estV * estV) * (phys.aeroDragCoeff || 0.00016) * 0.90;
     const effBrake = Math.max(
       11.0,
-      (phys.brakePower || 34) * 0.51 * (1 + lightChassisBonus) * (tier === "GT_LEGEND" ? 1.08 : 1.0) * brakeMult + dragBrake + 0.85
+      (phys.brakePower || 34) * 0.51 * (1 + lightChassisBonus) * tierBrakeSetup * brakeMult + dragBrake + 0.85
     );
     const effDist = Math.max(0, d - rampBuffer);
     const allowV = effDist <= 0 ? cornerV : Math.sqrt(cornerV * cornerV + 2 * effBrake * effDist);
@@ -924,11 +945,13 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
   // Strict safe lateral boundary inside asphalt edge (prevents grass/wall excursions on all maneuvers)
   const safeEdge = Math.max(1.8, hwNow - 1.35);
 
-  // Varied personal racing lines (breaks single-file train effect while staying inside safeEdge)
-  const personalBias = (car.aiLinePref || 0) * safeEdge * (nearCurv > 0.025 ? 0.28 : nearCurv > 0.008 ? 0.45 : 0.62);
-  let racingLineOffset = car.aiTargetOffset * barRoom * (nearCurv > 0.011 ? 0.0 : 0.45) + personalBias;
+  // Varied personal racing lines (SENNA stays 100% locked on the pure ideal Apex line with zero wander!)
+  const personalBias = isSennaTier
+    ? 0
+    : (car.aiLinePref || 0) * safeEdge * (nearCurv > 0.025 ? 0.28 : nearCurv > 0.008 ? 0.45 : 0.62);
+  let racingLineOffset = (isSennaTier ? 0 : car.aiTargetOffset * barRoom * (nearCurv > 0.011 ? 0.0 : 0.45)) + personalBias;
   if (effApexW > 0.08) {
-    const lateShift = ((car.aiApexLate || 0.5) - 0.5) * 0.16;
+    const lateShift = isSennaTier ? 0 : ((car.aiApexLate || 0.5) - 0.5) * 0.16;
     if (Math.abs(nearSignedCurv) > 0.045) {
       racingLineOffset = -Math.sign(nearSignedCurv) * hwNow * (0.25 + lateShift * 0.4) * effApexW + personalBias * 0.35;
     } else if (Math.abs(nearSignedCurv) > 0.0065) {
@@ -939,10 +962,10 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
   }
   racingLineOffset = Math.max(-safeEdge, Math.min(safeEdge, racingLineOffset));
 
-  // Tiered AI defending & smart boundary-aware overtaking (AMATEUR / PRO / GT_LEGEND)
-  const defendAggro = tier === "GT_LEGEND" ? 1.0 : tier === "PRO" ? 0.76 : 0.42;
-  const defendRange = tier === "GT_LEGEND" ? 34.0 : tier === "PRO" ? 20.0 : 14.0;
-  const overtakeRange = tier === "GT_LEGEND" ? 24.0 : tier === "PRO" ? 15.0 : 12.5;
+  // Tiered AI defending & smart boundary-aware overtaking (AMATEUR / PRO / GT_LEGEND / SENNA)
+  const defendAggro = isEliteTier ? 1.0 : tier === "PRO" ? 0.76 : 0.42;
+  const defendRange = isSennaTier ? 42.0 : tier === "GT_LEGEND" ? 34.0 : tier === "PRO" ? 20.0 : 14.0;
+  const overtakeRange = isSennaTier ? 28.0 : tier === "GT_LEGEND" ? 24.0 : tier === "PRO" ? 15.0 : 12.5;
   if (car.aiDefendLockTimer > 0) car.aiDefendLockTimer = Math.max(0, car.aiDefendLockTimer - dt);
   if (car.aiOvertakeTimer > 0) car.aiOvertakeTimer = Math.max(0, car.aiOvertakeTimer - dt);
 
@@ -996,7 +1019,7 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
       }
 
       // Detect slower / blocking car directly ahead for high-speed overtaking without queueing
-      const fasterThanAhead = other.speed < car.speed + (tier === "GT_LEGEND" ? 4.0 : tier === "PRO" ? 2.8 : 1.0);
+      const fasterThanAhead = other.speed < car.speed + (isSennaTier ? 5.2 : tier === "GT_LEGEND" ? 4.0 : tier === "PRO" ? 2.8 : 1.0);
       const checkDist = fasterThanAhead ? overtakeRange : avoidDist;
       if (dist < checkDist && fwdDot < checkDist && latGap < 2.95 && fwdDot < blockerAheadDist) {
         blockerAheadDist = fwdDot;
@@ -1008,7 +1031,7 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
     let boxedInBehind = false;
     if (blockerAhead) {
       const latB = blockerAhead.latOther;
-      const passGap = tier === "GT_LEGEND" ? 2.45 : 2.75;
+      const passGap = isSennaTier ? 2.38 : tier === "GT_LEGEND" ? 2.45 : 2.75;
       const leftLane = latB - passGap;
       const rightLane = latB + passGap;
       const leftRoom = leftLane >= -safeEdge;
@@ -1035,7 +1058,7 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
         }
       }
       car.aiOvertakeOffset = Math.max(-safeEdge, Math.min(safeEdge, chosenLane));
-      car.aiOvertakeTimer = tier === "GT_LEGEND" ? 0.85 : 1.1;
+      car.aiOvertakeTimer = isSennaTier ? 0.75 : tier === "GT_LEGEND" ? 0.85 : 1.1;
       laneOffset = car.aiOvertakeOffset;
       overtaking = true;
     } else if (car.aiOvertakeTimer > 0) {
@@ -1047,7 +1070,7 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
     if (!overtaking && sideBySideThreat) {
       const rivalSide = sideBySideThreat.latOther >= latSelf ? 1 : -1;
       // GT LEGEND squeezes tight (2.45m); PRO holds firm (2.75m); AMATEUR leaves extra margin (3.1m)
-      const minSep = tier === "GT_LEGEND" ? 2.45 : tier === "PRO" ? 2.75 : 3.10;
+      const minSep = isSennaTier ? 2.38 : tier === "GT_LEGEND" ? 2.45 : tier === "PRO" ? 2.75 : 3.10;
       const squeezeTarget = sideBySideThreat.latOther - rivalSide * minSep;
       laneOffset = Math.max(-safeEdge, Math.min(safeEdge, squeezeTarget));
       defending = true;
@@ -1093,16 +1116,16 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
         // Single-car inside apex protection
         const cornerSign = Math.abs(nearSignedCurv) > 0.006 ? nearSignedCurv : leadSignedCurv;
         const insideSign = -Math.sign(cornerSign);
-        const insideDepth = (tier === "GT_LEGEND" ? 0.60 : tier === "PRO" ? 0.42 : 0.28) * (tier === "GT_LEGEND" ? Math.max(0.65, barRoom) : barRoom);
+        const insideDepth = (isSennaTier ? 0.66 : tier === "GT_LEGEND" ? 0.60 : tier === "PRO" ? 0.42 : 0.28) * (isEliteTier ? Math.max(0.66, barRoom) : barRoom);
         const defendTarget = Math.max(-safeEdge, Math.min(safeEdge, insideSign * hwNow * insideDepth));
         laneOffset = laneOffset * (1 - defendAggro) + defendTarget * defendAggro;
         defending = true;
-      } else if (!multiBlocked && (tier === "GT_LEGEND" || (tier === "PRO" && closestBehindDist < 12.0))) {
-        // Single clean defensive block on straight to break slipstream (locked for 1.4s -> no zig-zagging!)
+      } else if (!multiBlocked && (isEliteTier || (tier === "PRO" && closestBehindDist < 12.0))) {
+        // Single clean defensive block on straight to break slipstream (locked for 1.3s -> no zig-zagging!)
         if (car.aiDefendLockTimer <= 0) {
-          const blockTarget = Math.max(-safeEdge * 0.62, Math.min(safeEdge * 0.62, closestBehind.latOther));
-          car.aiDefendOffset = latSelf + (blockTarget - latSelf) * (tier === "GT_LEGEND" ? 0.85 : 0.55);
-          car.aiDefendLockTimer = tier === "GT_LEGEND" ? 1.4 : 1.8;
+          const blockTarget = Math.max(-safeEdge * 0.64, Math.min(safeEdge * 0.64, closestBehind.latOther));
+          car.aiDefendOffset = latSelf + (blockTarget - latSelf) * (isSennaTier ? 0.92 : tier === "GT_LEGEND" ? 0.85 : 0.55);
+          car.aiDefendLockTimer = isSennaTier ? 1.25 : tier === "GT_LEGEND" ? 1.4 : 1.8;
         }
         laneOffset = Math.max(-safeEdge, Math.min(safeEdge, car.aiDefendOffset));
         defending = true;
@@ -1133,19 +1156,23 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
 
   // Smoothly slew lateral target so overtaking/defending never causes violent steering scrub on straights
   const laneSlewRate =
-    tier === "GT_LEGEND"
-      ? (overtaking ? 6.2 : defending ? 5.4 : 4.2)
-      : (overtaking ? 4.8 : defending ? 4.2 : 3.4);
+    isSennaTier
+      ? (overtaking ? 6.8 : defending ? 6.0 : 4.8)
+      : tier === "GT_LEGEND"
+        ? (overtaking ? 6.2 : defending ? 5.4 : 4.2)
+        : (overtaking ? 4.8 : defending ? 4.2 : 3.4);
   car.aiSmoothLane += (laneOffset - (car.aiSmoothLane || 0)) * Math.min(1, dt * laneSlewRate);
 
   const lookDist =
-    immediateCurv > 0.045
-      ? 4.8 + curSpd * 0.08
-      : immediateCurv > 0.024
-        ? 6.0 + curSpd * 0.10
-        : nearCurv > 0.013
-          ? 9.0 + curSpd * 0.15
-          : 14.5 + curSpd * 0.23;
+    immediateCurv > 0.095
+      ? 3.8 + curSpd * 0.065
+      : immediateCurv > 0.045
+        ? 4.8 + curSpd * 0.08
+        : immediateCurv > 0.024
+          ? 6.0 + curSpd * 0.10
+          : nearCurv > 0.013
+            ? 9.0 + curSpd * 0.15
+            : 14.5 + curSpd * 0.23;
   const targetSample = spline.sampleAtS(car.trackS + lookDist);
   const targetSafeEdge = Math.max(1.8, (targetSample.w || 14) * 0.5 - 1.35);
   const clampedOffset = Math.max(-targetSafeEdge, Math.min(targetSafeEdge, car.aiSmoothLane));

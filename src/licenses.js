@@ -209,7 +209,11 @@ export function hasPassedTier(licenses, tierId) {
   });
 }
 
-export function isTrackUnlocked(trackDef, licenses) {
+export function isTrackUnlocked(trackDef, licenses, unlockedTracks = null) {
+  if (!trackDef) return false;
+  if (trackDef.unlockSpecial === "senna_duel") {
+    return !!(unlockedTracks && unlockedTracks.macau);
+  }
   if (!trackDef.unlockLicense) return true;
   return hasPassedTier(licenses, trackDef.unlockLicense);
 }

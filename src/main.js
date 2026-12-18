@@ -1,6 +1,6 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=19";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=15";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=20";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=16";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,
@@ -24,7 +24,7 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=28";
+} from "./physics.js?v=29";
 import { RetroAudio } from "./audio.js?v=25";
 import { DualSenseController } from "./dualsense.js?v=25";
 import { IdleGuard } from "./idleGuard.js";
@@ -38,7 +38,7 @@ import {
   hasPassedTier,
   isTrackUnlocked,
   resolveLicenseTestGeometry,
-} from "./licenses.js?v=17";
+} from "./licenses.js?v=18";
 import {
   MISSIONS,
   MISSION_CHAPTERS,
@@ -112,6 +112,8 @@ function defaultSave() {
     version: 1,
     credits: 15000,
     unlockedCars: CAR_DEFS.filter((c) => c.price === 0).map((c) => c.id),
+    unlockedTracks: { macau: false },
+    sennaDuelCleared: false,
     upgrades: {},
     licenses,
     missions,
@@ -137,7 +139,7 @@ function defaultSave() {
   };
 }
 
-function normalizeSave(raw) {
+export function normalizeSave(raw) {
   const base = defaultSave();
   if (!raw || typeof raw !== "object") return base;
 
@@ -145,6 +147,11 @@ function normalizeSave(raw) {
   const unlocked = Array.isArray(raw.unlockedCars)
     ? Array.from(new Set([...starterIds, ...raw.unlockedCars.filter((id) => CAR_DEFS.some((c) => c.id === id))]))
     : starterIds;
+
+  const macauUnlocked = Boolean(raw.unlockedTracks?.macau || raw.sennaDuelCleared);
+  const unlockedTracks = {
+    macau: macauUnlocked,
+  };
 
   const upgrades = {};
   if (raw.upgrades && typeof raw.upgrades === "object") {
@@ -177,6 +184,8 @@ function normalizeSave(raw) {
     version: 1,
     credits: typeof raw.credits === "number" && isFinite(raw.credits) ? Math.max(0, Math.floor(raw.credits)) : base.credits,
     unlockedCars: unlocked,
+    unlockedTracks,
+    sennaDuelCleared: macauUnlocked,
     upgrades,
     licenses,
     missions,
@@ -217,12 +226,12 @@ function writeSave(save) {
   } catch (_) {}
 }
 
-function encodeSaveCode(save) {
+export function encodeSaveCode(save) {
   const json = JSON.stringify(save);
   return btoa(unescape(encodeURIComponent(json)));
 }
 
-function decodeSaveCode(code) {
+export function decodeSaveCode(code) {
   const clean = (code || "").trim();
   if (!clean) throw new Error("存檔碼為空");
   const json = decodeURIComponent(escape(atob(clean)));
@@ -642,6 +651,10 @@ class PixelTurismoApp {
     else if (name === "MISSION_BRIEFING") {
       document.getElementById("screen-missions").classList.add("active");
       document.getElementById("screen-mission-briefing").classList.add("active");
+    } else if (name === "SENNA_BRIEFING") {
+      const bgId = this._sennaReturnState === "MISSIONS" ? "screen-missions" : "screen-title";
+      document.getElementById(bgId)?.classList.add("active");
+      document.getElementById("screen-senna-briefing")?.classList.add("active");
     } else if (name === "TUNE_CONFIRM") {
       document.getElementById("screen-garage").classList.add("active");
       document.getElementById("screen-tune-confirm").classList.add("active");
@@ -691,11 +704,12 @@ class PixelTurismoApp {
     if (!box) return;
     const earnedLic = Object.values(this.save.licenses || {}).filter((r) => r && r.medal !== "none").length;
     const mStats = getTotalMissionStats(this.save.missions);
+    const unlockedTrackCount = TRACK_DEFS.filter((t) => isTrackUnlocked(t, this.save.licenses, this.save.unlockedTracks)).length;
     box.innerHTML = `
       <div class="save-stat-card"><label>目前積分 CREDITS</label><b>${this.save.credits.toLocaleString()} Cr</b></div>
       <div class="save-stat-card"><label>已解鎖車輛 GARAGE</label><b>${this.save.unlockedCars.length} / ${CAR_DEFS.length}</b></div>
-      <div class="save-stat-card"><label>執照獎盃 LICENSES</label><b>${earnedLic} / ${LICENSE_TESTS.length}</b></div>
-      <div class="save-stat-card"><label>任務通關 MISSIONS</label><b>${mStats.cleared} / ${mStats.total}</b></div>
+      <div class="save-stat-card"><label>已解鎖賽道 TRACKS</label><b>${unlockedTrackCount} / ${TRACK_DEFS.length}</b></div>
+      <div class="save-stat-card"><label>執照 / 任務進度</label><b>${earnedLic}/${LICENSE_TESTS.length} · ${mStats.cleared}/${mStats.total}</b></div>
     `;
   }
 
@@ -725,8 +739,38 @@ class PixelTurismoApp {
       unlockAudio();
       this.state = "MISSIONS";
       this._populateMissions();
+      this._syncSennaDuelUI();
       this._showScreen("MISSIONS");
     };
+
+    const btnSennaTitle = document.getElementById("btn-senna-duel");
+    if (btnSennaTitle) {
+      btnSennaTitle.onclick = () => {
+        unlockAudio();
+        this._openSennaBriefing("TITLE");
+      };
+    }
+    const btnSennaMissions = document.getElementById("btn-missions-senna");
+    if (btnSennaMissions) {
+      btnSennaMissions.onclick = () => {
+        unlockAudio();
+        this._openSennaBriefing("MISSIONS");
+      };
+    }
+    const btnSennaBack = document.getElementById("btn-senna-brief-back");
+    if (btnSennaBack) {
+      btnSennaBack.onclick = () => {
+        this.state = this._sennaReturnState === "MISSIONS" ? "MISSIONS" : "TITLE";
+        this._showScreen(this.state);
+      };
+    }
+    const btnSennaLaunch = document.getElementById("btn-senna-launch");
+    if (btnSennaLaunch) {
+      btnSennaLaunch.onclick = () => {
+        this._startSennaDuel();
+      };
+    }
+    this._syncSennaDuelUI();
 
     document.getElementById("btn-missions-back").onclick = () => {
       this.state = "TITLE";
@@ -859,6 +903,7 @@ class PixelTurismoApp {
         this._populateTracks();
         this._populateLicenseCenter();
         this._populateMissions();
+        this._syncSennaDuelUI();
         this._syncTouchVisibility();
         this._renderSaveSummary();
         msg.style.color = "#69f0ae";
@@ -889,6 +934,8 @@ class PixelTurismoApp {
       this._populateGarage();
       this._populateTracks();
       this._populateLicenseCenter();
+      this._populateMissions();
+      this._syncSennaDuelUI();
       this._syncTouchVisibility();
       this._renderSaveSummary();
       document.getElementById("save-code-input").value = "";
@@ -1048,7 +1095,7 @@ class PixelTurismoApp {
 
     document.getElementById("btn-launch-race").onclick = () => {
       const tr = TRACK_DEFS[this.selectedTrackIdx];
-      if (!isTrackUnlocked(tr, this.save.licenses)) {
+      if (!isTrackUnlocked(tr, this.save.licenses, this.save.unlockedTracks)) {
         this.audio.playBeep(210, 0.2);
         return;
       }
@@ -1061,6 +1108,8 @@ class PixelTurismoApp {
         this._startMission(this.activeMission.id);
       } else if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
         this._startLicenseTest(this.activeLicenseTest.id);
+      } else if (this.raceMode === "SENNA_DUEL") {
+        this._startSennaDuel();
       } else {
         this._resetPlayerToTrack();
       }
@@ -1089,6 +1138,8 @@ class PixelTurismoApp {
         this._startMission(this.activeMission.id);
       } else if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
         this._startLicenseTest(this.activeLicenseTest.id);
+      } else if (this.raceMode === "SENNA_DUEL") {
+        this._startSennaDuel();
       } else {
         this._startRace();
       }
@@ -1099,7 +1150,14 @@ class PixelTurismoApp {
       if (this.raceMode === "MISSION") {
         this.state = "MISSIONS";
         this._populateMissions();
+        this._syncSennaDuelUI();
         this._showScreen("MISSIONS");
+      } else if (this.raceMode === "SENNA_DUEL") {
+        const dest = this._sennaReturnState === "MISSIONS" ? "MISSIONS" : "TITLE";
+        this.state = dest;
+        if (dest === "MISSIONS") this._populateMissions();
+        this._syncSennaDuelUI();
+        this._showScreen(dest);
       } else if (this.raceMode === "LICENSE") {
         this.state = "LICENSE";
         this._populateLicenseCenter();
@@ -1111,14 +1169,25 @@ class PixelTurismoApp {
       }
     };
 
-    document.getElementById("btn-res-retry").onclick = () => this._startRace();
+    document.getElementById("btn-res-retry").onclick = () => {
+      if (this.raceMode === "SENNA_DUEL") this._startSennaDuel();
+      else this._startRace();
+    };
     document.getElementById("btn-skip-cinema").onclick = () => this._showResultsModal();
     document.getElementById("btn-res-tracks").onclick = () => {
+      if (this.raceMode === "SENNA_DUEL") {
+        this.raceMode = "GRAND_PRIX";
+        if (this.save.unlockedTracks?.macau) {
+          const macauIdx = TRACK_DEFS.findIndex((t) => t.id === "macau");
+          if (macauIdx >= 0) this.selectedTrackIdx = macauIdx;
+        }
+      }
       this.state = "TRACKS";
       this._populateTracks();
       this._showScreen("TRACKS");
     };
     document.getElementById("btn-res-garage").onclick = () => {
+      if (this.raceMode === "SENNA_DUEL") this.raceMode = "GRAND_PRIX";
       this.state = "GARAGE";
       this._showScreen("GARAGE");
     };
@@ -1289,6 +1358,8 @@ class PixelTurismoApp {
             if (!e.repeat) this._startMission(this.activeMission.id);
           } else if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
             if (!e.repeat) this._startLicenseTest(this.activeLicenseTest.id);
+          } else if (this.raceMode === "SENNA_DUEL") {
+            if (!e.repeat) this._startSennaDuel();
           } else {
             this._resetPlayerToTrack();
           }
@@ -1312,6 +1383,11 @@ class PixelTurismoApp {
         if (e.code === "Escape" && !e.repeat) {
           this.state = "MISSIONS";
           this._showScreen("MISSIONS");
+        }
+      } else if (this.state === "SENNA_BRIEFING") {
+        if (e.code === "Escape" && !e.repeat) {
+          this.state = this._sennaReturnState === "MISSIONS" ? "MISSIONS" : "TITLE";
+          this._showScreen(this.state);
         }
       } else if (this.state === "TUNE_CONFIRM") {
         if (e.code === "Escape" && !e.repeat) {
@@ -1644,6 +1720,10 @@ class PixelTurismoApp {
   }
 
   _populateTracks() {
+    const activeLapBtn = document.querySelector(".lap-btn.active");
+    if (activeLapBtn) {
+      this.lapCount = Number(activeLapBtn.dataset.laps) || 3;
+    }
     const car = CAR_DEFS[this.selectedCarIdx];
     const tuned = getTunedCarStats(car, this.save.upgrades[car.id]);
     document.getElementById("selected-car-pill").textContent = `🚗 ${car.zhName} · PP ${tuned.pp.toFixed(2)}`;
@@ -1656,8 +1736,10 @@ class PixelTurismoApp {
     document.getElementById("tt-unlimited-pill").classList.toggle("hidden", !isTT);
     if (!isTT) this._updatePrizePreview();
 
-    if (!isTrackUnlocked(TRACK_DEFS[this.selectedTrackIdx], this.save.licenses)) {
-      const firstUnlocked = TRACK_DEFS.findIndex((t) => isTrackUnlocked(t, this.save.licenses));
+    if (!isTrackUnlocked(TRACK_DEFS[this.selectedTrackIdx], this.save.licenses, this.save.unlockedTracks)) {
+      const firstUnlocked = TRACK_DEFS.findIndex((t) =>
+        isTrackUnlocked(t, this.save.licenses, this.save.unlockedTracks)
+      );
       this.selectedTrackIdx = firstUnlocked >= 0 ? firstUnlocked : 0;
     }
 
@@ -1665,7 +1747,7 @@ class PixelTurismoApp {
     wrap.innerHTML = "";
 
     TRACK_DEFS.forEach((tr, idx) => {
-      const unlocked = isTrackUnlocked(tr, this.save.licenses);
+      const unlocked = isTrackUnlocked(tr, this.save.licenses, this.save.unlockedTracks);
       const card = document.createElement("div");
       card.className =
         "track-card" +
@@ -1678,7 +1760,7 @@ class PixelTurismoApp {
       const bestTxt = best ? `BEST: ${formatTime(best.time)} (${bestDriverTag}${best.car})` : "BEST: --:--.---";
       const posTxt = bestPos ? ` · 🏆 P${bestPos}` : "";
       const unlockBadge = unlocked
-        ? `<div class="track-unlock-badge">✅ ${tr.unlockLabel}</div>`
+        ? `<div class="track-unlock-badge">✅ ${tr.unlockedLabel || tr.unlockLabel}</div>`
         : `<div class="track-lock-badge">🔒 ${tr.unlockLabel}</div>`;
       card.innerHTML = `
         <div class="track-svg-wrap">${svg}</div>
@@ -1867,6 +1949,10 @@ class PixelTurismoApp {
   }
 
   _startRace() {
+    const activeLapBtn = document.querySelector(".lap-btn.active");
+    if (activeLapBtn) {
+      this.lapCount = Number(activeLapBtn.dataset.laps) || 3;
+    }
     this.audio.stopMenuBGM();
     this.audio.startEngine();
     this.activeLicenseTest = null;
@@ -1949,6 +2035,131 @@ class PixelTurismoApp {
     }
     this.state = "RACING";
     this._showScreen("RACING");
+  }
+
+  _syncSennaDuelUI() {
+    const macauUnlocked = Boolean(this.save?.unlockedTracks?.macau);
+    const titleBtn = document.getElementById("btn-senna-duel");
+    if (titleBtn) {
+      titleBtn.textContent = macauUnlocked
+        ? "🇧🇷 LEGEND DUEL: VS SENNA / 澳門東望洋 (✅ 已解鎖)"
+        : "🇧🇷 LEGEND DUEL: VS SENNA / 澳門東望洋解鎖戰";
+    }
+    const missionStatus = document.getElementById("senna-duel-status");
+    if (missionStatus) {
+      missionStatus.textContent = macauUnlocked
+        ? "✅ 已擊敗傳奇車神 Senna ·【澳門 東望洋賽道】已永久解鎖（重賽奪冠可得 35,000 Cr）"
+        : "🔒 尚未通關 · 擊敗傳奇車神 Senna 即可永久解鎖【澳門 東望洋賽道】＋ 首通獎金 150,000 Cr";
+    }
+    const briefStatus = document.getElementById("senna-brief-status");
+    if (briefStatus) {
+      briefStatus.className = "lic-medal-pill" + (macauUnlocked ? " medal-gold" : "");
+      briefStatus.textContent = macauUnlocked ? "✅ 東望洋已解鎖" : "🔒 東望洋未解鎖";
+    }
+  }
+
+  _openSennaBriefing(fromState = "TITLE") {
+    this._sennaReturnState = fromState === "MISSIONS" ? "MISSIONS" : "TITLE";
+    const macauDef = TRACK_DEFS.find((t) => t.id === "macau");
+    const svgBox = document.getElementById("senna-brief-svg");
+    if (macauDef && svgBox) {
+      svgBox.innerHTML = this._buildTrackSVG(macauDef);
+    }
+    this._syncSennaDuelUI();
+    this.state = "SENNA_BRIEFING";
+    this._showScreen("SENNA_BRIEFING");
+  }
+
+  _startSennaDuel() {
+    const macauDef = TRACK_DEFS.find((t) => t.id === "macau") || TRACK_DEFS[TRACK_DEFS.length - 1];
+    const mp44Def = CAR_DEFS.find((c) => c.id === "mclaren_mp4_4") || CAR_DEFS[0];
+
+    this.audio.stopMenuBGM();
+    this.audio.startEngine();
+    this.raceMode = "SENNA_DUEL";
+    this.lapCount = 2;
+    this.activeLicenseTest = null;
+    this.licenseGeometry = null;
+    if (this.licenseGateMesh) {
+      this.licenseGateMesh.destroy();
+      this.licenseGateMesh = null;
+    }
+    if (this.missionGateMesh) {
+      this.missionGateMesh.destroy();
+      this.missionGateMesh = null;
+    }
+    this.activeMission = null;
+    this.missionGeometry = null;
+    this.missionRuntime = null;
+
+    if (this.trackInstance) {
+      if (this.trackInstance.destroy) this.trackInstance.destroy();
+      else this.trackInstance.mesh.destroy();
+    }
+    this.trackInstance = buildTrackInstance(this.renderer.gl, macauDef);
+
+    // Senna starts on Pole Position (P1) in factory McLaren MP4/4 #12 Classic Red & White
+    const sennaCar = new CarEntity(mp44Def, 0, false, 0);
+    sennaCar.isSenna = true;
+    sennaCar.tunedPhysics = null;
+    sennaCar.driver = { id: "br_senna", name: "Senna", flag: "🇧🇷", country: "BRA" };
+    sennaCar.aiTier = "SENNA";
+    sennaCar.aiSkill = 1.18;
+    sennaCar.placeOnGrid(this.trackInstance.spline, 0, 2, macauDef);
+
+    // Player gets free loan factory McLaren MP4/4 on P2
+    const playerColorIdx = mp44Def.colors && mp44Def.colors.length > 1 ? 1 : 0;
+    const playerCar = new CarEntity(mp44Def, playerColorIdx, true, 1);
+    playerCar.tunedPhysics = null;
+    playerCar.placeOnGrid(this.trackInstance.spline, 1, 2, macauDef);
+
+    this.cars = [sennaCar, playerCar];
+    this.playerCar = playerCar;
+    this.particles = [];
+    document.getElementById("hud-pos-total").textContent = "/2";
+
+    this.countdownTimer = 3.2;
+    this.raceStarted = false;
+    this.raceTime = 0;
+    this.bannerTimer = 0;
+    this._lastLightCount = 0;
+
+    const fwd = [Math.sin(playerCar.heading), 0, Math.cos(playerCar.heading)];
+    this.camPos = Vec3.add(playerCar.pos, Vec3.add(Vec3.scale(fwd, -7.2), [0, 2.8, 0]));
+    this.camTarget = Vec3.add(playerCar.pos, [0, 1.0, 0]);
+
+    document.getElementById("tip-space").textContent = "手煞車甩尾";
+    document.getElementById("tc-boost").textContent = "DRIFT 甩尾";
+    this.touchState = { steer: 0, gas: false, brake: false, boost: false, lookBack: false };
+    this._wasLookingBack = false;
+    this._lastTowerRender = 0;
+    this._lastTowerPos = 0;
+    this._syncTouchVisibility();
+    document.getElementById("aero-pill").classList.add("hidden");
+    document.getElementById("hud-pos-box").classList.remove("hidden");
+    document.getElementById("start-lights").classList.remove("hidden");
+    document.getElementById("race-banner").classList.add("hidden");
+    this._updateSennaDuelHUD(2);
+
+    if (document.activeElement && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
+    this.state = "RACING";
+    this._showScreen("RACING");
+  }
+
+  _updateSennaDuelHUD(playerPos) {
+    const el = document.getElementById("license-hud-goal");
+    if (!el) return;
+    if (this.raceMode !== "SENNA_DUEL") return;
+    el.classList.remove("hidden");
+    if (playerPos === 1) {
+      el.style.borderColor = "#ffd15c";
+      el.textContent = "🇧🇷 LEGEND DUEL: VS SENNA ｜ 目前 P1/2 領先！守住內線衝線即可解鎖【澳門東望洋賽道】";
+    } else {
+      el.style.borderColor = "#ff5263";
+      el.textContent = "🇧🇷 LEGEND DUEL: VS SENNA ｜ 目前 P2/2 · 追擊並超越前方的 Senna 奪取第 1 名解鎖東望洋！";
+    }
   }
 
   _startLicenseTest(testId) {
@@ -2194,6 +2405,7 @@ class PixelTurismoApp {
       LICENSE: "screen-license",
       MISSIONS: "screen-missions",
       MISSION_BRIEFING: "screen-mission-briefing",
+      SENNA_BRIEFING: "screen-senna-briefing",
       SETTINGS: "screen-settings",
       PAUSED: "screen-pause",
       RESULTS: "screen-results",
@@ -2234,7 +2446,8 @@ class PixelTurismoApp {
       TRACKS: "btn-tracks-back",
       LICENSE: "btn-license-back",
       MISSIONS: "btn-missions-back",
-      MISSION_BRIEFING: "btn-mb-cancel",
+      MISSION_BRIEFING: "btn-mission-brief-back",
+      SENNA_BRIEFING: "btn-senna-brief-back",
       SETTINGS: "btn-settings-close",
       PAUSED: "btn-resume",
       RESULTS: "btn-res-garage",
@@ -2548,7 +2761,8 @@ class PixelTurismoApp {
       this.state === "SETTINGS" ||
       this.state === "LICENSE" ||
       this.state === "MISSIONS" ||
-      this.state === "MISSION_BRIEFING"
+      this.state === "MISSION_BRIEFING" ||
+      this.state === "SENNA_BRIEFING"
     ) {
       this._updateAndRenderGarage(dt);
     } else if (this.state === "RACING") {
@@ -2581,6 +2795,11 @@ class PixelTurismoApp {
 
   _updateAndRenderGarage(dt) {
     if (!this.turntableDragging) this.turntableAngle += dt * 0.52;
+    if (this.state === "SENNA_BRIEFING") {
+      const mp44Idx = CAR_DEFS.findIndex((c) => c.id === "mclaren_mp4_4");
+      this._renderTurntableScene(mp44Idx >= 0 ? mp44Idx : this.selectedCarIdx, 0);
+      return;
+    }
     this._renderTurntableScene(this.selectedCarIdx, this.selectedColorIdx);
   }
 
@@ -3244,7 +3463,7 @@ class PixelTurismoApp {
     const el = document.getElementById("license-hud-goal");
     if (!el) return;
     if (this.raceMode !== "MISSION" || !this.activeMission || !this.playerCar || !this.missionRuntime) {
-      if (this.raceMode !== "LICENSE") el.classList.add("hidden");
+      if (this.raceMode !== "LICENSE" && this.raceMode !== "SENNA_DUEL") el.classList.add("hidden");
       return;
     }
     el.classList.remove("hidden");
@@ -3549,35 +3768,109 @@ class PixelTurismoApp {
       this.save.bestPositions[trackId] = pos;
     }
 
-    // Dynamic Grand Prix Prize Settlement (scaled by Difficulty × Laps × AI Count + Finishing Position)
-    const prizeInfo = computeDynamicRacePrize(this.lapCount, this.aiTier, this.aiCount, pos);
-    const posPrize = prizeInfo.posPrize;
-    const lapBonus = wasNewBestLap ? 8000 : 0;
-    const cleanBonus = this.playerCar.collisionCount === 0 ? 4000 : 0;
-    const reward = posPrize + lapBonus + cleanBonus;
+    const unlockBanner = document.getElementById("results-unlock-banner");
+    if (unlockBanner) {
+      unlockBanner.classList.add("hidden");
+      unlockBanner.textContent = "";
+    }
 
-    this.save.credits += reward;
-    writeSave(this.save);
+    let finishTitle = "";
+    let reward = 0;
 
-    const trophies = ["🏆 1ST PLACE — CHAMPION!", "🥈 2ND PLACE!", "🥉 3RD PLACE — PODIUM!"];
-    const finishTitle = trophies[pos - 1] || `🏁 FINISHED P${pos}`;
-    document.getElementById("results-trophy").textContent = finishTitle;
-    document.getElementById("results-track-title").textContent = `${this.trackInstance.def.zhName} — ${this.lapCount} LAPS (${prizeInfo.diffLabel})`;
+    if (this.raceMode === "SENNA_DUEL") {
+      const wonDuel = pos === 1;
+      const firstUnlock = wonDuel && !this.save.unlockedTracks?.macau;
+      if (wonDuel) {
+        this.save.unlockedTracks = { ...(this.save.unlockedTracks || {}), macau: true };
+        this.save.sennaDuelCleared = true;
+      }
+      const duelPrize = wonDuel ? (firstUnlock ? 150000 : 35000) : 5000;
+      const lapBonus = wonDuel && wasNewBestLap ? 8000 : 0;
+      const cleanBonus = wonDuel && this.playerCar.collisionCount === 0 ? 4000 : 0;
+      reward = duelPrize + lapBonus + cleanBonus;
 
-    document.getElementById("results-breakdown").innerHTML = `
-      <div class="rb-row"><span>基礎冠軍獎金基準 (3 LAPS · AMATEUR · 5 AI)</span><b>${prizeInfo.basePrize.toLocaleString()} Cr</b></div>
-      <div class="rb-row"><span>賽事動態加成 (${prizeInfo.diffLabel} ${prizeInfo.diffMult.toFixed(1)}× · ${this.lapCount}圈 ${prizeInfo.lapMult.toFixed(1)}× · ${this.aiCount} AI ${prizeInfo.aiMult.toFixed(1)}×)</span><b>獎金池 ${prizeInfo.championPrize.toLocaleString()} Cr</b></div>
-      <div class="rb-row"><span>完賽名次分配 (第 ${pos} 名 · ${Math.round(prizeInfo.posShare * 100)}%)</span><b>+${posPrize.toLocaleString()} Cr</b></div>
-      <div class="rb-row ${lapBonus > 0 ? "bonus" : "muted"}">
-        <span>${lapBonus > 0 ? "⚡ 打破賽道個人最快圈速！" : "賽道最快圈速獎勵（未破紀錄）"}</span>
-        <b>${lapBonus > 0 ? `+${lapBonus.toLocaleString()} Cr` : "+0 Cr"}</b>
-      </div>
-      <div class="rb-row ${cleanBonus > 0 ? "bonus" : "muted"}">
-        <span>${cleanBonus > 0 ? "✨ 零碰撞乾淨完賽獎勵！" : `零碰撞獎勵（本場碰撞 ${this.playerCar.collisionCount} 次）`}</span>
-        <b>${cleanBonus > 0 ? `+${cleanBonus.toLocaleString()} Cr` : "+0 Cr"}</b>
-      </div>
-    `;
-    document.getElementById("results-reward").textContent = `總獲得 +${reward.toLocaleString()} Cr ｜ 最新餘額：${this.save.credits.toLocaleString()} Cr`;
+      this.save.credits += reward;
+      writeSave(this.save);
+      this._syncSennaDuelUI();
+
+      finishTitle = wonDuel
+        ? firstUnlock
+          ? "🏆 LEGEND DUEL WON — MACAU UNLOCKED!"
+          : "🏆 1ST PLACE — DEFEATED SENNA!"
+        : "🥈 DUEL DEFEAT — P2 (SENNA WINS)";
+
+      document.getElementById("results-trophy").textContent = finishTitle;
+      document.getElementById("results-track-title").textContent =
+        `${this.trackInstance.def.zhName} — LEGEND DUEL: VS 🇧🇷 SENNA (${this.lapCount} LAPS)`;
+
+      if (unlockBanner) {
+        if (firstUnlock) {
+          unlockBanner.classList.remove("hidden");
+          unlockBanner.textContent =
+            "🎉 傳奇達成！成功擊敗車神 🇧🇷 Senna — 已永久解鎖隱藏賽道【澳門 東望洋賽道 (Macau Guia Circuit)】！";
+        } else if (wonDuel) {
+          unlockBanner.classList.remove("hidden");
+          unlockBanner.textContent = "🏆 傳奇再現！你再次於澳門東望洋 1v1 單挑擊敗了車神 🇧🇷 Senna！";
+        } else if (!this.save.unlockedTracks?.macau) {
+          unlockBanner.classList.remove("hidden");
+          unlockBanner.textContent =
+            "🔒 尚未解鎖東望洋賽道 — 必須奪得第 1 名（擊敗 🇧🇷 Senna）方可永久解鎖！";
+        }
+      }
+
+      document.getElementById("results-breakdown").innerHTML = `
+        <div class="rb-row ${wonDuel ? "bonus" : "muted"}">
+          <span>${
+            wonDuel
+              ? firstUnlock
+                ? "🏆 傳奇對決首通大獎（擊敗 🇧🇷 Senna · 解鎖澳門東望洋）"
+                : "🏆 傳奇對決重賽勝利獎金（擊敗 🇧🇷 Senna）"
+              : "傳奇對決挑戰津貼（第 2 名 · 未達成解鎖條件）"
+          }</span>
+          <b>+${duelPrize.toLocaleString()} Cr</b>
+        </div>
+        <div class="rb-row ${lapBonus > 0 ? "bonus" : "muted"}">
+          <span>${lapBonus > 0 ? "⚡ 東望洋個人最快圈速獎勵！" : "東望洋最快圈速獎勵"}</span>
+          <b>${lapBonus > 0 ? `+${lapBonus.toLocaleString()} Cr` : "+0 Cr"}</b>
+        </div>
+        <div class="rb-row ${cleanBonus > 0 ? "bonus" : "muted"}">
+          <span>${cleanBonus > 0 ? "✨ 東望洋零擦撞完美勝利獎勵！" : `零碰撞獎勵（本場擦撞 ${this.playerCar.collisionCount} 次）`}</span>
+          <b>${cleanBonus > 0 ? `+${cleanBonus.toLocaleString()} Cr` : "+0 Cr"}</b>
+        </div>
+      `;
+      document.getElementById("results-reward").textContent =
+        `總獲得 +${reward.toLocaleString()} Cr ｜ 最新餘額：${this.save.credits.toLocaleString()} Cr`;
+    } else {
+      // Dynamic Grand Prix Prize Settlement (scaled by Difficulty × Laps × AI Count + Finishing Position)
+      const prizeInfo = computeDynamicRacePrize(this.lapCount, this.aiTier, this.aiCount, pos);
+      const posPrize = prizeInfo.posPrize;
+      const lapBonus = wasNewBestLap ? 8000 : 0;
+      const cleanBonus = this.playerCar.collisionCount === 0 ? 4000 : 0;
+      reward = posPrize + lapBonus + cleanBonus;
+
+      this.save.credits += reward;
+      writeSave(this.save);
+
+      const trophies = ["🏆 1ST PLACE — CHAMPION!", "🥈 2ND PLACE!", "🥉 3RD PLACE — PODIUM!"];
+      finishTitle = trophies[pos - 1] || `🏁 FINISHED P${pos}`;
+      document.getElementById("results-trophy").textContent = finishTitle;
+      document.getElementById("results-track-title").textContent = `${this.trackInstance.def.zhName} — ${this.lapCount} LAPS (${prizeInfo.diffLabel})`;
+
+      document.getElementById("results-breakdown").innerHTML = `
+        <div class="rb-row"><span>基礎冠軍獎金基準 (3 LAPS · AMATEUR · 5 AI)</span><b>${prizeInfo.basePrize.toLocaleString()} Cr</b></div>
+        <div class="rb-row"><span>賽事動態加成 (${prizeInfo.diffLabel} ${prizeInfo.diffMult.toFixed(1)}× · ${this.lapCount}圈 ${prizeInfo.lapMult.toFixed(1)}× · ${this.aiCount} AI ${prizeInfo.aiMult.toFixed(1)}×)</span><b>獎金池 ${prizeInfo.championPrize.toLocaleString()} Cr</b></div>
+        <div class="rb-row"><span>完賽名次分配 (第 ${pos} 名 · ${Math.round(prizeInfo.posShare * 100)}%)</span><b>+${posPrize.toLocaleString()} Cr</b></div>
+        <div class="rb-row ${lapBonus > 0 ? "bonus" : "muted"}">
+          <span>${lapBonus > 0 ? "⚡ 打破賽道個人最快圈速！" : "賽道最快圈速獎勵（未破紀錄）"}</span>
+          <b>${lapBonus > 0 ? `+${lapBonus.toLocaleString()} Cr` : "+0 Cr"}</b>
+        </div>
+        <div class="rb-row ${cleanBonus > 0 ? "bonus" : "muted"}">
+          <span>${cleanBonus > 0 ? "✨ 零碰撞乾淨完賽獎勵！" : `零碰撞獎勵（本場碰撞 ${this.playerCar.collisionCount} 次）`}</span>
+          <b>${cleanBonus > 0 ? `+${cleanBonus.toLocaleString()} Cr` : "+0 Cr"}</b>
+        </div>
+      `;
+      document.getElementById("results-reward").textContent = `總獲得 +${reward.toLocaleString()} Cr ｜ 最新餘額：${this.save.credits.toLocaleString()} Cr`;
+    }
 
     const tbody = document.getElementById("results-tbody");
     tbody.innerHTML = "";
@@ -3589,9 +3882,11 @@ class PixelTurismoApp {
       const totalStr = car.finished ? formatTime(car.finishTime) : `+${Math.max(1, Math.round((this.playerCar.totalDistance - car.totalDistance) / 60))}s`;
       const nameHtml = car.isPlayer
         ? `★ ${pFlagPrefix}${pNameSafe} — ${car.def.zhName}`
-        : this.towerDisplay === "driver" && car.driver
-          ? `${car.driver.flag} ${car.driver.name} <small style="color:#8ea3c9">(${this._shortCarLabel(car.def)})</small>`
-          : car.def.zhName;
+        : car.isSenna
+          ? `🇧🇷 Senna <small style="color:#8ea3c9">(${this._shortCarLabel(car.def)})</small>`
+          : this.towerDisplay === "driver" && car.driver
+            ? `${car.driver.flag} ${car.driver.name} <small style="color:#8ea3c9">(${this._shortCarLabel(car.def)})</small>`
+            : car.def.zhName;
       tr.innerHTML = `
         <td>P${i + 1}</td>
         <td>${nameHtml}</td>
@@ -3916,6 +4211,10 @@ class PixelTurismoApp {
     document.getElementById("hud-lap-time").textContent = formatTime(lapTimeDisp);
     document.getElementById("hud-best-time").textContent = formatTime(bestTimeDisp);
 
+    if (this.raceMode === "SENNA_DUEL") {
+      this._updateSennaDuelHUD(pos);
+    }
+
     // GT7-style Live Position & Gap Timing Tower (replaces legacy single DIFF line)
     this._updateTimingTower(standings, pos);
 
@@ -3937,7 +4236,10 @@ class PixelTurismoApp {
   _updateTimingTower(standings, playerPos) {
     const tower = document.getElementById("hud-timing-tower");
     if (!tower) return;
-    if ((this.raceMode !== "GRAND_PRIX" && this.raceMode !== "MISSION") || standings.length <= 1) {
+    if (
+      (this.raceMode !== "GRAND_PRIX" && this.raceMode !== "MISSION" && this.raceMode !== "SENNA_DUEL") ||
+      standings.length <= 1
+    ) {
       tower.classList.add("hidden");
       return;
     }
@@ -3974,9 +4276,11 @@ class PixelTurismoApp {
         ? this.towerDisplay === "driver"
           ? `${pFlagPrefix}${pNameSafe}`
           : `${pNameSafe} · ${this._shortCarLabel(car.def)}`
-        : this.towerDisplay === "driver" && car.driver
-          ? `${car.driver.flag} ${car.driver.name}`
-          : this._shortCarLabel(car.def);
+        : car.isSenna
+          ? "🇧🇷 Senna"
+          : this.towerDisplay === "driver" && car.driver
+            ? `${car.driver.flag} ${car.driver.name}`
+            : this._shortCarLabel(car.def);
       let gapText = "LEADER";
       let gapCls = "gt-gap-leader";
       if (idx > 0) {

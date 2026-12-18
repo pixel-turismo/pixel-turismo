@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=20" />
+  <link rel="stylesheet" href="style.css?v=21" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -29,13 +29,14 @@
             <span class="gt-sub">GT-98 // F1 &amp; LEGENDS EDITION</span>
           </h1>
         </div>
-        <p class="gt-tagline">THE REAL RETRO 3D DRIVING SIMULATOR — 5 F1 CIRCUITS · 30 ICONIC CARS · GT7 PP TUNING</p>
+        <p class="gt-tagline">THE REAL RETRO 3D DRIVING SIMULATOR — 6 CIRCUITS (INCL. MACAU GUIA) · 30 ICONIC CARS · GT7 PP TUNING</p>
       </div>
 
       <div class="title-menu">
         <button id="btn-start-race" class="gt-btn primary">🏁 GRAND PRIX / 開始競賽</button>
         <button id="btn-time-trial" class="gt-btn">⏱ TIME TRIAL / 單圈計時挑戰</button>
         <button id="btn-missions" class="gt-btn">🎯 MISSIONS / 任務挑戰 (36 關)</button>
+        <button id="btn-senna-duel" class="gt-btn senna-btn">🇧🇷 LEGEND DUEL: VS SENNA / 澳門東望洋解鎖戰</button>
         <button id="btn-license-center" class="gt-btn">🎓 LICENSE CENTER / 考車牌執照中心</button>
         <button id="btn-garage" class="gt-btn">🚗 GARAGE / 30 輛名車圖鑑</button>
         <button id="btn-settings" class="gt-btn">⚙ SETTINGS / 系統與賽道輔助設定</button>
@@ -196,6 +197,14 @@
       </div>
 
       <div class="missions-layout">
+        <div id="senna-duel-banner" class="senna-duel-banner">
+          <div class="senna-banner-left">
+            <span class="senna-badge">SPECIAL EVENT // 隱藏賽道解鎖戰</span>
+            <div class="senna-banner-title">🇧🇷 LEGEND DUEL: VS SENNA — 澳門東望洋 1v1 傳奇單挑 (McLaren MP4/4)</div>
+            <div id="senna-duel-status" class="senna-banner-sub">🔒 尚未通關 · 擊敗傳奇車神 Senna 即可永久解鎖【澳門 東望洋賽道】＋ 首通獎金 150,000 Cr</div>
+          </div>
+          <button id="btn-missions-senna" class="gt-btn senna-btn small" type="button">🏆 挑戰 VS SENNA ▶</button>
+        </div>
         <div id="mission-chapters-bar" class="mission-chapters-bar"></div>
         <div id="mission-chapter-banner" class="mission-chapter-banner"></div>
         <div id="mission-grid" class="mission-grid"></div>
@@ -220,6 +229,35 @@
         <div class="lic-res-actions">
           <button id="btn-mission-brief-back" class="gt-btn" type="button">◀ 返回列表</button>
           <button id="btn-mission-launch" class="gt-btn primary" type="button">🏁 開始任務 START</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEGEND DUEL: VS SENNA BRIEFING MODAL -->
+    <div id="screen-senna-briefing" class="overlay-screen modal-backdrop">
+      <div class="modal-box mission-briefing-modal senna-briefing-modal">
+        <div class="mb-head-row">
+          <span class="lic-code senna-code">LEGEND DUEL</span>
+          <span class="mission-type-badge">1v1 單挑解鎖戰</span>
+          <span id="senna-brief-status" class="lic-medal-pill">🔒 東望洋未解鎖</span>
+        </div>
+        <h2>🇧🇷 傳奇對決：VS SENNA // 澳門東望洋解鎖戰</h2>
+        <div class="mb-chapter">CIRCUITO DA GUIA (6.120 km · 24 彎) · McLaren MP4/4 (1988) 原廠統規單挑</div>
+        <div class="senna-brief-grid">
+          <div id="senna-brief-svg" class="track-svg-wrap senna-svg-box"></div>
+          <div class="senna-brief-info">
+            <p class="mb-desc">重返東望洋黃黑防撞欄峽谷！免擁有即可免費借用 1988 麥拿倫 MP4/4，由葡京直角重煞一路激戰上加思欄山路與極窄 180° Melco 髮夾彎，正面挑戰車神 <b>🇧🇷 Senna</b>！</p>
+            <div class="results-breakdown">
+              <div class="rb-row"><span>指定賽車（免費借用原廠規格）</span><b>McLaren MP4/4 (685 PS / 540 kg)</b></div>
+              <div class="rb-row"><span>傳奇對手 AI 級別</span><b>🇧🇷 Senna (SENNA 專屬傳奇級)</b></div>
+              <div class="rb-row"><span>賽制與解鎖條件</span><b>2 圈 1v1 · 必須奪得第 1 名 (P1)</b></div>
+              <div class="rb-row bonus"><span>首次擊敗解鎖獎勵</span><b>永久解鎖【澳門東望洋賽道】+ 150,000 Cr</b></div>
+            </div>
+          </div>
+        </div>
+        <div class="lic-res-actions">
+          <button id="btn-senna-brief-back" class="gt-btn" type="button">◀ 返回</button>
+          <button id="btn-senna-launch" class="gt-btn primary senna-launch-btn" type="button">🏁 開始對決 VS SENNA</button>
         </div>
       </div>
     </div>
@@ -456,6 +494,7 @@
       <div class="modal-box wide">
         <div id="results-trophy" class="results-trophy">🏆 1ST PLACE!</div>
         <h2 id="results-track-title">SUZUKA CIRCUIT — RACE FINISHED</h2>
+        <div id="results-unlock-banner" class="results-unlock-banner hidden"></div>
         <table class="results-table">
           <thead>
             <tr><th>POS</th><th>DRIVER / CAR</th><th>LAPS</th><th>TOTAL TIME</th><th>BEST LAP</th></tr>
@@ -511,6 +550,6 @@
     <div id="gamepad-toast" class="gamepad-toast hidden" role="status" aria-live="polite">🎮 Controller Connected</div>
   </div>
 
-  <script type="module" src="src/main.js?v=31"></script>
+  <script type="module" src="src/main.js?v=32"></script>
 </body>
 </html>

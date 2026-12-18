@@ -464,6 +464,38 @@ function createAtlasTexture(gl) {
     return `rgb(${152 + n - moss},${154 + n},${148 + n - moss})`;
   });
 
+  // (0,6) Macau Guia Signature Yellow & Black Striped Street Armco Guardrail
+  putTile(0, 6, (x, y) => {
+    if (x % 32 < 2) return "#22262e"; // steel post seam
+    const stripe = Math.floor((x + Math.floor(y * 0.35)) / 14) % 2 === 0;
+    const wave = Math.round(Math.sin((y / 64) * Math.PI * 5) * 16);
+    const n = Math.floor(hash(x, y) * 8);
+    if (stripe) {
+      const r = Math.max(170, Math.min(252, 238 + wave - n));
+      const g = Math.max(130, Math.min(215, 190 + wave - n));
+      return `rgb(${r},${g},24)`;
+    }
+    const k = Math.max(16, Math.min(58, 28 + Math.floor(wave * 0.5) + n));
+    return `rgb(${k},${k + 2},${k + 5})`;
+  });
+
+  // (1,6) Macau Guia Green & White Street Kerb
+  putTile(1, 6, (x, y) => {
+    const band = Math.floor(y / 16) % 2 === 0;
+    const n = Math.floor(hash(x, y) * 9);
+    const bevel = x < 4 || x > 59 ? -16 : 0;
+    if (band) return `rgb(${24 + n},${152 - n + bevel},${78 + n})`;
+    return `rgb(${238 - n + bevel},${242 - n + bevel},${244 - n + bevel})`;
+  });
+
+  // (2,6) Macau Golden Casino & Harbour High-Rise Glass Facade
+  putTile(2, 6, (x, y) => {
+    if (y < 6 || x % 16 < 2 || y % 12 < 2) return "#c89628";
+    const glow = (x + y) % 7 === 0 ? 38 : 0;
+    const sheen = Math.floor(((x + y) % 20) * 1.6);
+    return `rgb(${156 + sheen + glow},${116 + sheen + Math.floor(glow * 0.7)},${32 + Math.floor(sheen * 0.5)})`;
+  });
+
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cvs);
