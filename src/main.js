@@ -25,7 +25,7 @@ import {
   resolveCarCollisions,
   stepCarPhysics,
 } from "./physics.js?v=29";
-import { RetroAudio } from "./audio.js?v=25";
+import { RetroAudio } from "./audio.js?v=26";
 import { DualSenseController } from "./dualsense.js?v=25";
 import { IdleGuard } from "./idleGuard.js";
 import {
@@ -128,6 +128,9 @@ function defaultSave() {
       scanlines: true,
       muted: false,
       volume: 0.75,
+      bgmVolume: 0.70,
+      raceBgmEnabled: true,
+      raceBgmMode: "auto",
       touchMode: "auto",
       steerSensitivity: 1.0,
       camMode: 0,
@@ -196,6 +199,16 @@ export function normalizeSave(raw) {
     settings: {
       ...base.settings,
       ...(raw.settings && typeof raw.settings === "object" ? raw.settings : {}),
+      bgmVolume:
+        typeof raw.settings?.bgmVolume === "number" && isFinite(raw.settings.bgmVolume)
+          ? Math.max(0, Math.min(1, raw.settings.bgmVolume))
+          : base.settings.bgmVolume,
+      raceBgmEnabled: raw.settings?.raceBgmEnabled !== false,
+      raceBgmMode: ["auto", "random", "race_eurorock", "race_jfusion", "race_senna", "menu_original"].includes(
+        raw.settings?.raceBgmMode
+      )
+        ? raw.settings.raceBgmMode
+        : base.settings.raceBgmMode,
       playerName: sanitizePlayerName(raw.settings?.playerName),
       playerFlag: typeof raw.settings?.playerFlag === "string" ? raw.settings.playerFlag : base.settings.playerFlag,
     },
@@ -592,7 +605,15 @@ class PixelTurismoApp {
     this.renderer.dither = s.dither !== false;
     this.renderer.scanlines = s.scanlines !== false;
     const vol = typeof s.volume === "number" && isFinite(s.volume) ? Math.max(0, Math.min(1, s.volume)) : 0.75;
+    const bgmVol = typeof s.bgmVolume === "number" && isFinite(s.bgmVolume) ? Math.max(0, Math.min(1, s.bgmVolume)) : 0.70;
+    this.bgmVolume = bgmVol;
+    this.raceBgmEnabled = s.raceBgmEnabled !== false;
+    this.raceBgmMode = ["auto", "random", "race_eurorock", "race_jfusion", "race_senna", "menu_original"].includes(s.raceBgmMode)
+      ? s.raceBgmMode
+      : "auto";
     this.audio?.setVolume?.(vol);
+    this.audio?.setBgmVolume?.(bgmVol);
+    this.audio?.setRaceBgmEnabled?.(this.raceBgmEnabled);
     this.audio?.setMuted?.(!!s.muted);
     this.touchMode = s.touchMode || "auto";
     this.steerSensitivity = typeof s.steerSensitivity === "number" ? s.steerSensitivity : 1.0;
@@ -613,6 +634,14 @@ class PixelTurismoApp {
     document.getElementById("set-mute").checked = !!s.muted;
     document.getElementById("set-vol").value = String(Math.round(vol * 100));
     document.getElementById("set-vol-val").textContent = `${Math.round(vol * 100)}%`;
+    const bgmVolEl = document.getElementById("set-bgm-vol");
+    if (bgmVolEl) bgmVolEl.value = String(Math.round(bgmVol * 100));
+    const bgmVolValEl = document.getElementById("set-bgm-vol-val");
+    if (bgmVolValEl) bgmVolValEl.textContent = `${Math.round(bgmVol * 100)}%`;
+    const raceBgmEl = document.getElementById("set-race-bgm");
+    if (raceBgmEl) raceBgmEl.checked = this.raceBgmEnabled;
+    const bgmModeEl = document.getElementById("set-bgm-mode");
+    if (bgmModeEl) bgmModeEl.value = this.raceBgmMode;
     document.getElementById("set-touch").value = this.touchMode;
     document.getElementById("set-sens").value = String(this.steerSensitivity);
     document.getElementById("set-sens-val").textContent = `${this.steerSensitivity.toFixed(2)}×`;
@@ -678,7 +707,80 @@ class PixelTurismoApp {
       // Immediately release DualSense adaptive trigger tension when leaving active driving
       this.dualsense?.resetTriggers?.(true);
     }
+    this._currentScreenName = name;
+    this._syncSceneBGM(name);
     this._clearGamepadFocus();
+  }
+
+  _resolveRaceBgmId(trackIdOverride = null) {
+    const mode = this.raceBgmMode || "auto";
+    if (mode === "random") {
+      const pool = ["race_eurorock", "race_jfusion", "race_senna"];
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+    if (mode !== "auto") return mode;
+    const tid = trackIdOverride || this.trackDef?.id || TRACK_DEFS[this.selectedTrackIdx]?.id || "monza";
+    if (this.raceMode === "SENNA_DUEL" || tid === "macau") return "race_senna";
+    if (tid === "monaco" || tid === "suzuka") return "race_jfusion";
+    return "race_eurorock";
+  }
+
+  _resolvePreviewBgmId() {
+    const modeEl = document.getElementById("set-bgm-mode");
+    const mode = modeEl ? modeEl.value : this.raceBgmMode || "auto";
+    if (mode === "auto" || mode === "random") {
+      const cycle = ["race_eurorock", "race_jfusion", "race_senna", "garage_lounge", "results_victory", "menu_original"];
+      const idx = (this._bgmPreviewCycleIdx || 0) % cycle.length;
+      this._bgmPreviewCycleIdx = idx + 1;
+      return cycle[idx];
+    }
+    return mode;
+  }
+
+  _stopBgmPreview(restoreScene = false) {
+    this._bgmPreviewActive = false;
+    const btn = document.getElementById("btn-bgm-preview");
+    if (btn) btn.textContent = "▶ 試聽";
+    if (restoreScene && this._currentScreenName) {
+      this._syncSceneBGM(this._currentScreenName);
+    }
+  }
+
+  _syncSceneBGM(screenName) {
+    if (!this.audio?.ctx) return;
+    if (this._bgmPreviewActive && screenName === "SETTINGS") return;
+    if (screenName !== "SETTINGS" && this._bgmPreviewActive) {
+      this._stopBgmPreview(false);
+    }
+    if (screenName === "TITLE") {
+      this.audio.playBGM("menu_original", { inRace: false });
+    } else if (
+      screenName === "GARAGE" ||
+      screenName === "TUNE_CONFIRM" ||
+      screenName === "TRACKS" ||
+      screenName === "LICENSE" ||
+      screenName === "MISSIONS" ||
+      screenName === "MISSION_BRIEFING" ||
+      screenName === "SENNA_BRIEFING"
+    ) {
+      this.audio.playBGM("garage_lounge", { inRace: false });
+    } else if (screenName === "RACING") {
+      if (this.raceBgmEnabled) {
+        const trackId = this._activeRaceBgmId || this._resolveRaceBgmId();
+        this.audio.playBGM(trackId, { inRace: true });
+      } else {
+        this.audio.stopBGM(0.32);
+      }
+    } else if (screenName === "PAUSE") {
+      this.audio.stopBGM(0.3);
+    } else if (
+      screenName === "FINISH_CINEMA" ||
+      screenName === "RESULTS" ||
+      screenName === "LICENSE_RESULT" ||
+      screenName === "MISSION_RESULT"
+    ) {
+      this.audio.playBGM("results_victory", { inRace: false });
+    }
   }
 
   _openSettings(tabName = "display") {
@@ -716,7 +818,6 @@ class PixelTurismoApp {
   _bindUI() {
     const unlockAudio = () => {
       this.audio.ensureContext();
-      this.audio.startMenuBGM();
     };
 
     document.getElementById("btn-start-race").onclick = () => {
@@ -814,7 +915,6 @@ class PixelTurismoApp {
 
     document.getElementById("btn-lic-back").onclick = () => {
       this.audio.stopEngine();
-      this.audio.startMenuBGM();
       if (this.raceMode === "MISSION") {
         this.state = "MISSIONS";
         this._populateMissions();
@@ -863,6 +963,52 @@ class PixelTurismoApp {
       document.getElementById("set-vol-val").textContent = `${pct}%`;
       this.audio?.setVolume?.(pct / 100);
     };
+
+    const setBgmVolEl = document.getElementById("set-bgm-vol");
+    if (setBgmVolEl) {
+      setBgmVolEl.oninput = (e) => {
+        const pct = Number(e.target.value);
+        const valEl = document.getElementById("set-bgm-vol-val");
+        if (valEl) valEl.textContent = `${pct}%`;
+        this.bgmVolume = pct / 100;
+        this.audio?.setBgmVolume?.(this.bgmVolume);
+      };
+    }
+
+    const setRaceBgmEl = document.getElementById("set-race-bgm");
+    if (setRaceBgmEl) {
+      setRaceBgmEl.onchange = (e) => {
+        this.raceBgmEnabled = !!e.target.checked;
+        this.audio?.setRaceBgmEnabled?.(this.raceBgmEnabled);
+      };
+    }
+
+    const setBgmModeEl = document.getElementById("set-bgm-mode");
+    if (setBgmModeEl) {
+      setBgmModeEl.onchange = () => {
+        this.raceBgmMode = setBgmModeEl.value || "auto";
+        if (this._bgmPreviewActive) {
+          this.audio.ensureContext();
+          const tid = this._resolvePreviewBgmId();
+          this.audio.playBGM(tid, { inRace: false, forceRestart: true });
+        }
+      };
+    }
+
+    const btnBgmPreview = document.getElementById("btn-bgm-preview");
+    if (btnBgmPreview) {
+      btnBgmPreview.onclick = () => {
+        this.audio.ensureContext();
+        if (this._bgmPreviewActive) {
+          this._stopBgmPreview(true);
+        } else {
+          this._bgmPreviewActive = true;
+          const tid = this._resolvePreviewBgmId();
+          this.audio.playBGM(tid, { inRace: false, forceRestart: true });
+          btnBgmPreview.textContent = "⏹ 停止";
+        }
+      };
+    }
 
     document.getElementById("btn-export-save").onclick = async () => {
       const code = encodeSaveCode(this.save);
@@ -951,7 +1097,15 @@ class PixelTurismoApp {
       this._lastTowerRender = 0;
       const muted = document.getElementById("set-mute").checked;
       const vol = (Number(document.getElementById("set-vol").value) || 0) / 100;
+      const bgmVol = (Number(document.getElementById("set-bgm-vol")?.value) ?? 70) / 100;
+      const raceBgmEnabled = document.getElementById("set-race-bgm") ? document.getElementById("set-race-bgm").checked : true;
+      const raceBgmMode = document.getElementById("set-bgm-mode")?.value || "auto";
+      this.bgmVolume = Math.max(0, Math.min(1, isFinite(bgmVol) ? bgmVol : 0.7));
+      this.raceBgmEnabled = raceBgmEnabled;
+      this.raceBgmMode = raceBgmMode;
       this.audio?.setVolume?.(vol);
+      this.audio?.setBgmVolume?.(this.bgmVolume);
+      this.audio?.setRaceBgmEnabled?.(this.raceBgmEnabled);
       this.audio?.setMuted?.(muted);
       document.getElementById("btn-mute-hud").textContent = muted ? "🔇" : "🔊";
       this.touchMode = document.getElementById("set-touch").value;
@@ -969,11 +1123,15 @@ class PixelTurismoApp {
         playerFlag: this.playerFlag,
         muted,
         volume: vol,
+        bgmVolume: this.bgmVolume,
+        raceBgmEnabled: this.raceBgmEnabled,
+        raceBgmMode: this.raceBgmMode,
         touchMode: this.touchMode,
         steerSensitivity: this.steerSensitivity,
         camMode: this.camMode,
       };
       writeSave(this.save);
+      this._stopBgmPreview(false);
       this._syncTouchVisibility();
       this.state = this._settingsReturnState === "GARAGE" ? "GARAGE" : "TITLE";
       this._showScreen(this.state);
@@ -1139,7 +1297,6 @@ class PixelTurismoApp {
     };
     document.getElementById("btn-quit-race").onclick = () => {
       this.audio.stopEngine();
-      this.audio.startMenuBGM();
       if (this.raceMode === "MISSION") {
         this.state = "MISSIONS";
         this._populateMissions();
@@ -1304,12 +1461,16 @@ class PixelTurismoApp {
   _bindInputs() {
     const firstGestureUnlock = () => {
       this.audio.ensureContext();
+      if (!this.audio.currentBgmId && (this._currentScreenName || this.state) === "TITLE") {
+        this._syncSceneBGM("TITLE");
+      }
     };
     window.addEventListener("pointerdown", () => {
-      this.audio.ensureContext();
+      firstGestureUnlock();
       this._clearGamepadFocus();
     }, { passive: true });
     window.addEventListener("touchstart", firstGestureUnlock, { passive: true });
+    window.addEventListener("keydown", firstGestureUnlock, { passive: true });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         if (this.state === "RACING") this.audio?.stopEngine?.();
@@ -1966,7 +2127,7 @@ class PixelTurismoApp {
     if (activeLapBtn) {
       this.lapCount = Number(activeLapBtn.dataset.laps) || 3;
     }
-    this.audio.stopMenuBGM();
+    this._activeRaceBgmId = this._resolveRaceBgmId(TRACK_DEFS[this.selectedTrackIdx]?.id);
     this.audio.startEngine();
     this.activeLicenseTest = null;
     this.licenseGeometry = null;
@@ -2081,9 +2242,9 @@ class PixelTurismoApp {
     const macauDef = TRACK_DEFS.find((t) => t.id === "macau") || TRACK_DEFS[TRACK_DEFS.length - 1];
     const mp44Def = CAR_DEFS.find((c) => c.id === "mclaren_mp4_4") || CAR_DEFS[0];
 
-    this.audio.stopMenuBGM();
-    this.audio.startEngine();
     this.raceMode = "SENNA_DUEL";
+    this._activeRaceBgmId = this._resolveRaceBgmId("macau");
+    this.audio.startEngine();
     this.lapCount = 2;
     this.activeLicenseTest = null;
     this.licenseGeometry = null;
@@ -2181,9 +2342,9 @@ class PixelTurismoApp {
       return;
     }
 
-    this.audio.stopMenuBGM();
-    this.audio.startEngine();
     this.raceMode = "LICENSE";
+    this._activeRaceBgmId = this._resolveRaceBgmId(test.trackId);
+    this.audio.startEngine();
     this.activeLicenseTest = test;
 
     if (this.licenseGateMesh) {
@@ -3314,9 +3475,9 @@ class PixelTurismoApp {
     const mission = MISSIONS.find((m) => m.id === missionId);
     if (!mission) return;
 
-    this.audio.stopMenuBGM();
-    this.audio.startEngine();
     this.raceMode = "MISSION";
+    this._activeRaceBgmId = this._resolveRaceBgmId(mission.trackId);
+    this.audio.startEngine();
     this.activeLicenseTest = null;
     this.licenseGeometry = null;
     this.activeMission = mission;

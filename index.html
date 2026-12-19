@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=22" />
+  <link rel="stylesheet" href="style.css?v=23" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -342,14 +342,40 @@
 
         <div id="settings-panel-audio" class="settings-panel">
           <div class="settings-group">
-            <div class="settings-group-title">🔊 引擎聲浪與音量</div>
+            <div class="settings-group-title">🔊 引擎聲浪與主音量 (SFX)</div>
             <div class="setting-row">
               <label>靜音 Mute Audio</label>
               <input type="checkbox" id="set-mute" />
             </div>
             <div class="setting-row">
-              <label>主音量 Volume <b id="set-vol-val">75%</b></label>
+              <label>音效 / 引擎主音量 <b id="set-vol-val">75%</b></label>
               <input type="range" id="set-vol" min="0" max="100" step="5" value="75" />
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-title">🎵 背景音樂 (BGM) 與曲目設定</div>
+            <div class="setting-row">
+              <label>BGM 總音量 <b id="set-bgm-vol-val">70%</b></label>
+              <input type="range" id="set-bgm-vol" min="0" max="100" step="5" value="70" />
+            </div>
+            <div class="setting-row">
+              <label>比賽中播放 BGM (In-Race Music)</label>
+              <input type="checkbox" id="set-race-bgm" checked />
+            </div>
+            <div class="setting-row">
+              <label>賽中 BGM 曲目模式</label>
+              <div class="bgm-mode-controls">
+                <select id="set-bgm-mode">
+                  <option value="auto" selected>自動（依賽道對應）</option>
+                  <option value="random">隨機輪播 (Random)</option>
+                  <option value="race_eurorock">鎖定：Euro-Rock (高速賽道)</option>
+                  <option value="race_jfusion">鎖定：J-Fusion / Synthwave (街道/技術)</option>
+                  <option value="race_senna">鎖定：VS Senna Turbo (傳奇對決)</option>
+                  <option value="menu_original">鎖定：主頁原曲 (Classic GT)</option>
+                </select>
+                <button id="btn-bgm-preview" class="gt-btn small" type="button">▶ 試聽</button>
+              </div>
             </div>
           </div>
 
@@ -549,6 +575,6 @@
     <div id="gamepad-toast" class="gamepad-toast hidden" role="status" aria-live="polite">🎮 Controller Connected</div>
   </div>
 
-  <script type="module" src="src/main.js?v=41"></script>
+  <script type="module" src="src/main.js?v=42"></script>
 </body>
 </html>

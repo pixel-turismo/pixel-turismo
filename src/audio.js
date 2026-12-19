@@ -448,9 +448,15 @@ export class RetroAudio {
     this.muted = false;
     this.volume = 0.75;
     this.bgmEnabled = true;
+    this.bgmVolume = 0.70;
+    this.raceBgmEnabled = true;
     this.engineActive = false;
     this.bgmTimer = null;
     this.bgmStep = 0;
+    this.currentBgmId = null;
+    this._bgmChannelGain = null;
+    this._bgmInRace = false;
+    this._bgmSessionId = 0;
     this.unlocked = false;
     this.shiftCutUntil = 0;
     this.blipUntil = 0;
@@ -512,6 +518,11 @@ export class RetroAudio {
     this.masterGain.gain.value = this._effectiveMasterGain();
     this.masterCompressor.connect(this.masterGain);
     this.masterGain.connect(ctx.destination);
+
+    // Independent BGM master bus (scaled by bgmVolume & subtle in-race ducking so engine/tires always shine)
+    this.bgmMasterGain = ctx.createGain();
+    this.bgmMasterGain.gain.value = this._effectiveBgmBusGain();
+    this.bgmMasterGain.connect(this.masterCompressor);
 
     // Pre-computed 1.5s white noise buffer shared across screech, gravel, BOV, backfire & collision
     const bufLen = Math.floor(ctx.sampleRate * 1.5);
@@ -620,17 +631,44 @@ export class RetroAudio {
     return this.muted ? 0 : Math.max(0, Math.min(1, this.volume)) * 0.46;
   }
 
+  _effectiveBgmBusGain() {
+    if (this.muted || !this.bgmEnabled) return 0;
+    const v = Math.max(0, Math.min(1, this.bgmVolume));
+    // Slightly duck BGM during active racing so engine RPM, turbo & tire screech stay crisp and prominent
+    const raceScale = this._bgmInRace ? 0.56 : 1.0;
+    return v * raceScale;
+  }
+
+  _updateBgmBusGain(tc = 0.05) {
+    if (this.bgmMasterGain && this.ctx) {
+      this.bgmMasterGain.gain.setTargetAtTime(this._effectiveBgmBusGain(), this.ctx.currentTime, tc);
+    }
+  }
+
   setMuted(muted) {
     this.muted = !!muted;
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this._effectiveMasterGain(), this.ctx.currentTime, 0.03);
     }
+    this._updateBgmBusGain(0.03);
   }
 
   setVolume(vol) {
     this.volume = Math.max(0, Math.min(1, Number(vol)));
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this._effectiveMasterGain(), this.ctx.currentTime, 0.03);
+    }
+  }
+
+  setBgmVolume(vol) {
+    this.bgmVolume = Math.max(0, Math.min(1, Number(vol)));
+    this._updateBgmBusGain(0.04);
+  }
+
+  setRaceBgmEnabled(enabled) {
+    this.raceBgmEnabled = !!enabled;
+    if (!this.raceBgmEnabled && this._bgmInRace) {
+      this.stopBGM(0.32);
     }
   }
 
@@ -895,41 +933,407 @@ export class RetroAudio {
     osc.stop(t + dur);
   }
 
+  // === ORIGINAL MAIN MENU BGM (100% PRESERVED: exact chords, waveforms, 1500ms timing & envelopes) ===
   startMenuBGM() {
-    if (this.bgmTimer || !this.bgmEnabled) return;
-    this.ensureContext();
-    const chords = [
-      [164.81, 196.0, 246.94, 293.66, 369.99],
-      [110.0, 220.0, 277.18, 329.63, 392.0],
-      [146.83, 174.61, 220.0, 261.63, 329.63],
-      [98.0, 196.0, 246.94, 293.66, 329.63],
-    ];
-    this.bgmTimer = setInterval(() => {
-      if (!this.ctx || this.muted || !this.bgmEnabled || this.engineActive) return;
-      if (this.ctx.state !== "running") return;
-      const chord = chords[this.bgmStep % chords.length];
-      this.bgmStep++;
-      const t = this.ctx.currentTime;
-      chord.forEach((f, idx) => {
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        osc.type = idx === 0 ? "triangle" : "sine";
-        osc.frequency.setValueAtTime(f, t);
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(idx === 0 ? 0.05 : 0.025, t + 0.08);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
-        osc.connect(g);
-        g.connect(this.masterCompressor || this.masterGain || this.ctx.destination);
-        osc.start(t);
-        osc.stop(t + 1.5);
-      });
-    }, 1500);
+    this.playBGM("menu_original", { inRace: false });
   }
 
   stopMenuBGM() {
+    this.stopBGM(0.38);
+  }
+
+  // Internal BGM synth helpers (routed strictly to channelGain so crossfades & stops never overlap or click)
+  _bgmTone(dest, freq, type, startTime, dur, peakGain, attack = 0.015, filterFreq = 0) {
+    if (!this.ctx || !dest || freq <= 0 || peakGain <= 0.0001) return;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, startTime);
+    g.gain.setValueAtTime(0.0001, startTime);
+    g.gain.linearRampToValueAtTime(peakGain, startTime + Math.min(attack, dur * 0.4));
+    g.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+    if (filterFreq > 0) {
+      const flt = this.ctx.createBiquadFilter();
+      flt.type = "lowpass";
+      flt.frequency.setValueAtTime(filterFreq, startTime);
+      osc.connect(flt);
+      flt.connect(g);
+    } else {
+      osc.connect(g);
+    }
+    g.connect(dest);
+    osc.start(startTime);
+    osc.stop(startTime + dur + 0.03);
+  }
+
+  _bgmKick(dest, startTime, gain = 0.14, pitchStart = 128) {
+    if (!this.ctx || !dest) return;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(pitchStart, startTime);
+    osc.frequency.exponentialRampToValueAtTime(42, startTime + 0.11);
+    g.gain.setValueAtTime(gain, startTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.15);
+    osc.connect(g);
+    g.connect(dest);
+    osc.start(startTime);
+    osc.stop(startTime + 0.17);
+  }
+
+  _bgmNoiseHit(dest, startTime, dur, freq, q, gain) {
+    if (!this.ctx || !dest || !this.noiseBuffer) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(freq, startTime);
+    bp.Q.value = q;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(gain, startTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(dest);
+    src.start(startTime, Math.random() * 0.5, dur + 0.02);
+  }
+
+  _bgmRhodesChord(dest, freqs, startTime, dur, gain = 0.032) {
+    freqs.forEach((f, idx) => {
+      this._bgmTone(dest, f, "sine", startTime, dur, idx === 0 ? gain * 1.15 : gain, 0.018);
+      // Warm Rhodes bell tine harmonic
+      this._bgmTone(dest, f * 2, "triangle", startTime, Math.min(0.24, dur * 0.35), gain * 0.24, 0.008, 2200);
+    });
+  }
+
+  stopBGM(fadeSec = 0.36) {
+    this._bgmSessionId++;
     if (this.bgmTimer) {
       clearInterval(this.bgmTimer);
       this.bgmTimer = null;
+    }
+    this.currentBgmId = null;
+    const oldChan = this._bgmChannelGain;
+    this._bgmChannelGain = null;
+    if (oldChan && this.ctx) {
+      const t = this.ctx.currentTime;
+      try {
+        oldChan.gain.cancelScheduledValues(t);
+        oldChan.gain.setValueAtTime(Math.max(0.0001, oldChan.gain.value), t);
+        oldChan.gain.linearRampToValueAtTime(0.0001, t + Math.max(0.04, fadeSec));
+      } catch (_) {}
+      setTimeout(() => {
+        try { oldChan.disconnect(); } catch (_) {}
+      }, Math.round(fadeSec * 1000) + 120);
+    }
+  }
+
+  playBGM(trackId = "menu_original", opts = {}) {
+    const inRace = !!opts.inRace;
+    const forceRestart = !!opts.forceRestart;
+    if (!this.bgmEnabled) return;
+    if (inRace && !this.raceBgmEnabled) {
+      this.stopBGM(0.32);
+      return;
+    }
+
+    // Already playing the exact requested track cleanly? Just update ducking level and keep seamless loop!
+    if (!forceRestart && this.currentBgmId === trackId && this.bgmTimer) {
+      this._bgmInRace = inRace;
+      this._updateBgmBusGain(0.18);
+      return;
+    }
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    // Smoothly fade out any previous BGM channel (0.38s crossfade, zero clicks, zero overlap)
+    const fadeSec = 0.38;
+    const prevChan = this._bgmChannelGain;
+    if (this.bgmTimer) {
+      clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+    if (prevChan) {
+      const t0 = ctx.currentTime;
+      try {
+        prevChan.gain.cancelScheduledValues(t0);
+        prevChan.gain.setValueAtTime(Math.max(0.0001, prevChan.gain.value), t0);
+        prevChan.gain.linearRampToValueAtTime(0.0001, t0 + fadeSec);
+      } catch (_) {}
+      setTimeout(() => {
+        try { prevChan.disconnect(); } catch (_) {}
+      }, Math.round(fadeSec * 1000) + 140);
+    }
+
+    this._bgmSessionId++;
+    const mySession = this._bgmSessionId;
+    this.currentBgmId = trackId;
+    this._bgmInRace = inRace;
+    this.bgmStep = 0;
+    this._updateBgmBusGain(0.06);
+
+    const chan = ctx.createGain();
+    const now = ctx.currentTime;
+    chan.gain.setValueAtTime(0.0001, now);
+    chan.gain.linearRampToValueAtTime(1.0, now + fadeSec);
+    chan.connect(this.bgmMasterGain || this.masterCompressor || ctx.destination);
+    this._bgmChannelGain = chan;
+
+    // === TRACK 1: ORIGINAL MAIN MENU BGM (100% UNCHANGED CHORDS, TIMBRE & 1500ms CADENCE) ===
+    if (trackId === "menu_original") {
+      const chords = [
+        [164.81, 196.0, 246.94, 293.66, 369.99],
+        [110.0, 220.0, 277.18, 329.63, 392.0],
+        [146.83, 174.61, 220.0, 261.63, 329.63],
+        [98.0, 196.0, 246.94, 293.66, 329.63],
+      ];
+      const tickMenu = () => {
+        if (mySession !== this._bgmSessionId || !this.ctx || this.muted || !this.bgmEnabled) return;
+        if (this.ctx.state !== "running") return;
+        const chord = chords[this.bgmStep % chords.length];
+        this.bgmStep++;
+        const t = this.ctx.currentTime;
+        chord.forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = idx === 0 ? "triangle" : "sine";
+          osc.frequency.setValueAtTime(f, t);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(idx === 0 ? 0.05 : 0.025, t + 0.08);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
+          osc.connect(g);
+          g.connect(chan);
+          osc.start(t);
+          osc.stop(t + 1.5);
+        });
+      };
+      this.bgmTimer = setInterval(tickMenu, 1500);
+      return;
+    }
+
+    // === TRACK 2: GARAGE / SELECT / MISSIONS — Japanese Fusion Jazz / Lounge (100 BPM) ===
+    if (trackId === "garage_lounge") {
+      // 8th-note step = 300ms (100 BPM)
+      const prog = [
+        { chord: [174.61, 220.0, 261.63, 329.63, 392.0], bass: [87.31, 110.0, 130.81, 146.83] },  // Fmaj9
+        { chord: [164.81, 196.0, 246.94, 293.66, 392.0], bass: [82.41, 98.0, 123.47, 138.59] },   // Em7
+        { chord: [146.83, 174.61, 220.0, 261.63, 329.63], bass: [73.42, 87.31, 110.0, 123.47] },  // Dm9
+        { chord: [196.0, 246.94, 293.66, 349.23, 440.0], bass: [98.0, 110.0, 123.47, 146.83] },   // G13
+        { chord: [130.81, 196.0, 246.94, 293.66, 329.63], bass: [65.41, 82.41, 98.0, 110.0] },    // Cmaj9
+        { chord: [110.0, 164.81, 196.0, 246.94, 293.66], bass: [110.0, 98.0, 87.31, 82.41] },     // Am9
+        { chord: [146.83, 174.61, 220.0, 261.63, 329.63], bass: [73.42, 87.31, 98.0, 103.83] },   // Dm9
+        { chord: [196.0, 246.94, 311.13, 349.23, 415.3], bass: [98.0, 123.47, 110.0, 92.5] },     // G7alt
+      ];
+      const leadNotes = [0, 0, 523.25, 0, 493.88, 0, 440.0, 392.0, 0, 0, 440.0, 0, 392.0, 0, 329.63, 0];
+      const tickGarage = () => {
+        if (mySession !== this._bgmSessionId || !this.ctx || this.muted || !this.bgmEnabled) return;
+        if (this.ctx.state !== "running") return;
+        const step = this.bgmStep++;
+        const bar = Math.floor(step / 8) % prog.length;
+        const beat = step % 8;
+        const t = this.ctx.currentTime;
+        const cur = prog[bar];
+        // Syncopated Rhodes chords
+        if (beat === 0) this._bgmRhodesChord(chan, cur.chord, t, 1.35, 0.028);
+        if (beat === 5) this._bgmRhodesChord(chan, cur.chord.slice(1), t, 0.72, 0.018);
+        // Warm walking bass on quarter notes
+        if (beat % 2 === 0) {
+          this._bgmTone(chan, cur.bass[beat / 2], "triangle", t, 0.52, 0.072, 0.014, 480);
+        }
+        // Subtle City-Pop melody sparkle
+        const ln = leadNotes[step % leadNotes.length];
+        if (ln > 0 && bar % 2 === 1) {
+          this._bgmTone(chan, ln, "sine", t, 0.42, 0.020, 0.012);
+        }
+        // Soft brush hi-hat & light jazz rim/kick
+        this._bgmNoiseHit(chan, t, beat % 2 === 0 ? 0.055 : 0.032, 6800, 2.2, beat % 2 === 0 ? 0.016 : 0.010);
+        if (beat === 0 || beat === 5) this._bgmKick(chan, t, 0.068, 96);
+        if (beat === 2 || beat === 6) this._bgmNoiseHit(chan, t, 0.075, 2200, 1.6, 0.024);
+      };
+      tickGarage();
+      this.bgmTimer = setInterval(tickGarage, 300);
+      return;
+    }
+
+    // === TRACK 3: HIGH-SPEED EURO CIRCUIT — 90s Euro-Rock / Breakbeat (140 BPM) ===
+    if (trackId === "race_eurorock") {
+      // 16th-note step = 107ms (~140 BPM)
+      const roots = [82.41, 82.41, 65.41, 73.42]; // E2, E2, C2, D2
+      const leadRiff = [
+        329.63, 0, 392.0, 0, 440.0, 0, 392.0, 329.63,
+        493.88, 0, 440.0, 392.0, 329.63, 0, 293.66, 0,
+        261.63, 0, 329.63, 0, 392.0, 0, 329.63, 261.63,
+        293.66, 0, 329.63, 0, 392.0, 440.0, 493.88, 0,
+      ];
+      const tickEuro = () => {
+        if (mySession !== this._bgmSessionId || !this.ctx || this.muted || !this.bgmEnabled) return;
+        if (this.ctx.state !== "running") return;
+        const step = this.bgmStep++;
+        const s16 = step % 16;
+        const bar = Math.floor(step / 16) % roots.length;
+        const root = roots[bar];
+        const t = this.ctx.currentTime;
+        // Driving 8th-note synth bassline
+        if (s16 % 2 === 0) {
+          const oct = s16 === 6 || s16 === 14 ? 2.0 : 1.0;
+          this._bgmTone(chan, root * oct, "sawtooth", t, 0.19, 0.068, 0.008, 620);
+        }
+        // Breakbeat drum pattern
+        if (s16 === 0 || s16 === 6 || s16 === 10) this._bgmKick(chan, t, 0.135, 138);
+        if (s16 === 4 || s16 === 12) this._bgmNoiseHit(chan, t, 0.11, 1650, 1.1, 0.056);
+        if (s16 % 2 === 0) this._bgmNoiseHit(chan, t, 0.035, 7600, 2.4, s16 % 4 === 2 ? 0.022 : 0.013);
+        // Power-chord stab on bar start
+        if (s16 === 0 || s16 === 8) {
+          this._bgmTone(chan, root * 2, "sawtooth", t, 0.32, 0.026, 0.01, 1450);
+          this._bgmTone(chan, root * 3, "sawtooth", t, 0.32, 0.022, 0.01, 1450);
+        }
+        // Soaring 90s synth lead melody
+        const lNote = leadRiff[step % leadRiff.length];
+        if (lNote > 0) {
+          this._bgmTone(chan, lNote, "square", t, 0.21, 0.032, 0.01, 2100);
+          this._bgmTone(chan, lNote * 1.004, "sawtooth", t, 0.21, 0.020, 0.01, 1900);
+        }
+      };
+      tickEuro();
+      this.bgmTimer = setInterval(tickEuro, 107);
+      return;
+    }
+
+    // === TRACK 4: TECHNICAL / STREET CIRCUIT — J-Fusion / Synthwave (132 BPM) ===
+    if (trackId === "race_jfusion") {
+      // 16th-note step = 114ms (~132 BPM)
+      const bars = [
+        { bass: 73.42, chord: [293.66, 349.23, 440.0, 523.25] },   // Dm7
+        { bass: 87.31, chord: [349.23, 440.0, 523.25, 659.25] },   // Fmaj7
+        { bass: 98.0, chord: [392.0, 493.88, 587.33, 659.25] },    // G6
+        { bass: 110.0, chord: [440.0, 523.25, 659.25, 783.99] },   // Am7
+      ];
+      const fmLead = [
+        587.33, 0, 523.25, 587.33, 0, 659.25, 0, 523.25,
+        440.0, 0, 523.25, 0, 587.33, 0, 0, 0,
+        659.25, 0, 587.33, 523.25, 0, 440.0, 0, 523.25,
+        587.33, 0, 659.25, 783.99, 0, 659.25, 0, 0,
+      ];
+      const tickFusion = () => {
+        if (mySession !== this._bgmSessionId || !this.ctx || this.muted || !this.bgmEnabled) return;
+        if (this.ctx.state !== "running") return;
+        const step = this.bgmStep++;
+        const s16 = step % 16;
+        const bar = Math.floor(step / 16) % bars.length;
+        const b = bars[bar];
+        const t = this.ctx.currentTime;
+        // Funky syncopated octave bass groove
+        if (s16 === 0 || s16 === 3 || s16 === 6 || s16 === 8 || s16 === 11 || s16 === 14) {
+          const mult = s16 === 6 || s16 === 14 ? 2.0 : 1.0;
+          this._bgmTone(chan, b.bass * mult, "triangle", t, 0.16, 0.082, 0.008, 760);
+        }
+        // Bright FM synth pad stabs
+        if (s16 === 0 || s16 === 10) {
+          this._bgmRhodesChord(chan, b.chord, t, 0.42, 0.020);
+        }
+        // Bright J-Fusion FM lead
+        const note = fmLead[step % fmLead.length];
+        if (note > 0) {
+          this._bgmTone(chan, note, "triangle", t, 0.22, 0.036, 0.008, 3200);
+          this._bgmTone(chan, note * 2, "sine", t, 0.11, 0.015, 0.005);
+        }
+        // Four-on-the-floor disco-fusion beat
+        if (s16 % 4 === 0) this._bgmKick(chan, t, 0.12, 125);
+        if (s16 === 4 || s16 === 12) this._bgmNoiseHit(chan, t, 0.095, 2100, 1.3, 0.048);
+        if (s16 % 2 === 1) this._bgmNoiseHit(chan, t, 0.032, 8200, 2.6, 0.016);
+      };
+      tickFusion();
+      this.bgmTimer = setInterval(tickFusion, 114);
+      return;
+    }
+
+    // === TRACK 5: LEGEND DUEL: VS SENNA — Dark Turbo Synth-Orchestral (146 BPM) ===
+    if (trackId === "race_senna") {
+      // 16th-note step = 103ms (~146 BPM)
+      const seq = [
+        { arp: [65.41, 130.81, 155.56, 196.0], pad: [261.63, 311.13, 392.0] },  // Cm
+        { arp: [51.91, 103.83, 130.81, 155.56], pad: [207.65, 261.63, 311.13] }, // Ab
+        { arp: [87.31, 174.61, 207.65, 261.63], pad: [174.61, 207.65, 261.63] }, // Fm
+        { arp: [98.0, 196.0, 246.94, 293.66], pad: [196.0, 246.94, 293.66] },    // G
+      ];
+      const dramaLead = [
+        523.25, 0, 523.25, 0, 622.25, 0, 587.33, 523.25,
+        466.16, 0, 415.30, 0, 392.0, 0, 0, 0,
+        349.23, 0, 415.30, 0, 523.25, 0, 466.16, 415.30,
+        392.0, 0, 493.88, 0, 587.33, 0, 622.25, 0,
+      ];
+      const tickSenna = () => {
+        if (mySession !== this._bgmSessionId || !this.ctx || this.muted || !this.bgmEnabled) return;
+        if (this.ctx.state !== "running") return;
+        const step = this.bgmStep++;
+        const s16 = step % 16;
+        const bar = Math.floor(step / 16) % seq.length;
+        const cur = seq[bar];
+        const t = this.ctx.currentTime;
+        // Relentless dark 16th-note arpeggio bass
+        const arpF = cur.arp[s16 % 4];
+        this._bgmTone(chan, arpF, "sawtooth", t, 0.11, s16 % 4 === 0 ? 0.082 : 0.056, 0.006, 780);
+        // Tense brass/string synth pad swells every bar
+        if (s16 === 0) {
+          cur.pad.forEach((pf) => {
+            this._bgmTone(chan, pf, "sawtooth", t, 1.55, 0.022, 0.16, 1350);
+          });
+        }
+        // Urgent high-tension lead motif
+        const dl = dramaLead[step % dramaLead.length];
+        if (dl > 0) {
+          this._bgmTone(chan, dl, "sawtooth", t, 0.22, 0.032, 0.012, 2400);
+        }
+        // Double-time urgent percussion
+        if (s16 === 0 || s16 === 3 || s16 === 8 || s16 === 10) this._bgmKick(chan, t, 0.145, 148);
+        if (s16 === 4 || s16 === 12) this._bgmNoiseHit(chan, t, 0.105, 1850, 1.15, 0.062);
+        this._bgmNoiseHit(chan, t, 0.028, 8600, 2.8, s16 % 2 === 0 ? 0.018 : 0.011);
+      };
+      tickSenna();
+      this.bgmTimer = setInterval(tickSenna, 103);
+      return;
+    }
+
+    // === TRACK 6: FINISH / RESULTS — Bright Victory Jingle + Mellow Lo-Fi Electric Piano Loop (100 BPM) ===
+    if (trackId === "results_victory") {
+      // Immediate bright 4-note victory fanfare jingle
+      const fanfare = [
+        [523.25, 0.0, 0.16],
+        [659.25, 0.14, 0.16],
+        [783.99, 0.28, 0.18],
+        [1046.5, 0.44, 0.65],
+      ];
+      fanfare.forEach(([f, off, dur]) => {
+        this._bgmTone(chan, f, "triangle", now + off, dur, 0.055, 0.012, 3200);
+        this._bgmTone(chan, f * 0.5, "sine", now + off, dur, 0.032, 0.012);
+      });
+      // Followed by relaxing Lo-Fi Electric Piano loop (8th-note = 300ms)
+      const prog = [
+        { chord: [261.63, 329.63, 392.0, 493.88], bass: 130.81 }, // Cmaj7
+        { chord: [220.0, 261.63, 329.63, 392.0], bass: 110.0 },   // Am7
+        { chord: [174.61, 220.0, 261.63, 329.63], bass: 87.31 },  // Fmaj7
+        { chord: [196.0, 246.94, 293.66, 329.63], bass: 98.0 },   // G6
+      ];
+      const tickVictory = () => {
+        if (mySession !== this._bgmSessionId || !this.ctx || this.muted || !this.bgmEnabled) return;
+        if (this.ctx.state !== "running") return;
+        const step = this.bgmStep++;
+        const bar = Math.floor(step / 8) % prog.length;
+        const beat = step % 8;
+        const t = this.ctx.currentTime;
+        const cur = prog[bar];
+        if (beat === 0) {
+          this._bgmRhodesChord(chan, cur.chord, t, 1.85, 0.026);
+          this._bgmTone(chan, cur.bass, "sine", t, 1.4, 0.062, 0.02);
+        }
+        if (beat === 4) {
+          this._bgmTone(chan, cur.bass * 1.5, "sine", t, 0.75, 0.044, 0.02);
+        }
+        if (beat === 0 || beat === 5) this._bgmKick(chan, t, 0.055, 88);
+        if (beat === 2 || beat === 6) this._bgmNoiseHit(chan, t, 0.05, 2400, 2.0, 0.016);
+      };
+      this.bgmTimer = setInterval(tickVictory, 300);
     }
   }
 }

@@ -2433,6 +2433,21 @@ body {
   background: linear-gradient(135deg, rgba(210, 32, 42, 0.98), rgba(76, 44, 14, 0.98));
 }
 
+.bgm-mode-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bgm-mode-controls select {
+  flex: 1;
+  min-width: 150px;
+}
+.bgm-mode-controls .gt-btn.small {
+  white-space: nowrap;
+  padding: 6px 11px;
+  font-size: 12px;
+}
+
 .senna-duel-banner {
   display: flex;
   justify-content: space-between;
