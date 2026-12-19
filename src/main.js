@@ -17,6 +17,7 @@ import {
   normalizeCarUpgrades,
   pickRandomDrivers,
 } from "./cars.js?v=25";
+import { CAR_STORIES } from "./carStories.js?v=1";
 import {
   CarEntity,
   computeAIInput,
@@ -695,6 +696,9 @@ class PixelTurismoApp {
     } else if (name === "TUNE_CONFIRM") {
       document.getElementById("screen-garage").classList.add("active");
       document.getElementById("screen-tune-confirm").classList.add("active");
+    } else if (name === "CAR_STORY") {
+      document.getElementById("screen-garage").classList.add("active");
+      document.getElementById("screen-car-story").classList.add("active");
     } else if (name === "SETTINGS") document.getElementById("screen-settings").classList.add("active");
     else if (name === "FINISH_CINEMA") {
       if (cinema) cinema.classList.remove("hidden");
@@ -841,6 +845,7 @@ class PixelTurismoApp {
     } else if (
       screenName === "GARAGE" ||
       screenName === "TUNE_CONFIRM" ||
+      screenName === "CAR_STORY" ||
       screenName === "TRACKS" ||
       screenName === "LICENSE" ||
       screenName === "MISSIONS" ||
@@ -1415,15 +1420,36 @@ class PixelTurismoApp {
     };
 
     document.getElementById("btn-select-car-next").onclick = () => {
-      const car = CAR_DEFS[this.selectedCarIdx];
-      if (!this.save.unlockedCars.includes(car.id)) return;
-      this.save.lastCarId = car.id;
-      this.save.lastColorIdx = this.selectedColorIdx;
-      writeSave(this.save);
-      this.state = "TRACKS";
-      this._populateTracks();
-      this._showScreen("TRACKS");
+      this._openCarStoryModal(this.selectedCarIdx);
     };
+
+    const btnGarageToTracks = document.getElementById("btn-garage-to-tracks");
+    if (btnGarageToTracks) {
+      btnGarageToTracks.onclick = () => {
+        const car = CAR_DEFS[this.selectedCarIdx];
+        if (!this.save.unlockedCars.includes(car.id)) {
+          this.audio.playBeep(210, 0.16);
+          return;
+        }
+        this.save.lastCarId = car.id;
+        this.save.lastColorIdx = this.selectedColorIdx;
+        writeSave(this.save);
+        this.state = "TRACKS";
+        this._populateTracks();
+        this._showScreen("TRACKS");
+      };
+    }
+
+    const btnStoryClose = document.getElementById("btn-car-story-close");
+    if (btnStoryClose) btnStoryClose.onclick = () => this._closeCarStoryModal();
+    const btnStoryCloseX = document.getElementById("btn-car-story-close-x");
+    if (btnStoryCloseX) btnStoryCloseX.onclick = () => this._closeCarStoryModal();
+    const storyBackdrop = document.getElementById("screen-car-story");
+    if (storyBackdrop) {
+      storyBackdrop.onclick = (e) => {
+        if (e.target === storyBackdrop) this._closeCarStoryModal();
+      };
+    }
 
     document.getElementById("btn-tracks-back").onclick = () => {
       this.state = "GARAGE";
@@ -1771,6 +1797,11 @@ class PixelTurismoApp {
           this.state = "GARAGE";
           this._showScreen("GARAGE");
         }
+      } else if (this.state === "CAR_STORY") {
+        if (e.code === "Escape" && !e.repeat) {
+          e.preventDefault();
+          this._closeCarStoryModal();
+        }
       }
       this.keys[e.code] = true;
     });
@@ -1851,6 +1882,89 @@ class PixelTurismoApp {
     this._renderGarageSelection();
   }
 
+  _openCarStoryModal(carIdx = this.selectedCarIdx) {
+    const idx = Math.max(0, Math.min(CAR_DEFS.length - 1, carIdx));
+    const car = CAR_DEFS[idx];
+    const data = CAR_STORIES[car.id] || {
+      chassis: `${car.year}`,
+      tags: [car.category],
+      story: car.description || "",
+      fullSpecs: {
+        engine: `${car.engineType || "N/A"}`,
+        output: `${car.powerHP} PS`,
+        transmission: `${car.drivetrain}`,
+        body: `${car.weightKg} kg`,
+        perf: `極速 ${car.topSpeedKmh} km/h · ${car.year}`,
+      },
+      honors: [],
+    };
+
+    const numEl = document.getElementById("story-car-num");
+    if (numEl) numEl.textContent = `#${String(idx + 1).padStart(2, "0")}`;
+    const chassisEl = document.getElementById("story-year-chassis");
+    if (chassisEl) chassisEl.textContent = `${car.year} · ${data.chassis || ""}`;
+    const originEl = document.getElementById("story-origin-pill");
+    if (originEl) originEl.textContent = car.origin || car.category || "";
+    const zhEl = document.getElementById("story-zh-name");
+    if (zhEl) zhEl.textContent = car.zhName;
+    const enEl = document.getElementById("story-en-name");
+    if (enEl) enEl.textContent = car.name;
+
+    const tagsEl = document.getElementById("story-tags");
+    if (tagsEl) {
+      tagsEl.innerHTML = (data.tags || [])
+        .map((t) => `<span class="story-tag">${escapeHtml(t)}</span>`)
+        .join("");
+    }
+
+    const legacyEl = document.getElementById("story-legacy-text");
+    if (legacyEl) legacyEl.textContent = data.story || "";
+
+    const specsEl = document.getElementById("story-specs-grid");
+    if (specsEl) {
+      const s = data.fullSpecs || {};
+      const rows = [
+        ["引擎與排氣量", s.engine],
+        ["馬力 / 扭力", s.output],
+        ["傳動 / 驅動", s.transmission],
+        ["車重與車體", s.body],
+        ["性能與年份", s.perf],
+      ].filter(([, v]) => Boolean(v));
+      specsEl.innerHTML = rows
+        .map(
+          ([label, val]) =>
+            `<div class="story-spec-row"><span class="story-spec-label">${escapeHtml(label)}</span><span class="story-spec-val">${escapeHtml(val)}</span></div>`
+        )
+        .join("");
+    }
+
+    const honorsSection = document.getElementById("story-honors-section");
+    const honorsList = document.getElementById("story-honors-list");
+    const honors = Array.isArray(data.honors) ? data.honors.filter(Boolean) : [];
+    if (honorsSection && honorsList) {
+      if (honors.length > 0) {
+        honorsSection.classList.remove("hidden");
+        honorsList.innerHTML = honors.map((h) => `<li>${escapeHtml(h)}</li>`).join("");
+      } else {
+        honorsSection.classList.add("hidden");
+        honorsList.innerHTML = "";
+      }
+    }
+
+    const scrollBody = document.querySelector("#screen-car-story .story-scroll-body");
+    if (scrollBody) scrollBody.scrollTop = 0;
+
+    this.state = "CAR_STORY";
+    this._showScreen("CAR_STORY");
+    this.audio?.playBeep?.(660, 0.06, "triangle");
+  }
+
+  _closeCarStoryModal() {
+    if (this.state !== "CAR_STORY") return;
+    this.state = "GARAGE";
+    this._showScreen("GARAGE");
+  }
+
   _renderGarageSelection() {
     document.getElementById("credits-display").textContent = `CR ${this.save.credits.toLocaleString()}`;
     const car = CAR_DEFS[this.selectedCarIdx];
@@ -1913,11 +2027,13 @@ class PixelTurismoApp {
     const tuningEl = document.getElementById("tuning-panel");
     const buyBtn = document.getElementById("btn-buy-car");
     const nextBtn = document.getElementById("btn-select-car-next");
+    nextBtn.classList.remove("hidden");
+    const toTracksBtn = document.getElementById("btn-garage-to-tracks");
 
     if (!unlocked) {
       tuningEl.innerHTML = `<div class="tuning-title">🔒 購買解鎖後即可自由購買／裝拆 4 項性能改裝 (倍率 ${car.tuneMult || 1}×)</div>`;
       buyBtn.classList.remove("hidden");
-      nextBtn.classList.add("hidden");
+      if (toTracksBtn) toTracksBtn.disabled = true;
       const canAfford = this.save.credits >= car.price;
       buyBtn.disabled = !canAfford;
       buyBtn.textContent = canAfford
@@ -1925,7 +2041,7 @@ class PixelTurismoApp {
         : `🔒 積分不足 (需 ${car.price.toLocaleString()} Cr)`;
     } else {
       buyBtn.classList.add("hidden");
-      nextBtn.classList.remove("hidden");
+      if (toTracksBtn) toTracksBtn.disabled = false;
       tuningEl.innerHTML = `<div class="tuning-title">🔧 性能改裝 TUNING · 已購零件可免費自由裝拆 (${car.tuneMult || 1}×)</div>`;
       UPGRADE_PARTS.forEach((part) => {
         const eqLv = upgrades.equipped[part.key];
@@ -2791,6 +2907,7 @@ class PixelTurismoApp {
       TITLE: "screen-title",
       GARAGE: "screen-garage",
       TUNE_CONFIRM: "screen-tune-confirm",
+      CAR_STORY: "screen-car-story",
       TRACKS: "screen-tracks",
       LICENSE: "screen-license",
       MISSIONS: "screen-missions",

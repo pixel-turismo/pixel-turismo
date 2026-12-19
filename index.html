@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=24" />
+  <link rel="stylesheet" href="style.css?v=25" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -63,6 +63,7 @@
         <button id="btn-garage-back" class="gt-btn small">◀ 返回</button>
         <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />GARAGE &amp; DEALERSHIP // 30 輛傳奇車庫</div>
         <div class="topbar-right-group">
+          <button id="btn-garage-to-tracks" class="gt-btn small" type="button">前往賽道選單 ▸</button>
           <button id="btn-garage-backup" class="gt-btn small">💾 存檔備份</button>
           <div id="credits-display" class="credits-pill">CR 15,000</div>
         </div>
@@ -121,7 +122,47 @@
           </div>
 
           <button id="btn-buy-car" class="gt-btn buy-btn full hidden">🔓 購買解鎖</button>
-          <button id="btn-select-car-next" class="gt-btn primary full">選擇此車並前往賽道 ▶</button>
+          <button id="btn-select-car-next" class="gt-btn primary full" type="button">查看故事與完整規格 ▸</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CAR STORY & FULL SPECIFICATIONS MODAL -->
+    <div id="screen-car-story" class="overlay-screen modal-backdrop">
+      <div class="modal-box car-story-modal" role="dialog" aria-modal="true" aria-labelledby="story-zh-name">
+        <div class="story-header">
+          <div class="story-header-main">
+            <div class="story-meta-row">
+              <span id="story-car-num" class="story-num-badge">#01</span>
+              <span id="story-year-chassis" class="story-chassis-pill">2002 · BNR34</span>
+              <span id="story-origin-pill" class="story-origin-pill">JAPAN</span>
+            </div>
+            <h2 id="story-zh-name" class="story-title">日產 Skyline GT-R (BNR34)</h2>
+            <div id="story-en-name" class="story-en">Nissan Skyline GT-R V-Spec II</div>
+            <div id="story-tags" class="story-tags"></div>
+          </div>
+          <button id="btn-car-story-close-x" class="story-close-x" type="button" aria-label="關閉">✕</button>
+        </div>
+
+        <div class="story-scroll-body">
+          <section class="story-section">
+            <div class="story-section-title">傳奇故事 // LEGACY</div>
+            <p id="story-legacy-text" class="story-legacy-text"></p>
+          </section>
+
+          <section class="story-section">
+            <div class="story-section-title">詳細技術規格 // FULL SPECS</div>
+            <div id="story-specs-grid" class="story-specs-grid"></div>
+          </section>
+
+          <section id="story-honors-section" class="story-section story-honors-section">
+            <div class="story-section-title honors-title">🏆 奪冠與榮譽 // HONORS &amp; TITLES</div>
+            <ul id="story-honors-list" class="story-honors-list"></ul>
+          </section>
+        </div>
+
+        <div class="story-footer">
+          <button id="btn-car-story-close" class="gt-btn primary full" type="button">關閉</button>
         </div>
       </div>
     </div>
@@ -627,6 +668,6 @@
     <div id="gamepad-toast" class="gamepad-toast hidden" role="status" aria-live="polite">🎮 Controller Connected</div>
   </div>
 
-  <script type="module" src="src/main.js?v=43"></script>
+  <script type="module" src="src/main.js?v=44"></script>
 </body>
 </html>
