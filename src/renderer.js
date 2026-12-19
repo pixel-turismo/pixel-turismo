@@ -652,6 +652,7 @@ in float vViewDist;
 uniform sampler2D uAtlas;
 uniform vec3 uSunDir;
 uniform vec3 uCamPos;
+uniform float uTime;
 uniform vec3 uFogColor;
 uniform float uFogStart;
 uniform float uFogEnd;
@@ -687,10 +688,18 @@ void main() {
   vec4 tex = texture(uAtlas, vUV);
   vec3 base = tex.rgb * vColor;
 
-  // PBR-inspired surface shading: micro-bump relief from texture derivatives + GGX-style specular + Fresnel sky rim
+  // PBR-inspired surface shading: micro-bump relief + animated water wave ripples + GGX-style specular + Fresnel sky rim
   vec3 N = normalize(vNormal);
   float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
   vec3 bumpGrad = vec3(dFdx(luma), 0.0, dFdy(luma)) * 0.42;
+
+  // Detect azure harbor/reservoir water surface for animated sunlit wave ripples & crisp specular sparkle
+  float isWater = clamp((base.b - max(base.r, base.g * 0.88)) * 4.5, 0.0, 1.0) * step(0.85, N.y);
+  if (isWater > 0.15) {
+    float w1 = sin(vWorldPos.x * 0.28 + uTime * 1.9 + vWorldPos.z * 0.17);
+    float w2 = cos(vWorldPos.z * 0.34 - uTime * 1.45 + vWorldPos.x * 0.13);
+    bumpGrad += vec3(w1 * 0.11, 0.0, w2 * 0.11) * isWater;
+  }
   vec3 Nb = normalize(N - bumpGrad);
 
   vec3 L = normalize(uSunDir);
@@ -702,12 +711,12 @@ void main() {
   float ndoth = max(dot(Nb, H), 0.0);
   float hemi = 0.5 + 0.5 * Nb.y;
 
-  // Roughness estimate: green foliage/grass stays matte, while asphalt, glass, water & car paint catch crisp sunlit sheen
+  // Roughness estimate: green foliage/grass stays matte, while water, asphalt, glass & car paint catch crisp sunlit sheen
   float isGreen = clamp((base.g - max(base.r, base.b)) * 3.2, 0.0, 1.0);
-  float gloss = (1.0 - isGreen * 0.85) * (0.28 + 0.48 * luma);
-  float specPow = mix(10.0, 48.0, gloss);
+  float gloss = mix((1.0 - isGreen * 0.85) * (0.28 + 0.48 * luma), 0.92, isWater);
+  float specPow = mix(10.0, 72.0, gloss);
   float fresnel = 0.04 + 0.96 * pow(1.0 - ndotv, 4.0);
-  float spec = pow(ndoth, specPow) * (0.14 + 0.28 * gloss) * (0.4 + 0.6 * fresnel) * step(0.02, ndotl);
+  float spec = pow(ndoth, specPow) * (0.14 + 0.36 * gloss) * (0.4 + 0.6 * fresnel) * step(0.02, ndotl);
 
   vec3 ambient = mix(vec3(0.24, 0.26, 0.28), uFogColor * 0.68, hemi);
   vec3 direct = vec3(1.04, 1.00, 0.94) * (ndotl * 0.72);
@@ -896,7 +905,7 @@ export class RetroRenderer {
     }
   }
 
-  beginFrame(theme, cameraEye, cameraTarget, fovDeg = 62) {
+  beginFrame(theme, cameraEye, cameraTarget, fovDeg = 62, timeSec = 0) {
     const gl = this.gl;
     this.resizeCanvas();
 
@@ -937,6 +946,7 @@ export class RetroRenderer {
     );
     gl.uniform3fv(gl.getUniformLocation(this.sceneProg, "uSunDir"), theme.sunDir || [0.5, 0.85, 0.3]);
     gl.uniform3fv(gl.getUniformLocation(this.sceneProg, "uCamPos"), cameraEye);
+    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uTime"), timeSec || 0);
     gl.uniform3fv(gl.getUniformLocation(this.sceneProg, "uFogColor"), theme.fogColor || theme.skyHorizon);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uFogStart"), theme.fogStart ?? 160);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uFogEnd"), theme.fogEnd ?? 460);

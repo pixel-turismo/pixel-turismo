@@ -3145,42 +3145,83 @@ export function buildTrackInstance(gl, trackDef) {
     });
   }
 
-  // (E) MONACO: Casino de Monte-Carlo, Rainier III Pool, Port Hercule Superyachts, Harbor Cranes & Tunnel Rooftop Buildings
+  // (E) MONACO: Satellite-Accurate Monte-Carlo Hillside City, Casino Palace, Fairmont Canyon, Port Hercule Marina & Riviera Cliffs!
   if (trackDef.id === "monaco") {
-    // 1. Fill ENTIRE Monaco inland & infield with dense terraced Mediterranean apartments, hotels, plazas & trees!
+    // 1. Fill ENTIRE Monaco Infield with dense terraced Mediterranean apartments, hotels, plazas & palms!
     fillUrbanInfield("monaco");
 
-    // 2. Casino de Monte-Carlo Palace at Casino Square (u ~ 0.288)
+    // 2. Dense Outer Monte-Carlo & Condamine Hillside City climbing the West (Rue Grimaldi) & North (L'Hermitage / Metropole) cliffs!
+    const monacoPal = [
+      [0.95, 0.87, 0.74],
+      [0.92, 0.70, 0.58],
+      [0.96, 0.92, 0.84],
+      [0.90, 0.78, 0.66],
+      [0.95, 0.80, 0.72],
+    ];
+    let outIdx = 0;
+    for (let gx = b.minX - 180; gx <= b.maxX + 95; gx += 26) {
+      for (let gz = b.minZ - 175; gz <= b.maxZ + 80; gz += 26) {
+        const jx = gx + (rand() - 0.5) * 8;
+        const jz = gz + (rand() - 0.5) * 8;
+        if (isWaterAt(jx, jz) || isInsideLoopXZ(jx, jz)) continue;
+        // Keep Southeast Port Hercule open ocean completely free of land buildings
+        if (jx > -175 && jz > -25) continue;
+        if (!isClearOfTrack([jx, 0, jz], 20.5)) continue;
+        const ty = getTerrainY(jx, jz) - 0.8;
+        if (outIdx % 6 === 5) {
+          addCircuitTree([jx, 0, jz], outIdx * 19, "monza_park");
+          outIdx++;
+          continue;
+        }
+        const bw = 13.5 + (outIdx % 3) * 2.5;
+        const bd = 13.5 + ((outIdx + 1) % 3) * 2.5;
+        const slopeBoost = Math.max(0, (-jz - 60) * 0.05 + Math.max(0, -jx - 260) * 0.04);
+        const h = 13 + (outIdx % 5) * 5.0 + slopeBoost;
+        const col = monacoPal[outIdx % monacoPal.length];
+        const tile = outIdx % 2 === 0 ? [1, 7] : [0, 5];
+        mb.addBox(jx, ty + h * 0.5, jz, bw, h, bd, col, tile, [0.76, 0.36, 0.26]);
+        mb.addPrism(jx, ty + h, ty + h + 2.4, -bw * 0.52, jz - bd * 0.52, bw * 0.52, jz + bd * 0.52, -bw * 0.26, jz - bd * 0.26, bw * 0.26, jz + bd * 0.26, [0.78, 0.36, 0.26], [0.84, 0.42, 0.30], [1, 7]);
+        outIdx++;
+      }
+    }
+
+    // 3. Casino de Monte-Carlo Palace (classical facade, columned portico, twin copper-green domes) + Jardins du Casino
     const casS = samples[Math.floor(n * 0.288)];
-    const casPos = Vec3.add(casS.pos, Vec3.scale(casS.right, -(casS.w * 0.5 + barrierOffset + 13.5)));
-    if (isClearOfTrack(casPos, 13.0)) {
-      const cPlinth = Math.max(1.0, casPos[1] - (groundY - 0.6));
-      mb.addOrientedBox([casPos[0], groundY - 0.6 + cPlinth * 0.5, casPos[2]], casS.right, [0, 1, 0], casS.tangent, 15.2, cPlinth, 25.2, [0.56, 0.58, 0.62], [3, 1]);
-      mb.addOrientedBox(Vec3.add(casPos, [0, 5.5, 0]), casS.right, casS.up, casS.tangent, 14.0, 11.0, 24.0, [0.96, 0.91, 0.80], [0, 5]);
-      [-7.5, 7.5].forEach((dz) => {
-        const domeP = Vec3.add(casPos, Vec3.add(Vec3.scale(casS.tangent, dz), [0, 13.2, 0]));
-        mb.addOrientedBox(domeP, casS.right, casS.up, casS.tangent, 6.2, 4.6, 6.2, [0.22, 0.58, 0.50]);
+    const casPos = Vec3.add(casS.pos, Vec3.scale(casS.right, -(casS.w * 0.5 + barrierOffset + 14.5)));
+    if (isClearOfTrack(casPos, 13.5)) {
+      const cPlinth = Math.max(1.2, casPos[1] - (groundY - 0.6));
+      mb.addOrientedBox([casPos[0], groundY - 0.6 + cPlinth * 0.5, casPos[2]], casS.right, [0, 1, 0], casS.tangent, 16.5, cPlinth, 28.0, [0.56, 0.58, 0.62], [3, 1]);
+      mb.addOrientedBox(Vec3.add(casPos, [0, 6.0, 0]), casS.right, casS.up, casS.tangent, 15.0, 12.0, 26.0, [0.97, 0.92, 0.82], [0, 5]);
+      // Classical entry portico columns facing Casino Square
+      for (let colI = -2; colI <= 2; colI++) {
+        const cp = Vec3.add(casPos, Vec3.add(Vec3.scale(casS.right, 8.2), Vec3.scale(casS.tangent, colI * 3.4)));
+        mb.addOrientedBox([cp[0], casPos[1] + 4.2, cp[2]], casS.right, [0, 1, 0], casS.tangent, 0.9, 8.4, 0.9, [0.96, 0.93, 0.86]);
+      }
+      // Twin Belle-Epoque copper-green domes
+      [-8.0, 8.0].forEach((dz) => {
+        const domeP = Vec3.add(casPos, Vec3.add(Vec3.scale(casS.tangent, dz), [0, 14.2, 0]));
+        mb.addPrism(domeP[0], domeP[1] - 2.2, domeP[1] + 3.2, -3.5, domeP[2] - 3.5, 3.5, domeP[2] + 3.5, -1.2, domeP[2] - 1.2, 1.2, domeP[2] + 1.2, [0.20, 0.56, 0.48], [0.26, 0.64, 0.56], [0, 5]);
       });
     }
 
-    // 2. Fairmont Hotel & Riviera Apartment blocks perched DIRECTLY above the Seafront Tunnel roof slab!
-    for (let ti = 0; ti < n; ti += 18) {
+    // 4. Fairmont Hotel & Riviera Apartment blocks perched solidly DIRECTLY above the Seafront Tunnel roof slab!
+    for (let ti = 0; ti < n; ti += 16) {
       const ts = samples[ti];
       if (!ts.tunnel) continue;
       const topPos = Vec3.add(ts.pos, Vec3.add(Vec3.scale(ts.right, 2.0), [0, 6.0, 0]));
-      const h = 14 + (ti % 10);
-      const col = ti % 36 === 0 ? [0.94, 0.88, 0.78] : [0.92, 0.74, 0.64];
-      mb.addOrientedBox(Vec3.add(topPos, [0, h * 0.5, 0]), ts.right, [0, 1, 0], ts.tangent, 12.0, h, 14.5, col, ti % 36 === 0 ? [0, 5] : [1, 7], [0.76, 0.36, 0.28]);
+      const h = 15 + (ti % 10);
+      const col = ti % 32 === 0 ? [0.95, 0.89, 0.79] : [0.92, 0.74, 0.64];
+      mb.addOrientedBox(Vec3.add(topPos, [0, h * 0.5, 0]), ts.right, [0, 1, 0], ts.tangent, 12.6, h, 15.0, col, ti % 32 === 0 ? [0, 5] : [1, 7], [0.76, 0.36, 0.28]);
     }
 
-    // 3. Rainier III Nautical Stadium Turquoise Swimming Pool (u ~ 0.805)
+    // 5. Rainier III Turquoise Swimming Pool (Piscine) + Swimming Pool Grandstands + La Rascasse Cafe Terrace
     const poolS = samples[Math.floor(n * 0.805)];
     for (const side of [1, -1]) {
       const poolPos = Vec3.add(poolS.pos, Vec3.scale(poolS.right, side * (poolS.w * 0.5 + barrierOffset + 11.5)));
       if (isClearOfTrack(poolPos, 11.0)) {
         const qH = Math.max(0.8, poolPos[1] - (groundY - 0.5));
-        mb.addOrientedBox([poolPos[0], groundY - 0.5 + qH * 0.5, poolPos[2]], poolS.right, [0, 1, 0], poolS.tangent, 13.0, qH, 23.0, [0.64, 0.66, 0.70], [3, 1]);
-        mb.addOrientedBox(Vec3.add(poolPos, [0, 0.15, 0]), poolS.right, poolS.up, poolS.tangent, 12.0, 0.7, 22.0, [0.94, 0.96, 0.98], [2, 2], [0.95, 1.0, 1.0]);
+        mb.addOrientedBox([poolPos[0], groundY - 0.5 + qH * 0.5, poolPos[2]], poolS.right, [0, 1, 0], poolS.tangent, 13.5, qH, 24.0, [0.64, 0.66, 0.70], [3, 1]);
+        mb.addOrientedBox(Vec3.add(poolPos, [0, 0.15, 0]), poolS.right, poolS.up, poolS.tangent, 12.2, 0.7, 22.5, [0.94, 0.96, 0.98], [2, 2], [0.95, 1.0, 1.0]);
         const pTop = Vec3.add(poolPos, [0, 0.54, 0]);
         const rx = Vec3.scale(poolS.right, 4.8);
         const fz = Vec3.scale(poolS.tangent, 9.6);
@@ -3197,41 +3238,67 @@ export function buildTrackInstance(gl, trackDef) {
         break;
       }
     }
+    // Piscine Grandstands & La Rascasse Waterfront Restaurant
+    [0.74, 0.77, 0.87].forEach((gu, idx) => {
+      const gs = samples[Math.floor(n * gu)];
+      const side = idx === 2 ? -1 : 1;
+      const gp = Vec3.add(gs.pos, Vec3.scale(gs.right, side * (gs.w * 0.5 + barrierOffset + 10.5)));
+      if (!isWaterAt(gp[0], gp[2]) && isClearOfTrack(gp, 13.5)) {
+        addGrandstand(gp, gs.right, gs.up, gs.tangent, 8.8, 15.0, -side, idx === 2 ? [0.88, 0.20, 0.22] : [0.92, 0.94, 0.97]);
+      }
+    });
 
-    // 4. Expanded Port Hercule Superyacht Fleet (with pointed 3D bows!) + Stone Jetty Piers + Yellow Harbor Cranes
-    [0.58, 0.62, 0.66, 0.70, 0.74, 0.78, 0.84, 0.88].forEach((yu, idx) => {
+    // 6. Port Hercule Stone Breakwater Jetty (Jetee Lucciana) + 3 Parallel Yacht Pontoons + 14 Pointed-Bow Superyachts!
+    const addYacht = (yx, yz, right, fwd, yw, yl) => {
+      if (!isWaterAt(yx, yz) || !isClearOfTrack([yx, 0, yz], 17.5)) return;
+      // White hull + tapered pointed bow + blue-glass bridge cabin + upper sun deck canopy + mast
+      mb.addOrientedBox([yx, groundY + 1.05, yz], right, [0, 1, 0], fwd, yw, 2.0, yl * 0.74, [0.96, 0.97, 0.99], [3, 7]);
+      const bow1 = Vec3.add([yx, groundY + 1.05, yz], Vec3.scale(fwd, yl * 0.45));
+      mb.addOrientedBox(bow1, right, [0, 1, 0], fwd, yw * 0.60, 1.85, yl * 0.22, [0.96, 0.97, 0.99], [3, 7]);
+      const bow2 = Vec3.add([yx, groundY + 1.12, yz], Vec3.scale(fwd, yl * 0.60));
+      mb.addOrientedBox(bow2, right, [0, 1, 0], fwd, yw * 0.26, 1.5, yl * 0.14, [0.18, 0.44, 0.76]);
+      mb.addOrientedBox([yx, groundY + 2.75, yz], right, [0, 1, 0], fwd, yw * 0.78, 1.4, yl * 0.54, [0.20, 0.46, 0.76], [1, 5]);
+      mb.addOrientedBox([yx, groundY + 3.95, yz], right, [0, 1, 0], fwd, yw * 0.54, 0.95, yl * 0.30, [0.97, 0.98, 1.0], [3, 7]);
+      mb.addBox(yx, groundY + 6.9, yz, 0.32, 5.0, 0.32, [0.90, 0.92, 0.95]);
+    };
+
+    // Three parallel stone marina finger piers extending into Port Hercule (matching satellite view!)
+    [40, 108, 176].forEach((pz, pIdx) => {
+      if (isWaterAt(-110, pz) && isClearOfTrack([-110, 0, pz], 22.0)) {
+        mb.addBox(-95, groundY + 0.65, pz, 115.0, 1.5, 6.5, [0.68, 0.70, 0.73], [3, 1]);
+        // Moored superyachts along both sides of each stone pontoon
+        [-132, -96, -58].forEach((yx, yIdx) => {
+          addYacht(yx, pz - 12.5, [1, 0, 0], [0, 0, 1], 5.4, 17.5 + ((pIdx + yIdx) % 3) * 3.5);
+          addYacht(yx + 14, pz + 12.5, [1, 0, 0], [0, 0, -1], 5.0, 16.0 + ((pIdx + yIdx + 1) % 3) * 3.0);
+        });
+      }
+    });
+    // Outer Port Hercule Breakwater Pier (Jetee Lucciana) protecting the harbor entrance
+    mb.addOrientedBox([135, groundY + 1.0, 130], [0.7, 0, -0.7], [0, 1, 0], [0.7, 0, 0.7], 14.0, 2.2, 165.0, [0.66, 0.68, 0.72], [3, 1]);
+    // Iconic superyachts moored along Nouvelle Chicane / Tabac waterfront quay
+    [0.58, 0.62, 0.67, 0.72, 0.84].forEach((yu, idx) => {
       const ys = samples[Math.floor(n * yu)];
       for (const side of [-1, 1]) {
-        const dist = ys.w * 0.5 + 22.0 + (idx % 3) * 12.0;
-        const yp = Vec3.add(ys.pos, Vec3.scale(ys.right, side * dist));
+        const yp = Vec3.add(ys.pos, Vec3.scale(ys.right, side * (ys.w * 0.5 + 24.0)));
         if (isWaterAt(yp[0], yp[2]) && isClearOfTrack(yp, 18.0)) {
-          const yw = 5.2 + (idx % 2) * 1.1;
-          const yl = 16.5 + (idx % 3) * 4.5;
-          // White luxury hull + pointed bow wedge + blue tinted bridge cabin + upper sun deck + tall mast
-          mb.addOrientedBox([yp[0], groundY + 1.1, yp[2]], ys.right, [0, 1, 0], ys.tangent, yw, 2.0, yl * 0.78, [0.96, 0.97, 0.99], [3, 7]);
-          const bowC = Vec3.add([yp[0], groundY + 1.1, yp[2]], Vec3.scale(ys.tangent, yl * 0.48));
-          mb.addOrientedBox(bowC, ys.right, [0, 1, 0], ys.tangent, yw * 0.58, 1.8, yl * 0.24, [0.96, 0.97, 0.99], [3, 7]);
-          const bowTip = Vec3.add([yp[0], groundY + 1.15, yp[2]], Vec3.scale(ys.tangent, yl * 0.64));
-          mb.addOrientedBox(bowTip, ys.right, [0, 1, 0], ys.tangent, yw * 0.24, 1.5, yl * 0.14, [0.18, 0.42, 0.72]);
-          mb.addOrientedBox([yp[0], groundY + 2.75, yp[2]], ys.right, [0, 1, 0], ys.tangent, yw * 0.78, 1.4, yl * 0.56, [0.22, 0.44, 0.72], [1, 5]);
-          mb.addOrientedBox([yp[0], groundY + 4.0, yp[2]], ys.right, [0, 1, 0], ys.tangent, yw * 0.52, 1.0, yl * 0.30, [0.96, 0.97, 0.99], [3, 7]);
-          mb.addBox(yp[0], groundY + 7.0, yp[2], 0.35, 5.2, 0.35, [0.90, 0.92, 0.95]);
-          if (idx % 3 === 0) {
-            const jettyP = Vec3.add(yp, Vec3.scale(ys.right, -side * 7.5));
-            if (isClearOfTrack(jettyP, 13.5)) {
-              mb.addOrientedBox([jettyP[0], groundY + 0.65, jettyP[2]], ys.right, [0, 1, 0], ys.tangent, 6.2, 1.5, yl + 6.0, [0.64, 0.65, 0.67], [3, 1]);
-            }
-          }
-          if (idx === 1 || idx === 5) {
-            const crP = Vec3.add(yp, Vec3.scale(ys.right, -side * 6.5));
-            if (isClearOfTrack(crP, 16.0)) {
-              mb.addBox(crP[0], groundY + 9.0, crP[2], 1.6, 18.0, 1.6, [0.95, 0.76, 0.16]);
-              mb.addOrientedBox([crP[0], groundY + 17.5, crP[2]], ys.right, [0, 1, 0], ys.tangent, 18.0, 1.2, 1.2, [0.95, 0.76, 0.16]);
-            }
-          }
+          addYacht(yp[0], yp[2], ys.right, ys.tangent, 5.6, 19.0 + (idx % 3) * 4.0);
           break;
         }
       }
+    });
+
+    // 7. Towering French Riviera Coastal Limestone & Olive Cliffs (Tete de Chien) framing North & West backdrop
+    const cliffArc = [
+      [-460, -240, 140, 62], [-340, -350, 150, 74], [-180, -400, 160, 82],
+      [-10, -410, 160, 78], [160, -390, 150, 68], [320, -340, 140, 56],
+      [-470, -80, 135, 58], [-465, 90, 135, 52], [-440, 250, 130, 46],
+    ];
+    cliffArc.forEach(([cxP, czP, cw, ch], idx) => {
+      if (!isClearOfTrack([cxP, 0, czP], 115.0)) return;
+      const baseY = getTerrainY(cxP, czP) - 4.0;
+      const cBase = idx % 2 === 0 ? [0.54, 0.58, 0.46] : [0.58, 0.58, 0.50];
+      const cPeak = [0.66, 0.68, 0.58];
+      mb.addPrism(cxP, baseY, baseY + ch, -cw * 0.55, czP - cw * 0.55, cw * 0.55, czP + cw * 0.55, -cw * 0.16, czP - cw * 0.16, cw * 0.16, czP + cw * 0.16, cBase, cPeak, [3, 0]);
     });
   }
 
