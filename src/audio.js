@@ -442,13 +442,30 @@ export function computeEngineAudioParams(carDef, rpm, throttle = 0, blipBoost = 
   };
 }
 
+export function computeAudioBalanceScales(balance = 0) {
+  const b = Math.max(-1, Math.min(1, Number(balance) || 0));
+  if (b <= 0) {
+    return {
+      sfxScale: 1.0,
+      bgmScale: Math.cos((-b) * Math.PI * 0.5),
+    };
+  }
+  return {
+    sfxScale: Math.cos(b * Math.PI * 0.5),
+    bgmScale: 1.0,
+  };
+}
+
 export class RetroAudio {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.sfxMuted = false;
+    this.bgmMuted = false;
     this.volume = 0.75;
     this.bgmEnabled = true;
     this.bgmVolume = 0.70;
+    this.audioBalance = 0; // -1 = engine priority, 0 = balanced, +1 = music priority
     this.raceBgmEnabled = true;
     this.engineActive = false;
     this.bgmTimer = null;
@@ -456,6 +473,8 @@ export class RetroAudio {
     this.currentBgmId = null;
     this._bgmChannelGain = null;
     this._bgmInRace = false;
+    this._bgmPaused = false;
+    this._bgmPreviewBoostTimer = null;
     this._bgmSessionId = 0;
     this.unlocked = false;
     this.shiftCutUntil = 0;
@@ -519,7 +538,12 @@ export class RetroAudio {
     this.masterCompressor.connect(this.masterGain);
     this.masterGain.connect(ctx.destination);
 
-    // Independent BGM master bus (scaled by bgmVolume & subtle in-race ducking so engine/tires always shine)
+    // Independent SFX / Engine master bus (scaled by volume, sfxMuted & balance slider)
+    this.sfxMasterGain = ctx.createGain();
+    this.sfxMasterGain.gain.value = this._effectiveSfxBusGain();
+    this.sfxMasterGain.connect(this.masterCompressor);
+
+    // Independent BGM master bus (scaled by bgmVolume, bgmMuted, balance & subtle in-race/pause ducking)
     this.bgmMasterGain = ctx.createGain();
     this.bgmMasterGain.gain.value = this._effectiveBgmBusGain();
     this.bgmMasterGain.connect(this.masterCompressor);
@@ -594,7 +618,7 @@ export class RetroAudio {
     this.engineFilter.connect(this.engineFormant);
     this.engineFormant.connect(this.engineBassBoost);
     this.engineBassBoost.connect(this.engineGain);
-    this.engineGain.connect(this.masterCompressor);
+    this.engineGain.connect(this.sfxMasterGain);
 
     this.oscSub.start();
     this.osc1.start();
@@ -608,7 +632,7 @@ export class RetroAudio {
     this.whineGain = ctx.createGain();
     this.whineGain.gain.value = 0;
     this.whineOsc.connect(this.whineGain);
-    this.whineGain.connect(this.masterCompressor);
+    this.whineGain.connect(this.sfxMasterGain);
     this.whineOsc.start();
 
     // Tire screech & gravel rumble loop
@@ -623,20 +647,34 @@ export class RetroAudio {
     this.screechGain.gain.value = 0;
     this.screechSrc.connect(this.screechFilter);
     this.screechFilter.connect(this.screechGain);
-    this.screechGain.connect(this.masterCompressor);
+    this.screechGain.connect(this.sfxMasterGain);
     this.screechSrc.start();
   }
 
   _effectiveMasterGain() {
-    return this.muted ? 0 : Math.max(0, Math.min(1, this.volume)) * 0.46;
+    return this.muted ? 0 : 0.46;
+  }
+
+  _effectiveSfxBusGain() {
+    if (this.muted || this.sfxMuted) return 0;
+    const v = Math.max(0, Math.min(1, this.volume));
+    const { sfxScale } = computeAudioBalanceScales(this.audioBalance);
+    return v * sfxScale;
   }
 
   _effectiveBgmBusGain() {
-    if (this.muted || !this.bgmEnabled) return 0;
+    if (this.muted || this.bgmMuted || !this.bgmEnabled) return 0;
     const v = Math.max(0, Math.min(1, this.bgmVolume));
-    // Slightly duck BGM during active racing so engine RPM, turbo & tire screech stay crisp and prominent
-    const raceScale = this._bgmInRace ? 0.56 : 1.0;
-    return v * raceScale;
+    const { bgmScale } = computeAudioBalanceScales(this.audioBalance);
+    // Slightly duck BGM during active racing so engine RPM, turbo & tire screech stay crisp and prominent.
+    // While paused, keep a soft subtle level (unless user is actively dragging the mixer slider to preview).
+    let contextScale = 1.0;
+    if (this._bgmPaused) {
+      contextScale = this._bgmPreviewBoostTimer ? 0.85 : 0.36;
+    } else if (this._bgmInRace) {
+      contextScale = 0.56;
+    }
+    return v * bgmScale * contextScale;
   }
 
   _updateBgmBusGain(tc = 0.05) {
@@ -645,23 +683,69 @@ export class RetroAudio {
     }
   }
 
+  _updateSfxBusGain(tc = 0.04) {
+    if (this.sfxMasterGain && this.ctx) {
+      this.sfxMasterGain.gain.setTargetAtTime(this._effectiveSfxBusGain(), this.ctx.currentTime, tc);
+    }
+  }
+
+  _updateMixerGains(tc = 0.04) {
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this._effectiveMasterGain(), this.ctx.currentTime, tc);
+    }
+    this._updateSfxBusGain(tc);
+    this._updateBgmBusGain(tc);
+  }
+
   setMuted(muted) {
     this.muted = !!muted;
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this._effectiveMasterGain(), this.ctx.currentTime, 0.03);
-    }
+    this._updateMixerGains(0.03);
+  }
+
+  setSfxMuted(muted) {
+    this.sfxMuted = !!muted;
+    this._updateSfxBusGain(0.03);
+  }
+
+  setBgmMuted(muted) {
+    this.bgmMuted = !!muted;
     this._updateBgmBusGain(0.03);
   }
 
   setVolume(vol) {
-    this.volume = Math.max(0, Math.min(1, Number(vol)));
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this._effectiveMasterGain(), this.ctx.currentTime, 0.03);
-    }
+    this.volume = Math.max(0, Math.min(1, Number(vol) || 0));
+    this._updateSfxBusGain(0.03);
   }
 
   setBgmVolume(vol) {
-    this.bgmVolume = Math.max(0, Math.min(1, Number(vol)));
+    this.bgmVolume = Math.max(0, Math.min(1, Number(vol) || 0));
+    this._updateBgmBusGain(0.04);
+  }
+
+  setAudioBalance(balance) {
+    this.audioBalance = Math.max(-1, Math.min(1, Number(balance) || 0));
+    this._updateSfxBusGain(0.035);
+    this._updateBgmBusGain(0.035);
+  }
+
+  setBgmPausedMode(paused) {
+    this._bgmPaused = !!paused;
+    if (!this._bgmPaused && this._bgmPreviewBoostTimer) {
+      clearTimeout(this._bgmPreviewBoostTimer);
+      this._bgmPreviewBoostTimer = null;
+    }
+    this._updateBgmBusGain(this._bgmPaused ? 0.14 : 0.18);
+  }
+
+  boostPauseBgmPreview(durationMs = 1600) {
+    if (!this._bgmPaused) return;
+    if (this._bgmPreviewBoostTimer) {
+      clearTimeout(this._bgmPreviewBoostTimer);
+    }
+    this._bgmPreviewBoostTimer = setTimeout(() => {
+      this._bgmPreviewBoostTimer = null;
+      this._updateBgmBusGain(0.22);
+    }, durationMs);
     this._updateBgmBusGain(0.04);
   }
 
@@ -851,7 +935,7 @@ export class RetroAudio {
 
     src.connect(bp);
     bp.connect(g);
-    g.connect(this.masterCompressor || this.masterGain);
+    g.connect(this.sfxMasterGain || this.masterCompressor || this.masterGain);
     src.start(t, Math.random() * 0.4, 0.15);
   }
 
@@ -877,7 +961,7 @@ export class RetroAudio {
 
     src.connect(bp);
     bp.connect(g);
-    g.connect(this.masterCompressor || this.masterGain);
+    g.connect(this.sfxMasterGain || this.masterCompressor || this.masterGain);
     src.start(t, Math.random() * 0.5, 0.18);
   }
 
@@ -897,7 +981,7 @@ export class RetroAudio {
     og.gain.setValueAtTime(0.30 * amp, t);
     og.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
     osc.connect(og);
-    og.connect(this.masterCompressor || this.masterGain);
+    og.connect(this.sfxMasterGain || this.masterCompressor || this.masterGain);
     osc.start(t);
     osc.stop(t + 0.21);
 
@@ -913,7 +997,7 @@ export class RetroAudio {
     ng.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
     src.connect(lp);
     lp.connect(ng);
-    ng.connect(this.masterCompressor || this.masterGain);
+    ng.connect(this.sfxMasterGain || this.masterCompressor || this.masterGain);
     src.start(t, Math.random() * 0.4, 0.25);
   }
 
@@ -928,7 +1012,7 @@ export class RetroAudio {
     g.gain.setValueAtTime(0.11, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     osc.connect(g);
-    g.connect(this.masterCompressor || this.masterGain || ctx.destination);
+    g.connect(this.sfxMasterGain || this.masterCompressor || this.masterGain || ctx.destination);
     osc.start(t);
     osc.stop(t + dur);
   }

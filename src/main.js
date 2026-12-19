@@ -25,7 +25,7 @@ import {
   resolveCarCollisions,
   stepCarPhysics,
 } from "./physics.js?v=29";
-import { RetroAudio } from "./audio.js?v=26";
+import { RetroAudio } from "./audio.js?v=27";
 import { DualSenseController } from "./dualsense.js?v=25";
 import { IdleGuard } from "./idleGuard.js";
 import {
@@ -129,6 +129,9 @@ function defaultSave() {
       muted: false,
       volume: 0.75,
       bgmVolume: 0.70,
+      sfxMuted: false,
+      bgmMuted: false,
+      audioBalance: 0,
       raceBgmEnabled: true,
       raceBgmMode: "auto",
       touchMode: "auto",
@@ -203,6 +206,12 @@ export function normalizeSave(raw) {
         typeof raw.settings?.bgmVolume === "number" && isFinite(raw.settings.bgmVolume)
           ? Math.max(0, Math.min(1, raw.settings.bgmVolume))
           : base.settings.bgmVolume,
+      sfxMuted: !!raw.settings?.sfxMuted,
+      bgmMuted: !!raw.settings?.bgmMuted,
+      audioBalance:
+        typeof raw.settings?.audioBalance === "number" && isFinite(raw.settings.audioBalance)
+          ? Math.max(-1, Math.min(1, raw.settings.audioBalance))
+          : 0,
       raceBgmEnabled: raw.settings?.raceBgmEnabled !== false,
       raceBgmMode: ["auto", "random", "race_eurorock", "race_jfusion", "race_senna", "menu_original"].includes(
         raw.settings?.raceBgmMode
@@ -606,13 +615,21 @@ class PixelTurismoApp {
     this.renderer.scanlines = s.scanlines !== false;
     const vol = typeof s.volume === "number" && isFinite(s.volume) ? Math.max(0, Math.min(1, s.volume)) : 0.75;
     const bgmVol = typeof s.bgmVolume === "number" && isFinite(s.bgmVolume) ? Math.max(0, Math.min(1, s.bgmVolume)) : 0.70;
+    const balance = typeof s.audioBalance === "number" && isFinite(s.audioBalance) ? Math.max(-1, Math.min(1, s.audioBalance)) : 0;
+    this.sfxVolume = vol;
     this.bgmVolume = bgmVol;
+    this.sfxMuted = !!s.sfxMuted;
+    this.bgmMuted = !!s.bgmMuted;
+    this.audioBalance = balance;
     this.raceBgmEnabled = s.raceBgmEnabled !== false;
     this.raceBgmMode = ["auto", "random", "race_eurorock", "race_jfusion", "race_senna", "menu_original"].includes(s.raceBgmMode)
       ? s.raceBgmMode
       : "auto";
     this.audio?.setVolume?.(vol);
     this.audio?.setBgmVolume?.(bgmVol);
+    this.audio?.setSfxMuted?.(this.sfxMuted);
+    this.audio?.setBgmMuted?.(this.bgmMuted);
+    this.audio?.setAudioBalance?.(this.audioBalance);
     this.audio?.setRaceBgmEnabled?.(this.raceBgmEnabled);
     this.audio?.setMuted?.(!!s.muted);
     this.touchMode = s.touchMode || "auto";
@@ -632,16 +649,7 @@ class PixelTurismoApp {
     document.getElementById("set-player-name").value = this.playerName;
     document.getElementById("set-player-flag").value = this.playerFlag;
     document.getElementById("set-mute").checked = !!s.muted;
-    document.getElementById("set-vol").value = String(Math.round(vol * 100));
-    document.getElementById("set-vol-val").textContent = `${Math.round(vol * 100)}%`;
-    const bgmVolEl = document.getElementById("set-bgm-vol");
-    if (bgmVolEl) bgmVolEl.value = String(Math.round(bgmVol * 100));
-    const bgmVolValEl = document.getElementById("set-bgm-vol-val");
-    if (bgmVolValEl) bgmVolValEl.textContent = `${Math.round(bgmVol * 100)}%`;
-    const raceBgmEl = document.getElementById("set-race-bgm");
-    if (raceBgmEl) raceBgmEl.checked = this.raceBgmEnabled;
-    const bgmModeEl = document.getElementById("set-bgm-mode");
-    if (bgmModeEl) bgmModeEl.value = this.raceBgmMode;
+    this._syncAudioMixerUI();
     document.getElementById("set-touch").value = this.touchMode;
     document.getElementById("set-sens").value = String(this.steerSensitivity);
     document.getElementById("set-sens-val").textContent = `${this.steerSensitivity.toFixed(2)}×`;
@@ -746,6 +754,81 @@ class PixelTurismoApp {
     }
   }
 
+  _formatAudioBalanceLabel(balance = 0) {
+    const pct = Math.round(Math.max(-1, Math.min(1, balance)) * 100);
+    if (pct === 0) return "平衡";
+    if (pct < 0) return `引擎 +${Math.abs(pct)}%`;
+    return `音樂 +${pct}%`;
+  }
+
+  _syncAudioMixerUI() {
+    const sfxPct = Math.round(Math.max(0, Math.min(1, this.sfxVolume ?? 0.75)) * 100);
+    const bgmPct = Math.round(Math.max(0, Math.min(1, this.bgmVolume ?? 0.70)) * 100);
+    const balPct = Math.round(Math.max(-1, Math.min(1, this.audioBalance ?? 0)) * 100);
+    const balLabel = this._formatAudioBalanceLabel(this.audioBalance ?? 0);
+
+    // SETTINGS controls
+    const setVolEl = document.getElementById("set-vol");
+    if (setVolEl) setVolEl.value = String(sfxPct);
+    const setVolVal = document.getElementById("set-vol-val");
+    if (setVolVal) setVolVal.textContent = this.sfxMuted ? "靜音" : `${sfxPct}%`;
+
+    const setBgmVolEl = document.getElementById("set-bgm-vol");
+    if (setBgmVolEl) setBgmVolEl.value = String(bgmPct);
+    const setBgmVolVal = document.getElementById("set-bgm-vol-val");
+    if (setBgmVolVal) setBgmVolVal.textContent = this.bgmMuted ? "靜音" : `${bgmPct}%`;
+
+    const setBalEl = document.getElementById("set-balance");
+    if (setBalEl) setBalEl.value = String(balPct);
+    const setBalVal = document.getElementById("set-balance-val");
+    if (setBalVal) setBalVal.textContent = balPct === 0 ? "平衡 (0)" : balLabel;
+
+    const raceBgmEl = document.getElementById("set-race-bgm");
+    if (raceBgmEl) raceBgmEl.checked = this.raceBgmEnabled !== false;
+    const bgmModeEl = document.getElementById("set-bgm-mode");
+    if (bgmModeEl) bgmModeEl.value = this.raceBgmMode || "auto";
+
+    // PAUSE Audio Mixer controls
+    const pSfxEl = document.getElementById("pause-sfx-vol");
+    if (pSfxEl) pSfxEl.value = String(sfxPct);
+    const pSfxVal = document.getElementById("pause-sfx-vol-val");
+    if (pSfxVal) pSfxVal.textContent = this.sfxMuted ? "靜音" : `${sfxPct}%`;
+    const pSfxMute = document.getElementById("pause-sfx-mute");
+    if (pSfxMute) {
+      pSfxMute.textContent = this.sfxMuted ? "🔇" : "🔊";
+      pSfxMute.classList.toggle("muted", !!this.sfxMuted);
+    }
+
+    const pBgmEl = document.getElementById("pause-bgm-vol");
+    if (pBgmEl) pBgmEl.value = String(bgmPct);
+    const pBgmVal = document.getElementById("pause-bgm-vol-val");
+    if (pBgmVal) pBgmVal.textContent = this.bgmMuted ? "靜音" : `${bgmPct}%`;
+    const pBgmMute = document.getElementById("pause-bgm-mute");
+    if (pBgmMute) {
+      pBgmMute.textContent = this.bgmMuted ? "🔇" : "🔊";
+      pBgmMute.classList.toggle("muted", !!this.bgmMuted);
+    }
+
+    const pBalEl = document.getElementById("pause-balance");
+    if (pBalEl) pBalEl.value = String(balPct);
+    const pBalVal = document.getElementById("pause-balance-val");
+    if (pBalVal) pBalVal.textContent = balLabel;
+  }
+
+  _persistAudioMixerSettings() {
+    this.save.settings = {
+      ...this.save.settings,
+      volume: this.sfxVolume,
+      bgmVolume: this.bgmVolume,
+      sfxMuted: !!this.sfxMuted,
+      bgmMuted: !!this.bgmMuted,
+      audioBalance: this.audioBalance,
+      raceBgmEnabled: this.raceBgmEnabled !== false,
+      raceBgmMode: this.raceBgmMode || "auto",
+    };
+    writeSave(this.save);
+  }
+
   _syncSceneBGM(screenName) {
     if (!this.audio?.ctx) return;
     if (this._bgmPreviewActive && screenName === "SETTINGS") return;
@@ -753,6 +836,7 @@ class PixelTurismoApp {
       this._stopBgmPreview(false);
     }
     if (screenName === "TITLE") {
+      this.audio.setBgmPausedMode?.(false);
       this.audio.playBGM("menu_original", { inRace: false });
     } else if (
       screenName === "GARAGE" ||
@@ -763,8 +847,10 @@ class PixelTurismoApp {
       screenName === "MISSION_BRIEFING" ||
       screenName === "SENNA_BRIEFING"
     ) {
+      this.audio.setBgmPausedMode?.(false);
       this.audio.playBGM("garage_lounge", { inRace: false });
     } else if (screenName === "RACING") {
+      this.audio.setBgmPausedMode?.(false);
       if (this.raceBgmEnabled) {
         const trackId = this._activeRaceBgmId || this._resolveRaceBgmId();
         this.audio.playBGM(trackId, { inRace: true });
@@ -772,13 +858,19 @@ class PixelTurismoApp {
         this.audio.stopBGM(0.32);
       }
     } else if (screenName === "PAUSE") {
-      this.audio.stopBGM(0.3);
+      // Keep race BGM softly ducked while paused so players can hear mixer adjustments live & resume seamlessly
+      if (this.raceBgmEnabled && this.audio.currentBgmId) {
+        this.audio.setBgmPausedMode?.(true);
+      } else if (!this.raceBgmEnabled) {
+        this.audio.stopBGM(0.3);
+      }
     } else if (
       screenName === "FINISH_CINEMA" ||
       screenName === "RESULTS" ||
       screenName === "LICENSE_RESULT" ||
       screenName === "MISSION_RESULT"
     ) {
+      this.audio.setBgmPausedMode?.(false);
       this.audio.playBGM("results_victory", { inRace: false });
     }
   }
@@ -960,18 +1052,138 @@ class PixelTurismoApp {
 
     document.getElementById("set-vol").oninput = (e) => {
       const pct = Number(e.target.value);
-      document.getElementById("set-vol-val").textContent = `${pct}%`;
-      this.audio?.setVolume?.(pct / 100);
+      this.sfxVolume = Math.max(0, Math.min(1, pct / 100));
+      if (this.sfxVolume > 0 && this.sfxMuted) {
+        this.sfxMuted = false;
+        this.audio?.setSfxMuted?.(false);
+      }
+      this.audio?.setVolume?.(this.sfxVolume);
+      this._syncAudioMixerUI();
+      this._persistAudioMixerSettings();
     };
 
     const setBgmVolEl = document.getElementById("set-bgm-vol");
     if (setBgmVolEl) {
       setBgmVolEl.oninput = (e) => {
         const pct = Number(e.target.value);
-        const valEl = document.getElementById("set-bgm-vol-val");
-        if (valEl) valEl.textContent = `${pct}%`;
-        this.bgmVolume = pct / 100;
+        this.bgmVolume = Math.max(0, Math.min(1, pct / 100));
+        if (this.bgmVolume > 0 && this.bgmMuted) {
+          this.bgmMuted = false;
+          this.audio?.setBgmMuted?.(false);
+        }
         this.audio?.setBgmVolume?.(this.bgmVolume);
+        this._syncAudioMixerUI();
+        this._persistAudioMixerSettings();
+      };
+    }
+
+    const setBalEl = document.getElementById("set-balance");
+    if (setBalEl) {
+      setBalEl.oninput = (e) => {
+        this.audioBalance = Math.max(-1, Math.min(1, Number(e.target.value) / 100));
+        this.audio?.setAudioBalance?.(this.audioBalance);
+        this._syncAudioMixerUI();
+        this._persistAudioMixerSettings();
+      };
+    }
+
+    // PAUSE MENU AUDIO MIXER (live two-way sync with SETTINGS & localStorage)
+    let lastMixerTickAt = 0;
+    const playMixerTick = () => {
+      const now = performance.now();
+      if (now - lastMixerTickAt > 170 && !this.audio.muted && !this.sfxMuted) {
+        lastMixerTickAt = now;
+        this.audio.playBeep(520, 0.045, "triangle");
+      }
+    };
+
+    const pauseBgmVolEl = document.getElementById("pause-bgm-vol");
+    if (pauseBgmVolEl) {
+      pauseBgmVolEl.oninput = (e) => {
+        this.audio.ensureContext();
+        this.bgmVolume = Math.max(0, Math.min(1, Number(e.target.value) / 100));
+        if (this.bgmVolume > 0 && this.bgmMuted) {
+          this.bgmMuted = false;
+          this.audio?.setBgmMuted?.(false);
+        }
+        this.audio?.setBgmVolume?.(this.bgmVolume);
+        this.audio?.boostPauseBgmPreview?.(1600);
+        this._syncAudioMixerUI();
+        this._persistAudioMixerSettings();
+      };
+    }
+
+    const pauseSfxVolEl = document.getElementById("pause-sfx-vol");
+    if (pauseSfxVolEl) {
+      pauseSfxVolEl.oninput = (e) => {
+        this.audio.ensureContext();
+        this.sfxVolume = Math.max(0, Math.min(1, Number(e.target.value) / 100));
+        if (this.sfxVolume > 0 && this.sfxMuted) {
+          this.sfxMuted = false;
+          this.audio?.setSfxMuted?.(false);
+        }
+        this.audio?.setVolume?.(this.sfxVolume);
+        this._syncAudioMixerUI();
+        this._persistAudioMixerSettings();
+        playMixerTick();
+      };
+    }
+
+    const pauseBalEl = document.getElementById("pause-balance");
+    if (pauseBalEl) {
+      pauseBalEl.oninput = (e) => {
+        this.audio.ensureContext();
+        this.audioBalance = Math.max(-1, Math.min(1, Number(e.target.value) / 100));
+        this.audio?.setAudioBalance?.(this.audioBalance);
+        this.audio?.boostPauseBgmPreview?.(1600);
+        this._syncAudioMixerUI();
+        this._persistAudioMixerSettings();
+        playMixerTick();
+      };
+    }
+
+    const pauseBgmMuteEl = document.getElementById("pause-bgm-mute");
+    if (pauseBgmMuteEl) {
+      pauseBgmMuteEl.onclick = () => {
+        this.audio.ensureContext();
+        this.bgmMuted = !this.bgmMuted;
+        this.audio?.setBgmMuted?.(this.bgmMuted);
+        if (!this.bgmMuted) this.audio?.boostPauseBgmPreview?.(1400);
+        this._syncAudioMixerUI();
+        this._persistAudioMixerSettings();
+      };
+    }
+
+    const pauseSfxMuteEl = document.getElementById("pause-sfx-mute");
+    if (pauseSfxMuteEl) {
+      pauseSfxMuteEl.onclick = () => {
+        this.audio.ensureContext();
+        this.sfxMuted = !this.sfxMuted;
+        this.audio?.setSfxMuted?.(this.sfxMuted);
+        this._syncAudioMixerUI();
+        this._persistAudioMixerSettings();
+        if (!this.sfxMuted) this.audio.playBeep(560, 0.055, "triangle");
+      };
+    }
+
+    const pauseMixerResetEl = document.getElementById("btn-pause-mixer-reset");
+    if (pauseMixerResetEl) {
+      pauseMixerResetEl.onclick = () => {
+        this.audio.ensureContext();
+        this.sfxVolume = 0.75;
+        this.bgmVolume = 0.70;
+        this.audioBalance = 0;
+        this.sfxMuted = false;
+        this.bgmMuted = false;
+        this.audio?.setVolume?.(this.sfxVolume);
+        this.audio?.setBgmVolume?.(this.bgmVolume);
+        this.audio?.setAudioBalance?.(0);
+        this.audio?.setSfxMuted?.(false);
+        this.audio?.setBgmMuted?.(false);
+        this.audio?.boostPauseBgmPreview?.(1500);
+        this._syncAudioMixerUI();
+        this._persistAudioMixerSettings();
+        this.audio.playBeep(640, 0.06, "triangle");
       };
     }
 
@@ -1098,15 +1310,22 @@ class PixelTurismoApp {
       const muted = document.getElementById("set-mute").checked;
       const vol = (Number(document.getElementById("set-vol").value) || 0) / 100;
       const bgmVol = (Number(document.getElementById("set-bgm-vol")?.value) ?? 70) / 100;
+      const balVal = (Number(document.getElementById("set-balance")?.value) || 0) / 100;
       const raceBgmEnabled = document.getElementById("set-race-bgm") ? document.getElementById("set-race-bgm").checked : true;
       const raceBgmMode = document.getElementById("set-bgm-mode")?.value || "auto";
+      this.sfxVolume = Math.max(0, Math.min(1, isFinite(vol) ? vol : 0.75));
       this.bgmVolume = Math.max(0, Math.min(1, isFinite(bgmVol) ? bgmVol : 0.7));
+      this.audioBalance = Math.max(-1, Math.min(1, isFinite(balVal) ? balVal : 0));
       this.raceBgmEnabled = raceBgmEnabled;
       this.raceBgmMode = raceBgmMode;
-      this.audio?.setVolume?.(vol);
+      this.audio?.setVolume?.(this.sfxVolume);
       this.audio?.setBgmVolume?.(this.bgmVolume);
+      this.audio?.setAudioBalance?.(this.audioBalance);
+      this.audio?.setSfxMuted?.(!!this.sfxMuted);
+      this.audio?.setBgmMuted?.(!!this.bgmMuted);
       this.audio?.setRaceBgmEnabled?.(this.raceBgmEnabled);
       this.audio?.setMuted?.(muted);
+      this._syncAudioMixerUI();
       document.getElementById("btn-mute-hud").textContent = muted ? "🔇" : "🔊";
       this.touchMode = document.getElementById("set-touch").value;
       this.steerSensitivity = Number(document.getElementById("set-sens").value) || 1.0;
@@ -1122,8 +1341,11 @@ class PixelTurismoApp {
         playerName: this.playerName,
         playerFlag: this.playerFlag,
         muted,
-        volume: vol,
+        volume: this.sfxVolume,
         bgmVolume: this.bgmVolume,
+        sfxMuted: !!this.sfxMuted,
+        bgmMuted: !!this.bgmMuted,
+        audioBalance: this.audioBalance,
         raceBgmEnabled: this.raceBgmEnabled,
         raceBgmMode: this.raceBgmMode,
         touchMode: this.touchMode,

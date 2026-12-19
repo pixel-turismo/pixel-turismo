@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=23" />
+  <link rel="stylesheet" href="style.css?v=24" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -360,6 +360,15 @@
               <input type="range" id="set-bgm-vol" min="0" max="100" step="5" value="70" />
             </div>
             <div class="setting-row">
+              <label>音樂／引擎平衡 <b id="set-balance-val">平衡 (0)</b></label>
+              <input type="range" id="set-balance" min="-100" max="100" step="5" value="0" />
+              <div class="mixer-balance-labels">
+                <span>引擎優先</span>
+                <span>平衡</span>
+                <span>音樂優先</span>
+              </div>
+            </div>
+            <div class="setting-row">
               <label>比賽中播放 BGM (In-Race Music)</label>
               <input type="checkbox" id="set-race-bgm" checked />
             </div>
@@ -499,8 +508,51 @@
 
     <!-- PAUSE OVERLAY -->
     <div id="screen-pause" class="overlay-screen modal-backdrop">
-      <div class="modal-box">
+      <div class="modal-box pause-modal-box">
         <h2>PAUSED // 暫停選單</h2>
+
+        <div class="pause-mixer" aria-label="音訊混合器 Audio Mixer">
+          <div class="mixer-header">
+            <span class="mixer-title">🎚 音訊混合器 AUDIO MIXER</span>
+            <button id="btn-pause-mixer-reset" class="mixer-reset-btn" type="button" title="回復預設平衡與音量">↺ 預設</button>
+          </div>
+
+          <div class="mixer-row">
+            <div class="mixer-row-head">
+              <label for="pause-bgm-vol">BGM 音樂</label>
+              <span class="mixer-row-right">
+                <b id="pause-bgm-vol-val">70%</b>
+                <button id="pause-bgm-mute" class="mixer-mute-btn" type="button" title="靜音/開啟 BGM">🔊</button>
+              </span>
+            </div>
+            <input type="range" id="pause-bgm-vol" min="0" max="100" step="5" value="70" />
+          </div>
+
+          <div class="mixer-row">
+            <div class="mixer-row-head">
+              <label for="pause-sfx-vol">引擎 / 音效 SFX</label>
+              <span class="mixer-row-right">
+                <b id="pause-sfx-vol-val">75%</b>
+                <button id="pause-sfx-mute" class="mixer-mute-btn" type="button" title="靜音/開啟引擎與音效">🔊</button>
+              </span>
+            </div>
+            <input type="range" id="pause-sfx-vol" min="0" max="100" step="5" value="75" />
+          </div>
+
+          <div class="mixer-row">
+            <div class="mixer-row-head">
+              <label for="pause-balance">音樂 / 引擎平衡</label>
+              <b id="pause-balance-val" class="mixer-balance-readout">平衡</b>
+            </div>
+            <input type="range" id="pause-balance" min="-100" max="100" step="5" value="0" />
+            <div class="mixer-balance-labels">
+              <span>引擎優先</span>
+              <span>平衡</span>
+              <span>音樂優先</span>
+            </div>
+          </div>
+        </div>
+
         <button id="btn-resume" class="gt-btn primary full">▶ 繼續比賽 RESUME</button>
         <button id="btn-restart" class="gt-btn full">↻ 重新開始 RESTART</button>
         <button id="btn-quit-race" class="gt-btn full">⏏ 返回賽道選單 EXIT</button>
@@ -575,6 +627,6 @@
     <div id="gamepad-toast" class="gamepad-toast hidden" role="status" aria-live="polite">🎮 Controller Connected</div>
   </div>
 
-  <script type="module" src="src/main.js?v=42"></script>
+  <script type="module" src="src/main.js?v=43"></script>
 </body>
 </html>
