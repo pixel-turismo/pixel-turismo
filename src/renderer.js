@@ -496,6 +496,62 @@ function createAtlasTexture(gl) {
     return `rgb(${156 + sheen + glow},${116 + sheen + Math.floor(glow * 0.7)},${32 + Math.floor(sheen * 0.5)})`;
   });
 
+  // (3,6) Macau Portuguese Colonial Yellow/White Arcaded Facade
+  putTile(3, 6, (x, y) => {
+    if (y < 7) return "#b84434"; // terracotta roof cornice
+    if (y < 11 || (y > 32 && y < 36)) return "#f4f0e4"; // white stucco trim
+    const cx = x % 16;
+    const ry = y < 32 ? y - 11 : y - 36;
+    if (cx >= 4 && cx <= 11 && ry >= 4 && ry <= 16) {
+      return cx === 7 || cx === 8 ? "#285840" : "#1f4734"; // dark green louvered shutters
+    }
+    const n = Math.floor(hash(x, y) * 8);
+    return `rgb(${238 - n},${208 - n},${118 - n})`;
+  });
+
+  // (0,7) Silverstone Former RAF Concrete Runway / Infield Access Road
+  putTile(0, 7, (x, y) => {
+    const n = Math.floor(hash(x, y) * 14);
+    if (x >= 29 && x <= 34 && y % 20 < 10) return "#dce2e8"; // faded runway centerline
+    if (x % 32 === 0 || y % 32 === 0) return `rgb(${98 + n},${102 + n},${106 + n})`; // expansion slab seam
+    const v = 126 + n;
+    return `rgb(${v},${v + 2},${v + 4})`;
+  });
+
+  // (1,7) Monaco Pastel Riviera Terracotta Apartment Facade
+  putTile(1, 7, (x, y) => {
+    if (y < 6) return "#a84c38"; // Mediterranean roof tile edge
+    if (y % 16 < 2) return "#f2ebe0"; // balcony slab rail
+    const cx = x % 16;
+    const ry = y % 16;
+    if (cx >= 4 && cx <= 11 && ry >= 5 && ry <= 13) {
+      return (x + y) % 6 === 0 ? "#ffe6a6" : "#3a4554";
+    }
+    const n = Math.floor(hash(x, y) * 10);
+    return `rgb(${224 - n},${152 - n},${124 - n})`;
+  });
+
+  // (2,7) Classic F1 Timing Tower Dark LED Scoreboard
+  putTile(2, 7, (x, y) => {
+    if (x < 4 || x > 59 || y < 3 || y > 60) return "#222936";
+    const row = Math.floor((y - 4) / 8);
+    const ry = (y - 4) % 8;
+    if (ry < 2 || ry > 6) return "#0d121c";
+    if (x >= 8 && x <= 14) return row === 0 ? "#ffd15c" : "#ffffff"; // pos numeral
+    if (x >= 18 && x <= 44) return row === 0 ? "#ff4c54" : row % 2 === 0 ? "#38e4ff" : "#d8e6f8"; // driver bar
+    if (x >= 47 && x <= 56) return row < 2 ? "#42f590" : "#ffd15c"; // gap time glow
+    return "#101828";
+  });
+
+  // (3,7) Silverstone White Arched Hangar Corrugated Siding
+  putTile(3, 7, (x, y) => {
+    const rib = Math.floor(Math.sin((x / 64) * Math.PI * 16) * 14);
+    const seam = y % 20 === 0 ? -18 : 0;
+    const n = Math.floor(hash(x, y) * 6);
+    const v = Math.max(165, Math.min(248, 224 + rib + seam - n));
+    return `rgb(${v},${v + 2},${Math.min(255, v + 5)})`;
+  });
+
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cvs);

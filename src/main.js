@@ -1,6 +1,6 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=20";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=16";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=21";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=17";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,
@@ -4128,6 +4128,14 @@ class PixelTurismoApp {
 
     this.renderer.beginFrame(activeTheme, this.camPos, this.camTarget, fov);
     this.renderer.drawMesh(this.trackInstance.mesh, Mat4.identity());
+    if (this.trackInstance.animatedWheel && this.trackInstance.animatedWheel.mesh) {
+      const aw = this.trackInstance.animatedWheel;
+      const wMat = Mat4.multiply(
+        Mat4.translation(aw.pos[0], aw.pos[1], aw.pos[2]),
+        Mat4.rotateZ((this.raceTime || 0) * aw.speed)
+      );
+      this.renderer.drawMesh(aw.mesh, wMat);
+    }
     if (this.assistLineMode === "both" && this.trackInstance.racingLineMesh) {
       this.renderer.drawMesh(this.trackInstance.racingLineMesh, Mat4.identity());
     }
