@@ -1904,6 +1904,26 @@ export function buildTrackInstance(gl, trackDef) {
               ];
               tint = ukFields[pat];
             }
+          } else if (trackDef.id === "monza") {
+            // Satellite-matched Parco di Monza woodland floor, mowed Royal Park lawns & Golf Club Milano fairway stripes
+            const stripe = ((gx + gz) & 1) === 0 ? 1.05 : 0.95;
+            if (zA < 105 && xA > -260 && xA < 420) {
+              // Golf Club Milano manicured fairways & greens
+              tint = [0.54 * stripe, 0.78 * stripe, 0.44 * stripe];
+            } else {
+              const fx = Math.floor((xA + 900) / 110);
+              const fz = Math.floor((zA + 900) / 110);
+              const pat = ((fx * 7 + fz * 11) & 5);
+              const parkTints = [
+                [0.44, 0.66, 0.36],
+                [0.54, 0.74, 0.40],
+                [0.38, 0.58, 0.34],
+                [0.60, 0.76, 0.44],
+                [0.48, 0.68, 0.38],
+                [0.56, 0.72, 0.42],
+              ];
+              tint = parkTints[pat];
+            }
           } else {
             tint = [
               landTint[0] * (0.94 + ((gx + gz) % 3) * 0.04),
@@ -2663,8 +2683,9 @@ export function buildTrackInstance(gl, trackDef) {
     mb.addOrientedBox(doorC, right, [0, 1, 0], forward, w * 0.66, h * 0.52, 0.3, [0.22, 0.28, 0.36], [1, 5]);
   };
 
-  // (A) MONZA: 1955 Historic Steeply-Banked Concrete Oval (Sopraelevata), Dense Royal Park Infield Forest & Tifosi Stands
+  // (A) MONZA: Satellite-Accurate Parco di Monza Dense Forest, 1955 Sopraelevata Banking, Gravel Traps, Radial Park Paths & Tifosi Stands!
   if (trackDef.id === "monza" && Array.isArray(trackDef.historicOval)) {
+    // 1. 1955 Historic Steeply-Banked Concrete Oval (Sopraelevata) with weathered concrete deck, stone parapet & support ribs
     const ov = trackDef.historicOval;
     const on = ov.length;
     for (let k = 0; k < on; k++) {
@@ -2676,34 +2697,77 @@ export function buildTrackInstance(gl, trackDef) {
 
       const fwd = Vec3.norm([a1.x - a0.x, 0, a1.z - a0.z]);
       const right = Vec3.norm(Vec3.cross(fwd, [0, 1, 0]));
-      const elev = nearSerraglio ? 7.6 : 5.2;
+      const elev = nearSerraglio ? 7.6 : 5.4;
       const in0 = [a0.x - right[0] * 5.2, groundY + elev - 2.3, a0.z - right[2] * 5.2];
-      const out0 = [a0.x + right[0] * 5.8, groundY + elev + 3.6, a0.z + right[2] * 5.8];
-      const out1 = [a1.x + right[0] * 5.8, groundY + elev + 3.6, a1.z + right[2] * 5.8];
+      const out0 = [a0.x + right[0] * 6.0, groundY + elev + 3.8, a0.z + right[2] * 6.0];
+      const out1 = [a1.x + right[0] * 6.0, groundY + elev + 3.8, a1.z + right[2] * 6.0];
       const in1 = [a1.x - right[0] * 5.2, groundY + elev - 2.3, a1.z - right[2] * 5.2];
       mb.addQuad(in0, out0, out1, in1, [0.88, 0.88, 0.85], [3, 5]);
       mb.addQuad(out0, in0, in1, out1, [0.60, 0.62, 0.64], [3, 5]);
-      // Top concrete parapet safety rim along outer banking crest
-      mb.addQuad(out0, [out0[0], out0[1] + 0.9, out0[2]], [out1[0], out1[1] + 0.9, out1[2]], out1, [0.76, 0.78, 0.76], [3, 5]);
+      // Thick weathered stone parapet safety rim along outer banking crest
+      mb.addQuad(out0, [out0[0], out0[1] + 1.15, out0[2]], [out1[0], out1[1] + 1.15, out1[2]], out1, [0.76, 0.78, 0.75], [3, 5]);
       if (k % 2 === 0) {
-        const px = mid[0] + right[0] * 2.5;
-        const pz = mid[2] + right[2] * 2.5;
+        const px = mid[0] + right[0] * 2.8;
+        const pz = mid[2] + right[2] * 2.8;
         const pBase = getTerrainY(px, pz) - 0.8;
-        const pTop = groundY + elev + 2.8;
+        const pTop = groundY + elev + 3.0;
         const pH = Math.max(1.5, pTop - pBase);
         if (isClearOfTrack([px, 0, pz], 14.5)) {
-          mb.addBox(px, pBase + pH * 0.5, pz, 1.7, pH, 1.7, [0.56, 0.58, 0.60]);
+          mb.addBox(px, pBase + pH * 0.5, pz, 1.9, pH, 1.9, [0.58, 0.60, 0.62], [3, 5]);
         }
       }
     }
-    // Dense Parco di Monza Royal Park forest filling BOTH infield & outer perimeter!
-    addPaddockComplex(15, 1, 34.0);
-    scatterForest(190, 23.0, "monza_park", true);
-    scatterForest(115, 28.0, "monza_park", false);
 
-    // Subtle infield gravel access paths connecting paddock area to Lesmo/Ascari
+    // 2. Wide Outer Asphalt Run-off & Raked Gravel Traps at Rettifilo, Roggia, Lesmo 1/2, Ascari & Parabolica
+    [
+      { frac: 0.095, side: 1, w: 26, len: 48 },  // Variante del Rettifilo
+      { frac: 0.355, side: 1, w: 24, len: 44 },  // Variante della Roggia
+      { frac: 0.435, side: 1, w: 26, len: 48 },  // Lesmo 1
+      { frac: 0.478, side: 1, w: 26, len: 46 },  // Lesmo 2
+      { frac: 0.645, side: -1, w: 26, len: 52 }, // Variante Ascari
+      { frac: 0.865, side: 1, w: 34, len: 74 },  // Parabolica (Curva Alboreto) sweeping gravel bed
+    ].forEach(({ frac, side, w, len }) => {
+      const cs = samples[Math.floor(n * frac)];
+      const runPos = Vec3.add(cs.pos, Vec3.scale(cs.right, side * (cs.w * 0.5 + barrierOffset + w * 0.45)));
+      if (isClearOfTrack(runPos, cs.w * 0.5 + barrierOffset + 2.0)) {
+        const ry = getTerrainY(runPos[0], runPos[2]) + 0.14;
+        mb.addOrientedBox([runPos[0], ry, runPos[2]], cs.right, [0, 1, 0], cs.tangent, w, 0.22, len, [0.95, 0.89, 0.78], [0, 3]);
+        const innerA = Vec3.add(cs.pos, Vec3.scale(cs.right, side * (cs.w * 0.5 + barrierOffset + 4.2)));
+        mb.addOrientedBox([innerA[0], ry + 0.04, innerA[2]], cs.right, [0, 1, 0], cs.tangent, 8.0, 0.22, len * 0.90, [0.76, 0.78, 0.82], [0, 0]);
+      }
+    });
+
+    // 3. Paddock Complex + Paved Fangio / Corso Pilota Infield Apron + Iconic North-Oval Radial Royal Park Paths!
+    addPaddockComplex(15, 1, 34.0);
+    // Paved Fangio Paddock & Corso Pilota Apron behind main pit building
+    if (isClearOfTrack([115, 0, 232], 24.0)) {
+      const py = getTerrainY(115, 232) + 0.14;
+      mb.addBox(115, py, 232, 95.0, 0.24, 42.0, [0.74, 0.76, 0.79], [0, 7]);
+      mb.addBox(145, py + 3.0, 224, 24.0, 5.8, 12.0, [0.92, 0.94, 0.98], [1, 5]);
+      mb.addBox(145, py + 6.2, 224, 25.0, 0.65, 12.8, [0.84, 0.18, 0.22]);
+    }
+    // Iconic star-shaped radial garden paths inside the North Oval (visible directly in Monza satellite view!)
+    const starCx = -95, starCz = 185;
+    if (isClearOfTrack([starCx, 0, starCz], 20.0)) {
+      const sy0 = getTerrainY(starCx, starCz) + 0.14;
+      mb.addBox(starCx, sy0, starCz, 18.0, 0.22, 18.0, [0.82, 0.78, 0.68], [0, 3]);
+      for (let ray = 0; ray < 6; ray++) {
+        const a = (ray / 6) * Math.PI * 2;
+        const fwd = [Math.cos(a), 0, Math.sin(a)];
+        const rgt = [-Math.sin(a), 0, Math.cos(a)];
+        for (let step = 1; step <= 4; step++) {
+          const rx = starCx + fwd[0] * step * 22;
+          const rz = starCz + fwd[2] * step * 22;
+          if (!isClearOfTrack([rx, 0, rz], 18.5)) break;
+          const ry = getTerrainY(rx, rz) + 0.12;
+          mb.addOrientedBox([rx, ry, rz], rgt, [0, 1, 0], fwd, 4.6, 0.18, 22.5, [0.78, 0.74, 0.64], [0, 3]);
+        }
+      }
+    }
+
+    // Infield gravel access road connecting Paddock -> Ascari -> Parabolica
     const pathPts = [
-      [-160, 210], [-20, 175], [140, 165], [320, 185], [460, 225]
+      [-160, 210], [-20, 178], [140, 178], [320, 195], [460, 225]
     ];
     for (let p = 0; p < pathPts.length - 1; p++) {
       const [x0, z0] = pathPts[p], [x1, z1] = pathPts[p + 1];
@@ -2714,17 +2778,28 @@ export function buildTrackInstance(gl, trackDef) {
         if (!isClearOfTrack([sx, 0, sz], 20.0)) continue;
         const fwd = Vec3.norm([x1 - x0, 0, z1 - z0]);
         const rgt = Vec3.norm(Vec3.cross(fwd, [0, 1, 0]));
-        const sy = getTerrainY(sx, sz) + 0.08;
-        mb.addOrientedBox([sx, sy, sz], rgt, [0, 1, 0], fwd, 5.2, 0.14, 24.0, [0.76, 0.72, 0.62], [0, 3]);
+        const sy = getTerrainY(sx, sz) + 0.12;
+        mb.addOrientedBox([sx, sy, sz], rgt, [0, 1, 0], fwd, 5.4, 0.18, 25.0, [0.78, 0.74, 0.64], [0, 3]);
       }
     }
 
-    // Extra Tifosi Retro Red/White Grandstands at Rettifilo, Ascari & Parabolica
-    [Math.floor(n * 0.125), Math.floor(n * 0.61), Math.floor(n * 0.86)].forEach((gi, idx) => {
-      const gs = samples[gi];
-      const gp = Vec3.add(gs.pos, Vec3.scale(gs.right, gs.w * 0.5 + barrierOffset + 11.0));
+    // 4. ULTRA-DENSE Parco di Monza Royal Park Forest (oaks, umbrella pines & Italian cypresses filling infield & outer park!)
+    const clearOfPaddock = (tx, tz) => Math.hypot(tx - 115, tz - 232) > 54.0 && Math.hypot(tx - starCx, tz - starCz) > 20.0;
+    scatterForest(255, 22.0, "monza_park", true, clearOfPaddock);
+    scatterForest(165, 26.0, "monza_park", false, clearOfPaddock);
+
+    // 5. Extra Tifosi Italian Tricolore Grandstands at Rettifilo, Roggia, Lesmo, Ascari & Parabolica
+    [
+      { frac: 0.105, side: 1, col: [0.86, 0.18, 0.20] },
+      { frac: 0.135, side: -1, col: [0.16, 0.58, 0.28] },
+      { frac: 0.615, side: 1, col: [0.16, 0.58, 0.28] },
+      { frac: 0.855, side: 1, col: [0.86, 0.18, 0.20] },
+      { frac: 0.905, side: 1, col: [0.92, 0.93, 0.96] },
+    ].forEach(({ frac, side, col }) => {
+      const gs = samples[Math.floor(n * frac)];
+      const gp = Vec3.add(gs.pos, Vec3.scale(gs.right, side * (gs.w * 0.5 + barrierOffset + 11.5)));
       if (isClearOfTrack(gp, 16.0)) {
-        addGrandstand(gp, gs.right, gs.up, gs.tangent, 9.5, 16.0, -1, idx === 1 ? [0.16, 0.58, 0.28] : [0.86, 0.18, 0.20]);
+        addGrandstand(gp, gs.right, gs.up, gs.tangent, 9.8, 16.5, -side, col);
       }
     });
   }
