@@ -1924,6 +1924,25 @@ export function buildTrackInstance(gl, trackDef) {
               ];
               tint = parkTints[pat];
             }
+          } else if (trackDef.id === "suzuka") {
+            // Satellite-matched Japanese Suzuka mowed emerald infield lawns & Mie Prefecture terraced hills/paddy patchwork
+            const stripe = ((gx + gz) & 1) === 0 ? 1.04 : 0.96;
+            if (isInsideLoopXZ(xA, zA)) {
+              tint = [0.50 * stripe, 0.76 * stripe, 0.44 * stripe];
+            } else {
+              const fx = Math.floor((xA + 900) / 115);
+              const fz = Math.floor((zA + 900) / 115);
+              const pat = ((fx * 9 + fz * 5) & 5);
+              const jpFields = [
+                [0.46, 0.70, 0.40],
+                [0.62, 0.76, 0.42],
+                [0.40, 0.62, 0.36],
+                [0.68, 0.74, 0.44],
+                [0.50, 0.72, 0.42],
+                [0.56, 0.70, 0.38],
+              ];
+              tint = jpFields[pat];
+            }
           } else {
             tint = [
               landTint[0] * (0.94 + ((gx + gz) % 3) * 0.04),
@@ -3055,8 +3074,30 @@ export function buildTrackInstance(gl, trackDef) {
     scatterForest(145, 28.0, "ardennes_pine", false, clearOfKarting);
   }
 
-  // (D) SUZUKA: Slowly Rotating Giant White Ferris Wheel, Motopia Roller Coaster & Japanese Hills/Sakura Groves
+  // (D) SUZUKA: Satellite-Accurate Suzuka Circuit Park (Rotating Ferris Wheel + Coaster + Pavilions), Gravel Traps, South Karting Course & Japanese Hills!
   if (trackDef.id === "suzuka") {
+    // 1. Wide Asphalt Run-off & Raked Gravel Traps outside signature Suzuka corners (T1/2, Esses, Dunlop, Degner, Hairpin, Spoon & 130R)
+    [
+      { frac: 0.085, side: 1, w: 28, len: 52 },  // First Curve (Turn 1/2)
+      { frac: 0.215, side: -1, w: 24, len: 46 }, // S-Curves (Esses)
+      { frac: 0.325, side: 1, w: 26, len: 48 },  // Dunlop Curve
+      { frac: 0.385, side: 1, w: 24, len: 44 },  // Degner 1/2
+      { frac: 0.485, side: 1, w: 28, len: 50 },  // Hairpin
+      { frac: 0.675, side: 1, w: 30, len: 58 },  // Spoon Curve
+      { frac: 0.855, side: -1, w: 28, len: 52 }, // 130R
+    ].forEach(({ frac, side, w, len }) => {
+      const cs = samples[Math.floor(n * frac)];
+      if (cs.bridge) return;
+      const runPos = Vec3.add(cs.pos, Vec3.scale(cs.right, side * (cs.w * 0.5 + barrierOffset + w * 0.45)));
+      if (isClearOfTrack(runPos, cs.w * 0.5 + barrierOffset + 2.0)) {
+        const ry = getTerrainY(runPos[0], runPos[2]) + 0.14;
+        mb.addOrientedBox([runPos[0], ry, runPos[2]], cs.right, [0, 1, 0], cs.tangent, w, 0.22, len, [0.95, 0.89, 0.78], [0, 3]);
+        const innerA = Vec3.add(cs.pos, Vec3.scale(cs.right, side * (cs.w * 0.5 + barrierOffset + 4.2)));
+        mb.addOrientedBox([innerA[0], ry + 0.04, innerA[2]], cs.right, [0, 1, 0], cs.tangent, 8.2, 0.22, len * 0.90, [0.76, 0.78, 0.82], [0, 0]);
+      }
+    });
+
+    // 2. Suzuka Circuit Park (Motopia Amusement Park) — Rotating Giant White Ferris Wheel, Entrance Plaza, Pavilions & Honda Racing Gallery!
     const casioS = samples[Math.floor(n * 0.89)];
     const fwBase = Vec3.add(casioS.pos, Vec3.scale(casioS.right, -(casioS.w * 0.5 + barrierOffset + 34.0)));
     const fx = fwBase[0], fz = fwBase[2];
@@ -3064,8 +3105,20 @@ export function buildTrackInstance(gl, trackDef) {
     const fy = Math.max(casioS.pos[1] + 25.0, fGround + 34.0), r = 22.0;
     const legH = Math.max(12.0, fy - fGround);
     if (isClearOfTrack([fx, 0, fz], 24.0)) {
-      // Paved Motopia Amusement Park infield plaza deck underneath Ferris Wheel & walkways
-      mb.addBox(fx + 14, fGround + 0.55, fz - 6, 72.0, 0.9, 54.0, [0.84, 0.85, 0.88], [0, 7]);
+      // Paved Suzuka Circuit Park entrance plaza & walkways
+      mb.addBox(fx + 14, fGround + 0.55, fz - 6, 86.0, 0.9, 64.0, [0.86, 0.87, 0.90], [0, 7]);
+      // Colorful low-rise theme-park pavilions & Honda Racing Gallery glass museum beside Ferris wheel
+      const parkBuildings = [
+        [fx - 18, fz - 18, 16, 6.2, 12, [0.94, 0.95, 0.98], [1, 5], [0.88, 0.18, 0.22]], // Honda Racing Gallery
+        [fx + 32, fz + 12, 14, 5.2, 11, [0.96, 0.90, 0.76], [3, 7], [0.20, 0.56, 0.88]], // Motopia Pavilion A
+        [fx + 10, fz + 18, 13, 4.8, 10, [0.96, 0.86, 0.88], [3, 7], [0.95, 0.74, 0.16]], // Motopia Pavilion B
+      ];
+      parkBuildings.forEach(([px, pz, pw, ph, pd, pcol, ptile, rcol]) => {
+        if (!isClearOfTrack([px, 0, pz], 20.0)) return;
+        const py = getTerrainY(px, pz) - 0.3;
+        mb.addBox(px, py + ph * 0.5, pz, pw, ph, pd, pcol, ptile);
+        mb.addPrism(px, py + ph, py + ph + 2.2, -pw * 0.54, pz - pd * 0.54, pw * 0.54, pz + pd * 0.54, -pw * 0.22, pz - pd * 0.22, pw * 0.22, pz + pd * 0.22, rcol, rcol, [2, 2]);
+      });
       // Static twin A-frame support legs + central hub pylon
       [-1, 1].forEach((s) => {
         mb.addPrism(fx + s * 2.5, fGround, fy, -4.5 * s, fz - 1.2, 4.5 * s, fz + 1.2, -0.9, fz - 0.9, 0.9, fz + 0.9, [0.90, 0.92, 0.96], [0.94, 0.96, 0.99]);
@@ -3088,14 +3141,11 @@ export function buildTrackInstance(gl, trackDef) {
         const segLen = Math.hypot(nx - gx, ny - gy) + 0.35;
         const rimDir = Vec3.norm([nx - gx, ny - gy, 0]);
         const rimRad = Vec3.norm([mx, my, 0]);
-        // Outer white steel wheel rim + inner truss ring
         wmb.addOrientedBox([mx, my, 0], rimDir, rimRad, [0, 0, 1], segLen, 1.05, 1.8, [0.96, 0.97, 0.99]);
         wmb.addOrientedBox([mx * 0.72, my * 0.72, 0], rimDir, rimRad, [0, 0, 1], segLen * 0.72, 0.65, 1.2, [0.88, 0.92, 0.96]);
-        // Radial spoke girder
         const spDir = Vec3.norm([gx, gy, 0]);
         const spPerp = [-spDir[1], spDir[0], 0];
         wmb.addOrientedBox([gx * 0.5, gy * 0.5, 0], spDir, spPerp, [0, 0, 1], r, 0.45, 0.55, [0.92, 0.94, 0.98]);
-        // Colorful passenger gondola cab
         const col = k % 3 === 0 ? [0.96, 0.26, 0.34] : k % 3 === 1 ? [0.24, 0.74, 0.98] : [0.98, 0.82, 0.22];
         wmb.addBox(gx, gy, 0, 3.1, 3.1, 3.1, col);
       }
@@ -3133,15 +3183,47 @@ export function buildTrackInstance(gl, trackDef) {
       }
     }
 
-    // Lush Japanese infield sakura & cedar groves + Paddock Complex (stay strictly clear of crossover bridge/underpass!)
+    // 3. Suzuka South International Karting Course (鈴鹿国際南コース) inside West Loop Pocket + Paddock Support Complex!
     addPaddockComplex(14, 1, 34.0);
-    scatterForest(155, 25.0, "sakura", true);
-    scatterForest(95, 30.0, "mixed", false);
+    const southCx = 278, southCz = -105;
+    const sSegs = 18;
+    const sPts = [];
+    for (let k = 0; k < sSegs; k++) {
+      const a = (k / sSegs) * Math.PI * 2;
+      sPts.push([southCx + Math.cos(a) * 42, southCz + Math.sin(a) * 24]);
+    }
+    for (let k = 0; k < sSegs; k++) {
+      const a = sPts[k], bPt = sPts[(k + 1) % sSegs];
+      const mx = (a[0] + bPt[0]) * 0.5, mz = (a[1] + bPt[1]) * 0.5;
+      if (!isClearOfTrack([mx, 0, mz], 20.0)) continue;
+      const segL = Math.hypot(bPt[0] - a[0], bPt[1] - a[1]);
+      const fwd = Vec3.norm([bPt[0] - a[0], 0, bPt[1] - a[1]]);
+      const rgt = Vec3.norm(Vec3.cross(fwd, [0, 1, 0]));
+      const my = getTerrainY(mx, mz) + 0.16;
+      mb.addOrientedBox([mx, my, mz], rgt, [0, 1, 0], fwd, 5.2, 0.24, segL + 0.5, [0.88, 0.90, 0.93], [0, 0]);
+    }
+    if (isClearOfTrack([southCx, 0, southCz], 22.0)) {
+      const sy = getTerrainY(southCx, southCz) - 0.3;
+      mb.addBox(southCx, sy + 2.4, southCz, 18.0, 4.6, 9.5, [0.92, 0.94, 0.97], [3, 7]);
+      mb.addBox(southCx, sy + 5.0, southCz, 18.8, 0.6, 10.2, [0.20, 0.48, 0.88]);
+    }
 
-    [Math.floor(n * 0.08), Math.floor(n * 0.19), Math.floor(n * 0.456)].forEach((gi) => {
-      const gs = samples[gi];
-      const gp = Vec3.add(gs.pos, Vec3.scale(gs.right, gs.w * 0.5 + barrierOffset + 10.5));
-      if (isClearOfTrack(gp, 15.5) && isClearOfProps(gp)) addGrandstand(gp, gs.right, gs.up, gs.tangent, 9.0, 14.5, -1, [0.20, 0.48, 0.88]);
+    // 4. Lush Japanese Infield & Hillside Sakura / Cedar Forests (strictly clear of bridge, Ferris wheel & South Course!)
+    const clearOfPark = (tx, tz) => Math.hypot(tx - fx, tz - fz) > 54.0 && Math.hypot(tx - southCx, tz - southCz) > 58.0;
+    scatterForest(195, 24.0, "sakura", true, clearOfPark);
+    scatterForest(125, 28.0, "mixed", false, clearOfPark);
+
+    // 5. Suzuka Corner Grandstands (Turn 1/2, S-Curves, Hairpin, Spoon & 130R)
+    [
+      { frac: 0.08, side: 1, col: [0.92, 0.94, 0.98] },
+      { frac: 0.19, side: 1, col: [0.20, 0.48, 0.88] },
+      { frac: 0.456, side: 1, col: [0.88, 0.20, 0.24] },
+      { frac: 0.665, side: 1, col: [0.20, 0.48, 0.88] },
+      { frac: 0.865, side: -1, col: [0.92, 0.94, 0.98] },
+    ].forEach(({ frac, side, col }) => {
+      const gs = samples[Math.floor(n * frac)];
+      const gp = Vec3.add(gs.pos, Vec3.scale(gs.right, side * (gs.w * 0.5 + barrierOffset + 10.8)));
+      if (isClearOfTrack(gp, 15.5) && isClearOfProps(gp)) addGrandstand(gp, gs.right, gs.up, gs.tangent, 9.5, 15.5, -side, col);
     });
   }
 
