@@ -743,13 +743,6 @@ class PixelTurismoApp {
       this._showScreen("MISSIONS");
     };
 
-    const btnSennaTitle = document.getElementById("btn-senna-duel");
-    if (btnSennaTitle) {
-      btnSennaTitle.onclick = () => {
-        unlockAudio();
-        this._openSennaBriefing("TITLE");
-      };
-    }
     const btnSennaMissions = document.getElementById("btn-missions-senna");
     if (btnSennaMissions) {
       btnSennaMissions.onclick = () => {
@@ -1773,6 +1766,26 @@ class PixelTurismoApp {
       `;
       card.onclick = () => {
         if (!unlocked) {
+          if (tr.unlockSpecial === "senna_duel") {
+            this.audio.playBeep(520, 0.14);
+            this.state = "MISSIONS";
+            this._populateMissions();
+            this._syncSennaDuelUI();
+            this._showScreen("MISSIONS");
+            const banner = document.getElementById("senna-duel-banner");
+            if (banner) {
+              banner.classList.remove("senna-highlight");
+              void banner.offsetWidth;
+              banner.classList.add("senna-highlight");
+              banner.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+              if (this._sennaHighlightTimer) clearTimeout(this._sennaHighlightTimer);
+              this._sennaHighlightTimer = setTimeout(() => {
+                banner.classList.remove("senna-highlight");
+                this._sennaHighlightTimer = null;
+              }, 3000);
+            }
+            return;
+          }
           this.audio.playBeep(210, 0.16);
           return;
         }
@@ -2039,12 +2052,6 @@ class PixelTurismoApp {
 
   _syncSennaDuelUI() {
     const macauUnlocked = Boolean(this.save?.unlockedTracks?.macau);
-    const titleBtn = document.getElementById("btn-senna-duel");
-    if (titleBtn) {
-      titleBtn.textContent = macauUnlocked
-        ? "🇧🇷 LEGEND DUEL: VS SENNA / 澳門東望洋 (✅ 已解鎖)"
-        : "🇧🇷 LEGEND DUEL: VS SENNA / 澳門東望洋解鎖戰";
-    }
     const missionStatus = document.getElementById("senna-duel-status");
     if (missionStatus) {
       missionStatus.textContent = macauUnlocked

@@ -2443,6 +2443,19 @@ body {
   border: 1px solid #f5c438;
   border-radius: 6px;
   flex-shrink: 0;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.senna-duel-banner.senna-highlight {
+  border-color: #ffe87a;
+  animation: sennaBannerPulse 0.9s ease-in-out 3;
+}
+@keyframes sennaBannerPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 196, 56, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 22px 4px rgba(245, 196, 56, 0.95), inset 0 0 14px rgba(245, 196, 56, 0.3);
+  }
 }
 .senna-banner-left {
   display: flex;
