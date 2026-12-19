@@ -661,8 +661,10 @@ void main() {
   float hemi = 0.5 + 0.5 * normalize(vNormal).y;
   vec3 lit = base * mix(0.42 + 0.25 * hemi + 0.58 * ndotl, 1.0, uUnlit);
 
-  float fog = clamp((vViewDist - uFogStart) / (uFogEnd - uFogStart), 0.0, 1.0);
-  vec3 col = mix(lit, uFogColor, fog * fog);
+  float fogD = max(0.0, vViewDist - uFogStart * 0.42);
+  float fogDensity = 1.62 / max(60.0, uFogEnd - uFogStart * 0.42);
+  float fog = 1.0 - exp(-(fogD * fogDensity) * (fogD * fogDensity));
+  vec3 col = mix(lit, uFogColor, clamp(fog, 0.0, 1.0));
 
   if (uDither > 0.5) {
     float d = (bayer4(gl_FragCoord.xy) - 0.5) / 28.0;

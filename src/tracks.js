@@ -1711,9 +1711,46 @@ export function buildTrackInstance(gl, trackDef) {
   }
   const lsCount = landSamples.length;
 
+  // Point-in-polygon helpers (used by terrain water masks, infield urban/forest filling & reservoir protection)
+  const isInsideLoopXZ = (x, z) => {
+    let inside = false;
+    for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
+      const xi = samples[i].pos[0], zi = samples[i].pos[2];
+      const xj = samples[j].pos[0], zj = samples[j].pos[2];
+      const intersect = ((zi > z) !== (zj > z)) && (x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-6) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  };
+
+  const isInPoly = (x, z, poly) => {
+    if (!Array.isArray(poly) || poly.length < 3) return false;
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i].x, zi = poly[i].z;
+      const xj = poly[j].x, zj = poly[j].z;
+      const intersect = ((zi > z) !== (zj > z)) && (x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-6) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  };
+
+  // True water mask: ONLY Port Hercule bay (Monaco) and Reservoir + Outer Harbour seafront (Macau) are water!
+  // Inside both street-circuit loops (except Macau's Reservoir basin), terrain is 100% solid land!
+  const isWaterAt = (x, z) => {
+    if (trackDef.id === "monaco") {
+      return x > -182 && z > -18 && !isInsideLoopXZ(x, z);
+    }
+    if (trackDef.id === "macau") {
+      if (isInPoly(x, z, trackDef.reservoir)) return true;
+      return z > 195 && !isInsideLoopXZ(x, z);
+    }
+    return false;
+  };
+
   const getTerrainInfo = (x, z) => {
-    if (trackDef.hasHarbor) {
-      return { y: groundY, minDist: 999, minNearbyEdgeY: groundY };
+    if (isWaterAt(x, z)) {
+      return { y: groundY, minDist: 999, minNearbyEdgeY: groundY, isWater: true };
     }
     let minD2 = Infinity;
     let nearestY = groundY;
@@ -1733,7 +1770,7 @@ export function buildTrackInstance(gl, trackDef) {
         // within 38m radius: track lowest asphalt/kerb edge so terrain never clips up through road
         if (ls.edgeMinY < minNearbyEdgeY) minNearbyEdgeY = ls.edgeMinY;
       }
-      if (d2 < 22500) {
+      if (d2 < 26000) {
         const w = 1.0 / (d2 + 260.0);
         wSum += w;
         yWSum += ls.y * w;
@@ -1741,41 +1778,45 @@ export function buildTrackInstance(gl, trackDef) {
     }
     const dMin = Math.sqrt(minD2);
     const smoothRoadY = wSum > 0 ? yWSum / wSum : nearestY;
-    // Gentle rolling outer countryside beyond ~35m from road (higher hills for Spa Ardennes)
-    const hillAmp = trackDef.id === "spa" ? 7.5 : trackDef.id === "suzuka" ? 4.2 : 2.2;
+    const hillAmp =
+      trackDef.id === "spa" ? 9.5
+      : trackDef.id === "macau" ? 7.5
+      : trackDef.id === "monaco" ? 6.5
+      : trackDef.id === "suzuka" ? 4.8
+      : trackDef.id === "monza" ? 2.6
+      : 1.8;
     const outerRoll =
       Math.sin(x * 0.0085) * Math.cos(z * 0.0075) * hillAmp +
       Math.cos(x * 0.004 - z * 0.005) * (hillAmp * 0.6);
     const farBlend = Math.min(1.0, Math.max(0.0, (dMin - 18.0) / 85.0));
-    const baseOuterY = Math.max(groundY + 0.4, avgTrackY * 0.45) + outerRoll;
-    let y = smoothRoadY * (1.0 - farBlend * 0.72) + baseOuterY * (farBlend * 0.72) - 0.52;
+    let baseOuterY = Math.max(groundY + 0.6, avgTrackY * 0.55) + outerRoll;
+    // Rise hillside naturally behind Monaco (North/West) and Macau Guia Hill (North/West inland)
+    if (trackDef.id === "monaco" && (z < -60 || x < -230)) {
+      baseOuterY += Math.min(28, Math.max(0, (-z - 55) * 0.12 + Math.max(0, -x - 210) * 0.08));
+    } else if (trackDef.id === "macau" && z < -40 && x < 240) {
+      baseOuterY += Math.min(24, Math.max(0, (-z - 40) * 0.08 + 6.5));
+    }
+    let y = smoothRoadY * (1.0 - farBlend * 0.72) + baseOuterY * (farBlend * 0.72) - 0.50;
     if (minNearbyEdgeY < Infinity) {
       // Guarantee terrain stays cleanly below asphalt & kerbs near every track corridor
       const cap = minNearbyEdgeY - (dMin < 15.5 ? 0.55 : 0.36);
       if (y > cap) y = cap;
     }
-    return { y, minDist: dMin, minNearbyEdgeY };
+    return { y, minDist: dMin, minNearbyEdgeY, isWater: false };
   };
 
   const getTerrainY = (x, z) => getTerrainInfo(x, z).y;
 
-  const groundTile = trackDef.hasHarbor ? [0, 2] : [3, 0];
-  const groundTint = trackDef.hasHarbor
-    ? [0.95, 0.98, 1.0]
-    : [grassColor[0] * 0.85, grassColor[1] * 0.87, grassColor[2] * 0.83];
+  const landTile = trackDef.id === "monaco" ? [3, 0] : [3, 0];
+  const landTint = trackDef.id === "monaco"
+    ? [0.64, 0.70, 0.56]
+    : trackDef.id === "macau"
+    ? [0.46, 0.62, 0.44]
+    : [grassColor[0] * 0.86, grassColor[1] * 0.88, grassColor[2] * 0.84];
+  const waterTint = [0.95, 0.98, 1.0];
 
-  if (trackDef.hasHarbor) {
-    const gridDiv = 20;
-    for (let gx = 0; gx < gridDiv; gx++) {
-      for (let gz = 0; gz < gridDiv; gz++) {
-        const xA = gx0 + ((gx1 - gx0) * gx) / gridDiv;
-        const xB = gx0 + ((gx1 - gx0) * (gx + 1)) / gridDiv;
-        const zA = gz0 + ((gz1 - gz0) * gz) / gridDiv;
-        const zB = gz0 + ((gz1 - gz0) * (gz + 1)) / gridDiv;
-        mb.addQuad([xA, groundY, zA], [xB, groundY, zA], [xB, groundY, zB], [xA, groundY, zB], groundTint, groundTile, [0, 0, 1, 1], [0, 1, 0]);
-      }
-    }
-  } else {
+  // Unified 64x64 continuous terrain & true coastline heightfield for ALL 6 circuits!
+  {
     const gridDiv = 64;
     const vx = new Float32Array(gridDiv + 1);
     const vz = new Float32Array(gridDiv + 1);
@@ -1784,12 +1825,16 @@ export function buildTrackInstance(gl, trackDef) {
       vz[i] = gz0 + ((gz1 - gz0) * i) / gridDiv;
     }
     const hGrid = new Float32Array((gridDiv + 1) * (gridDiv + 1));
+    const wGrid = new Uint8Array((gridDiv + 1) * (gridDiv + 1));
     for (let gx = 0; gx <= gridDiv; gx++) {
       for (let gz = 0; gz <= gridDiv; gz++) {
-        hGrid[gx * (gridDiv + 1) + gz] = getTerrainY(vx[gx], vz[gz]);
+        const idx = gx * (gridDiv + 1) + gz;
+        const info = getTerrainInfo(vx[gx], vz[gz]);
+        hGrid[idx] = info.y;
+        wGrid[idx] = info.isWater ? 1 : 0;
       }
     }
-    // Enforce cell-level clearance: if any non-bridge road sample sits near a grid cell, clamp all 4 corners strictly < roadEdgeY - 0.38
+    // Enforce cell-level clearance: if any non-bridge road sample sits near a grid cell, clamp all 4 corners strictly < roadEdgeY - 0.40
     const cellW = (gx1 - gx0) / gridDiv;
     const cellH = (gz1 - gz0) / gridDiv;
     for (let k = 0; k < lsCount; k++) {
@@ -1810,20 +1855,26 @@ export function buildTrackInstance(gl, trackDef) {
       for (let gz = 0; gz < gridDiv; gz++) {
         const xA = vx[gx], xB = vx[gx + 1];
         const zA = vz[gz], zB = vz[gz + 1];
-        const yAA = hGrid[gx * (gridDiv + 1) + gz];
-        const yBA = hGrid[(gx + 1) * (gridDiv + 1) + gz];
-        const yBB = hGrid[(gx + 1) * (gridDiv + 1) + (gz + 1)];
-        const yAB = hGrid[gx * (gridDiv + 1) + (gz + 1)];
-        const pAA = [xA, yAA, zA];
-        const pBA = [xB, yBA, zA];
-        const pBB = [xB, yBB, zB];
-        const pAB = [xA, yAB, zB];
+        const iAA = gx * (gridDiv + 1) + gz;
+        const iBA = (gx + 1) * (gridDiv + 1) + gz;
+        const iBB = (gx + 1) * (gridDiv + 1) + (gz + 1);
+        const iAB = gx * (gridDiv + 1) + (gz + 1);
+        const cellIsWater = (wGrid[iAA] + wGrid[iBA] + wGrid[iBB] + wGrid[iAB]) >= 3;
+        const pAA = [xA, cellIsWater ? groundY : hGrid[iAA], zA];
+        const pBA = [xB, cellIsWater ? groundY : hGrid[iBA], zA];
+        const pBB = [xB, cellIsWater ? groundY : hGrid[iBB], zB];
+        const pAB = [xA, cellIsWater ? groundY : hGrid[iAB], zB];
         const n1 = Vec3.norm(Vec3.cross(Vec3.sub(pBA, pAA), Vec3.sub(pBB, pAA)));
         const n2 = Vec3.norm(Vec3.cross(Vec3.sub(pBB, pAA), Vec3.sub(pAB, pAA)));
-        const tile = groundTile;
+        const tile = cellIsWater ? [0, 2] : landTile;
+        const tint = cellIsWater ? waterTint : [
+          landTint[0] * (0.94 + ((gx + gz) % 3) * 0.04),
+          landTint[1] * (0.94 + ((gx * 3 + gz) % 3) * 0.04),
+          landTint[2] * (0.94 + ((gx + gz * 2) % 3) * 0.04),
+        ];
         const [u0, v0, u1, v1] = MeshBuilder.tileUV(tile[0], tile[1]);
-        mb.addTri(pAA, pBA, pBB, n1[1] < 0 ? Vec3.scale(n1, -1) : n1, groundTint, groundTint, groundTint, [u0, v0], [u1, v0], [u1, v1]);
-        mb.addTri(pAA, pBB, pAB, n2[1] < 0 ? Vec3.scale(n2, -1) : n2, groundTint, groundTint, groundTint, [u0, v0], [u1, v1], [u0, v1]);
+        mb.addTri(pAA, pBA, pBB, n1[1] < 0 ? Vec3.scale(n1, -1) : n1, tint, tint, tint, [u0, v0], [u1, v0], [u1, v1]);
+        mb.addTri(pAA, pBB, pAB, n2[1] < 0 ? Vec3.scale(n2, -1) : n2, tint, tint, tint, [u0, v0], [u1, v1], [u0, v1]);
       }
     }
   }
@@ -1855,45 +1906,51 @@ export function buildTrackInstance(gl, trackDef) {
     return true;
   };
 
-  // Distant Low Tapered Horizon Ridges (placed strictly >= 230m outside every track segment — never tall dark-green blocks!)
+  // Distant Rolling Horizon Mountain Ridges (ALWAYS grounded tapered green/coastal hills — ZERO floating grey boxes!)
   const cx = (b.minX + b.maxX) * 0.5;
   const cz = (b.minZ + b.maxZ) * 0.5;
-  const outerDist = Math.hypot((b.maxX - b.minX) * 0.5, (b.maxZ - b.minZ) * 0.5) + 210;
-  const hillCount = 24;
+  const outerDist = Math.hypot((b.maxX - b.minX) * 0.5, (b.maxZ - b.minZ) * 0.5) + 205;
+  const hillCount = 28;
   for (let h = 0; h < hillCount; h++) {
     const a = (h / hillCount) * Math.PI * 2;
     const distScale = h % 2 === 0 ? 1.0 : 1.12;
     const hx = cx + Math.cos(a) * outerDist * distScale;
     const hz = cz + Math.sin(a) * outerDist * distScale;
-    if (!isClearOfTrack([hx, 0, hz], 235)) continue;
-    // Keep Monaco seaward side (South/East) completely open ocean horizon!
-    if (trackDef.hasHarbor && (hx > 140 || hz > -40)) continue;
-    const baseY = trackDef.hasHarbor ? groundY : getTerrainY(hx, hz) - 2.0;
-    const hh = trackDef.hasHarbor ? 18 + (h % 4) * 7 : trackDef.id === "spa" ? 18 + (h % 3) * 6 : 11 + (h % 3) * 4;
-    const hw = trackDef.hasHarbor ? 28 + (h % 3) * 10 : 54 + (h % 3) * 14;
-    const col = trackDef.hasHarbor
-      ? [0.76 - (h % 3) * 0.04, 0.74 - (h % 3) * 0.03, 0.74]
-      : [grassColor[0] * 0.52, grassColor[1] * 0.62, grassColor[2] * 0.52];
-    if (trackDef.hasHarbor) {
-      mb.addBox(hx, baseY + hh * 0.5, hz, hw, hh, hw, col);
-    } else {
-      mb.addPrism(
-        hx,
-        baseY,
-        baseY + hh,
-        -hw * 0.5,
-        hz - hw * 0.5,
-        hw * 0.5,
-        hz + hw * 0.5,
-        -hw * 0.16,
-        hz - hw * 0.16,
-        hw * 0.16,
-        hz + hw * 0.16,
-        col,
-        col,
-        [3, 0]
-      );
-    }
+    if (!isClearOfTrack([hx, 0, hz], 220)) continue;
+    // Keep Monaco & Macau seaward ocean horizons completely open water!
+    if (trackDef.id === "monaco" && hx > -80 && hz > -10) continue;
+    if (trackDef.id === "macau" && hz > 140) continue;
+    const baseY = getTerrainY(hx, hz) - 3.5;
+    const hh =
+      trackDef.id === "monaco" ? 28 + (h % 4) * 9
+      : trackDef.id === "macau" ? 22 + (h % 4) * 7
+      : trackDef.id === "spa" ? 22 + (h % 3) * 7
+      : trackDef.id === "silverstone" ? 10 + (h % 3) * 3
+      : 14 + (h % 3) * 5;
+    const hw = 68 + (h % 3) * 18;
+    const col =
+      trackDef.id === "monaco"
+        ? [0.46 - (h % 3) * 0.04, 0.56 - (h % 3) * 0.03, 0.42]
+        : trackDef.id === "macau"
+        ? [0.30, 0.48 - (h % 3) * 0.03, 0.32]
+        : [grassColor[0] * 0.52, grassColor[1] * 0.64, grassColor[2] * 0.52];
+    const peakCol = [col[0] * 1.12, col[1] * 1.12, col[2] * 1.08];
+    mb.addPrism(
+      hx,
+      baseY,
+      baseY + hh,
+      -hw * 0.55,
+      hz - hw * 0.55,
+      hw * 0.55,
+      hz + hw * 0.55,
+      -hw * 0.14,
+      hz - hw * 0.14,
+      hw * 0.14,
+      hz + hw * 0.14,
+      col,
+      peakCol,
+      [3, 0]
+    );
   }
 
   // Helper: textured upright sign facing oncoming drivers (-forward)
@@ -1990,77 +2047,51 @@ export function buildTrackInstance(gl, trackDef) {
     unlitMb.addBox(basePos[0], basePos[1] + height + 9.6, basePos[2], 0.85, 0.85, 0.85, [1.0, 0.24, 0.24]);
   };
 
-  // Helper tree builder per circuit flora — ALWAYS anchored onto true world terrain height (getTerrainY) so no tree ever floats!
+  // Helper: multi-tier organic low-poly tree (NEVER a single green cube!) grounded strictly on land terrain
   const addCircuitTree = (pos, seed, forceStyle = null) => {
-    const ty = (trackDef.hasHarbor ? groundY : getTerrainY(pos[0], pos[2])) - 0.45;
+    if (isWaterAt(pos[0], pos[2])) return;
+    const ty = getTerrainY(pos[0], pos[2]) - 0.55;
     const style = forceStyle || trackDef.theme.treeStyle;
     const jitter = ((seed * 17) % 10) * 0.018 - 0.08;
-    const scaleH = 0.88 + ((seed * 13) % 7) * 0.09;
+    const scaleH = 0.85 + ((seed * 13) % 7) * 0.09;
+    const ox = ((seed % 5) - 2) * 0.22;
+    const oz = (((seed * 3) % 5) - 2) * 0.22;
+
     if (style === "ardennes_pine" || (style === "mixed" && seed % 2 === 0)) {
-      // Tall 2-tier conical spruce / pine planted into terrain slope
-      const h = (7.2 + (seed % 5) * 1.4) * scaleH;
-      const w1 = 2.2 + (seed % 3) * 0.35;
-      mb.addBox(pos[0], ty + 1.5, pos[2], 0.72, 3.0, 0.72, [0.34, 0.22, 0.13]);
-      mb.addPrism(
-        pos[0],
-        ty + 2.2,
-        ty + 2.2 + h * 0.56,
-        -w1,
-        pos[2] - w1,
-        w1,
-        pos[2] + w1,
-        -0.55,
-        pos[2] - 0.55,
-        0.55,
-        pos[2] + 0.55,
-        [Math.max(0.08, 0.12 + jitter * 0.5), Math.max(0.22, 0.34 + jitter), Math.max(0.10, 0.16 + jitter * 0.4)],
-        [0.16, 0.42 + jitter * 0.6, 0.20],
-        [1, 2]
-      );
-      mb.addPrism(
-        pos[0],
-        ty + 2.2 + h * 0.38,
-        ty + 2.5 + h,
-        -(w1 * 0.72),
-        pos[2] - w1 * 0.72,
-        w1 * 0.72,
-        pos[2] + w1 * 0.72,
-        -0.18,
-        pos[2] - 0.18,
-        0.18,
-        pos[2] + 0.18,
-        [0.15, Math.max(0.28, 0.42 + jitter), 0.20],
-        [0.18, Math.max(0.32, 0.48 + jitter), 0.22],
-        [1, 2]
-      );
-    } else if (style === "monza_park") {
-      // Lush broad-canopy Italian Royal Park oak / umbrella pine with natural shade variety
-      if (seed % 4 === 0) {
-        // Tall slender Italian cypress
-        const h = (10.5 + (seed % 4) * 1.6) * scaleH;
-        mb.addBox(pos[0], ty + 1.4, pos[2], 0.65, 2.8, 0.65, [0.36, 0.24, 0.14]);
-        mb.addPrism(pos[0], ty + 2.2, ty + 2.2 + h, -1.7, pos[2] - 1.7, 1.7, pos[2] + 1.7, -0.45, pos[2] - 0.45, 0.45, pos[2] + 0.45, [0.14, 0.36 + jitter, 0.15], [0.18, 0.42 + jitter, 0.18], [1, 2]);
-      } else {
-        const h = (5.8 + (seed % 4) * 1.3) * scaleH;
-        const cw = 4.4 + (seed % 3) * 0.9;
-        mb.addBox(pos[0], ty + 1.7, pos[2], 0.85, 3.4, 0.85, [0.38, 0.25, 0.15]);
-        const col =
-          seed % 3 === 0
-            ? [0.18 + jitter * 0.3, 0.46 + jitter, 0.18]
-            : seed % 5 === 0
-            ? [0.30 + jitter * 0.4, 0.50 + jitter, 0.16]
-            : [0.24, 0.54 + jitter, 0.22];
-        mb.addBox(pos[0], ty + 3.1 + h * 0.38, pos[2], cw, h * 0.72, cw, col, [1, 2]);
-      }
+      // 3-tier tapered conifer spruce / pine
+      const h = (7.8 + (seed % 5) * 1.4) * scaleH;
+      const w1 = 2.4 + (seed % 3) * 0.35;
+      mb.addBox(pos[0], ty + 1.4, pos[2], 0.72, 2.8, 0.72, [0.34, 0.22, 0.13]);
+      mb.addPrism(pos[0], ty + 2.0, ty + 2.0 + h * 0.44, -w1, pos[2] - w1, w1, pos[2] + w1, -w1 * 0.38, pos[2] - w1 * 0.38, w1 * 0.38, pos[2] + w1 * 0.38, [0.11, Math.max(0.22, 0.33 + jitter), 0.15], [0.14, 0.39 + jitter * 0.6, 0.18], [1, 2]);
+      mb.addPrism(pos[0] + ox * 0.5, ty + 2.0 + h * 0.28, ty + 2.0 + h * 0.74, -w1 * 0.78, pos[2] + oz * 0.5 - w1 * 0.78, w1 * 0.78, pos[2] + oz * 0.5 + w1 * 0.78, -w1 * 0.24, pos[2] + oz * 0.5 - w1 * 0.24, w1 * 0.24, pos[2] + oz * 0.5 + w1 * 0.24, [0.13, Math.max(0.26, 0.39 + jitter), 0.17], [0.16, 0.44 + jitter * 0.6, 0.20], [1, 2]);
+      mb.addPrism(pos[0], ty + 2.0 + h * 0.58, ty + 2.4 + h, -w1 * 0.52, pos[2] - w1 * 0.52, w1 * 0.52, pos[2] + w1 * 0.52, -0.14, pos[2] - 0.14, 0.14, pos[2] + 0.14, [0.16, Math.max(0.30, 0.45 + jitter), 0.20], [0.19, 0.50 + jitter * 0.5, 0.22], [1, 2]);
+    } else if (style === "monza_park" && seed % 4 === 0) {
+      // 2-tier slender Italian Cypress
+      const h = (10.5 + (seed % 4) * 1.6) * scaleH;
+      mb.addBox(pos[0], ty + 1.4, pos[2], 0.65, 2.8, 0.65, [0.36, 0.24, 0.14]);
+      mb.addPrism(pos[0], ty + 2.1, ty + 2.1 + h * 0.55, -1.8, pos[2] - 1.8, 1.8, pos[2] + 1.8, -1.1, pos[2] - 1.1, 1.1, pos[2] + 1.1, [0.13, 0.34 + jitter, 0.15], [0.16, 0.39 + jitter, 0.17], [1, 2]);
+      mb.addPrism(pos[0], ty + 2.1 + h * 0.48, ty + 2.2 + h, -1.25, pos[2] - 1.25, 1.25, pos[2] + 1.25, -0.22, pos[2] - 0.22, 0.22, pos[2] + 0.22, [0.16, 0.40 + jitter, 0.18], [0.20, 0.46 + jitter, 0.20], [1, 2]);
     } else {
-      const h = (4.8 + (seed % 4)) * scaleH;
-      const cw = 3.6 + (seed % 3) * 0.7;
-      mb.addBox(pos[0], ty + 1.3, pos[2], 0.78, 2.6, 0.78, [0.42, 0.28, 0.16]);
-      const foliageCol =
-        style === "sakura" && seed % 3 === 0
-          ? [0.98, 0.66 + jitter * 0.4, 0.76 + jitter * 0.4]
-          : [Math.max(0.14, 0.22 + jitter * 0.5), Math.max(0.36, 0.52 + jitter), Math.max(0.16, 0.24 + jitter * 0.3)];
-      mb.addBox(pos[0], ty + 2.5 + h * 0.4, pos[2], cw, h * 0.8, cw, foliageCol, [1, 2]);
+      // 3-tier staggered faceted broadleaf canopy (oaks / banyans / sakura — NEVER a single cube!)
+      const h = (5.8 + (seed % 4) * 1.1) * scaleH;
+      const cw = (2.4 + (seed % 3) * 0.45) * (style === "monza_park" ? 1.12 : 1.0);
+      const isSakura = style === "sakura" && seed % 3 === 0;
+      const cLow = isSakura
+        ? [0.92, 0.58 + jitter * 0.3, 0.68 + jitter * 0.3]
+        : [Math.max(0.12, 0.18 + jitter * 0.4), Math.max(0.32, 0.44 + jitter), Math.max(0.12, 0.18 + jitter * 0.3)];
+      const cMid = isSakura
+        ? [0.98, 0.68 + jitter * 0.3, 0.78 + jitter * 0.3]
+        : [Math.max(0.15, 0.24 + jitter * 0.4), Math.max(0.38, 0.52 + jitter), Math.max(0.15, 0.22 + jitter * 0.3)];
+      const cTop = isSakura
+        ? [1.0, 0.78, 0.86]
+        : [Math.max(0.18, 0.28 + jitter * 0.4), Math.max(0.44, 0.58 + jitter), Math.max(0.18, 0.25 + jitter * 0.3)];
+      mb.addBox(pos[0], ty + 1.6, pos[2], 0.78, 3.2, 0.78, [0.38, 0.25, 0.15]);
+      // Lower skirt prism (tapers outward then inward)
+      mb.addPrism(pos[0], ty + 2.6, ty + 2.6 + h * 0.42, -cw * 0.75, pos[2] - cw * 0.75, cw * 0.75, pos[2] + cw * 0.75, -cw, pos[2] - cw, cw, pos[2] + cw, cLow, cMid, [1, 2]);
+      // Offset middle canopy crown
+      mb.addPrism(pos[0] + ox, ty + 2.6 + h * 0.32, ty + 2.6 + h * 0.78, -cw * 0.92, pos[2] + oz - cw * 0.92, cw * 0.92, pos[2] + oz + cw * 0.92, -cw * 0.56, pos[2] + oz - cw * 0.56, cw * 0.56, pos[2] + oz + cw * 0.56, cMid, cTop, [1, 2]);
+      // Upper rounded peak crown
+      mb.addPrism(pos[0] - ox * 0.6, ty + 2.6 + h * 0.68, ty + 2.9 + h, -cw * 0.58, pos[2] - oz * 0.6 - cw * 0.58, cw * 0.58, pos[2] - oz * 0.6 + cw * 0.58, -cw * 0.22, pos[2] - oz * 0.6 - cw * 0.22, cw * 0.22, pos[2] - oz * 0.6 + cw * 0.22, cTop, cTop, [1, 2]);
     }
   };
 
@@ -2365,7 +2396,7 @@ export function buildTrackInstance(gl, trackDef) {
       for (const side of sides) {
         const dist = hw0 + barrierOffset + (trackDef.hasHarbor ? 8.2 : 9.2) + ((i * 7 + (side > 0 ? 3 : 0)) % 11);
         const propPos = Vec3.add(s0.pos, Vec3.scale(s0.right, side * dist));
-        if (!isClearOfTrack(propPos, hw0 + barrierOffset + 6.5) || !isClearOfProps(propPos)) continue;
+        if (isWaterAt(propPos[0], propPos[2]) || !isClearOfTrack(propPos, hw0 + barrierOffset + 6.5) || !isClearOfProps(propPos)) continue;
 
         if (trackDef.theme.treeStyle === "city") {
           // Monte-Carlo Terraced Riviera Apartment & Hotel Towers grounded with solid stone seawall/cliff plinths
@@ -2458,38 +2489,122 @@ export function buildTrackInstance(gl, trackDef) {
   // 4. Circuit-Exclusive Iconic Landmarks & Rich Infield Geography!
   let animatedWheel = null;
 
-  // Deterministic PRNG for lush, repeatable infield forests & hills across all 6 tracks
+  // Deterministic PRNG for lush, repeatable infield forests, cities & hills across all 6 tracks
   let rngSeed = 1337 + trackDef.id.charCodeAt(0) * 97 + trackDef.id.charCodeAt(1) * 31;
   const rand = () => {
     rngSeed = (rngSeed * 1664525 + 1013904223) >>> 0;
     return rngSeed / 4294967296;
   };
 
-  // Point-in-polygon helper (keeps infield trees/parks strictly inside the circuit loop!)
-  const isInsideLoopXZ = (x, z) => {
-    let inside = false;
-    for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
-      const xi = samples[i].pos[0], zi = samples[i].pos[2];
-      const xj = samples[j].pos[0], zj = samples[j].pos[2];
-      const intersect = ((zi > z) !== (zj > z)) && (x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-6) + xi);
-      if (intersect) inside = !inside;
-    }
-    return inside;
-  };
-
-  // Helper: scatter varied trees strictly clear of track asphalt, barriers, and major landmarks
+  // Helper: scatter varied multi-tier trees strictly on dry land & clear of track/water/landmarks
   const scatterForest = (count, spacingMinDist, treeStyleOverride = null, onlyInside = true, customFilter = null) => {
     let placed = 0;
     const minX = b.minX - 95, maxX = b.maxX + 95;
     const minZ = b.minZ - 95, maxZ = b.maxZ + 95;
-    for (let attempt = 0; attempt < count * 6 && placed < count; attempt++) {
+    for (let attempt = 0; attempt < count * 8 && placed < count; attempt++) {
       const tx = minX + rand() * (maxX - minX);
       const tz = minZ + rand() * (maxZ - minZ);
+      if (isWaterAt(tx, tz)) continue;
       if (onlyInside && !isInsideLoopXZ(tx, tz)) continue;
       if (customFilter && !customFilter(tx, tz)) continue;
       if (!isClearOfTrack([tx, 0, tz], spacingMinDist) || !isClearOfProps([tx, 0, tz])) continue;
       addCircuitTree([tx, 0, tz], placed * 19 + attempt, treeStyleOverride);
       placed++;
+    }
+  };
+
+  // Helper: Motorsport Paddock Support Complex (Medical Center + Glass Media Center + Team Hospitality Tents)
+  const addPaddockComplex = (sIdx, sideSign, offsetDist = 34.0) => {
+    const ps = samples[(sIdx + n) % n];
+    const center = Vec3.add(ps.pos, Vec3.scale(ps.right, sideSign * (ps.w * 0.5 + barrierOffset + offsetDist)));
+    if (isWaterAt(center[0], center[2]) || !isClearOfTrack(center, 25.0)) return;
+    const ty = getTerrainY(center[0], center[2]) - 0.35;
+    // Paved concrete paddock apron
+    mb.addOrientedBox([center[0], ty + 0.25, center[2]], ps.right, [0, 1, 0], ps.tangent, 26.0, 0.5, 44.0, [0.76, 0.78, 0.80], [0, 7]);
+    // Media Center (glass-steel modern block)
+    const mediaP = Vec3.add(center, Vec3.scale(ps.tangent, -12.0));
+    mb.addOrientedBox([mediaP[0], ty + 4.0, mediaP[2]], ps.right, [0, 1, 0], ps.tangent, 12.0, 7.6, 15.0, [0.88, 0.93, 0.99], [1, 5]);
+    mb.addOrientedBox([mediaP[0], ty + 8.1, mediaP[2]], ps.right, [0, 1, 0], ps.tangent, 12.8, 0.65, 15.6, [0.22, 0.28, 0.38]);
+    // Medical Center (white stucco + bright red cross on roof & side)
+    const medP = Vec3.add(center, Vec3.scale(ps.tangent, 8.5));
+    mb.addOrientedBox([medP[0], ty + 2.8, medP[2]], ps.right, [0, 1, 0], ps.tangent, 11.0, 5.2, 11.0, [0.96, 0.97, 0.99], [3, 7]);
+    mb.addOrientedBox([medP[0], ty + 5.55, medP[2]], ps.right, [0, 1, 0], ps.tangent, 5.4, 0.22, 1.5, [0.92, 0.16, 0.20]);
+    mb.addOrientedBox([medP[0], ty + 5.55, medP[2]], ps.right, [0, 1, 0], ps.tangent, 1.5, 0.22, 5.4, [0.92, 0.16, 0.20]);
+    // 4 Colorful Team Paddock Hospitality Tents
+    const tentColors = [[0.88, 0.18, 0.22], [0.18, 0.44, 0.86], [0.95, 0.72, 0.14], [0.16, 0.62, 0.36]];
+    for (let t = 0; t < 4; t++) {
+      const tp = Vec3.add(center, Vec3.add(Vec3.scale(ps.right, 8.2), Vec3.scale(ps.tangent, -14.5 + t * 9.5)));
+      if (!isClearOfTrack(tp, 19.0)) continue;
+      mb.addOrientedBox([tp[0], ty + 1.8, tp[2]], ps.right, [0, 1, 0], ps.tangent, 6.2, 3.2, 6.8, [0.94, 0.95, 0.97], [3, 7]);
+      mb.addPrism(tp[0], ty + 3.4, ty + 5.2, -3.4, tp[2] - 3.6, 3.4, tp[2] + 3.6, -0.4, tp[2] - 0.4, 0.4, tp[2] + 0.4, tentColors[t], tentColors[t], [2, 2]);
+    }
+  };
+
+  // Helper: Dense Urban City-Block Filler for Monaco & Macau Infields (STRICTLY dry land & clear of track/water!)
+  const fillUrbanInfield = (mode) => {
+    const step = mode === "monaco" ? 21 : 28;
+    const minDist = mode === "monaco" ? 17.5 : 19.5;
+    let bIdx = 0;
+    for (let gx = b.minX + 12; gx <= b.maxX - 12; gx += step) {
+      for (let gz = b.minZ + 12; gz <= b.maxZ - 12; gz += step) {
+        const jx = gx + (rand() - 0.5) * (step * 0.34);
+        const jz = gz + (rand() - 0.5) * (step * 0.34);
+        if (isWaterAt(jx, jz)) continue;
+        if (!isInsideLoopXZ(jx, jz)) continue;
+        if (!isClearOfTrack([jx, 0, jz], minDist) || !isClearOfProps([jx, 0, jz])) continue;
+        // For Macau, keep the northern Guia Hill core lush green forest & lighthouse, pack city blocks elsewhere!
+        if (mode === "macau") {
+          const distGuia = Math.hypot(jx - (-120), jz - (-110));
+          if (distGuia < 92) {
+            addCircuitTree([jx, 0, jz], bIdx * 13 + 7, "mixed");
+            bIdx++;
+            continue;
+          }
+          // Safety margin around Reservoir rim so no building ever touches water
+          let nearRes = false;
+          for (const rp of trackDef.reservoir || []) {
+            if (Math.hypot(jx - rp.x, jz - rp.z) < 22) { nearRes = true; break; }
+          }
+          if (nearRes) continue;
+        }
+        const ty = getTerrainY(jx, jz) - 0.6;
+        // Mix in boulevard / plaza trees every 5th slot for organic urban greenery
+        if (bIdx % 5 === 4) {
+          addCircuitTree([jx, 0, jz], bIdx * 17, mode === "monaco" ? "monza_park" : "mixed");
+          bIdx++;
+          continue;
+        }
+        const bw = (mode === "monaco" ? 11.5 : 14.5) + (bIdx % 3) * 2.2;
+        const bd = (mode === "monaco" ? 11.5 : 14.5) + ((bIdx + 1) % 3) * 2.2;
+        if (mode === "monaco") {
+          const h = 11 + (bIdx % 5) * 4.5 + Math.max(0, (-jz - 20) * 0.06);
+          const monacoPal = [
+            [0.95, 0.87, 0.74],
+            [0.92, 0.72, 0.60],
+            [0.96, 0.92, 0.84],
+            [0.90, 0.80, 0.68],
+            [0.94, 0.82, 0.78],
+          ];
+          const col = monacoPal[bIdx % monacoPal.length];
+          const tile = bIdx % 2 === 0 ? [1, 7] : [0, 5];
+          // Grounded stone terrace plinth + textured Mediterranean building + red terracotta hip roof trim
+          mb.addBox(jx, ty + h * 0.5, jz, bw, h, bd, col, tile, [0.76, 0.36, 0.26]);
+          mb.addPrism(jx, ty + h, ty + h + 2.2, -bw * 0.52, jz - bd * 0.52, bw * 0.52, jz + bd * 0.52, -bw * 0.28, jz - bd * 0.28, bw * 0.28, jz + bd * 0.28, [0.78, 0.36, 0.26], [0.84, 0.42, 0.30], [1, 7]);
+        } else {
+          // Macau: mix of Golden Casino High-Rises, Modern Harbour Glass Towers & Portuguese Yellow/White Low-Rises
+          const isColonial = bIdx % 3 === 0;
+          const isGold = !isColonial && bIdx % 2 === 0;
+          const h = isColonial ? 9.5 + (bIdx % 3) * 3.5 : 20 + (bIdx % 5) * 7.5;
+          const tile = isColonial ? [3, 6] : isGold ? [2, 6] : [1, 5];
+          const col = isColonial ? [1.0, 0.96, 0.86] : isGold ? [1.0, 0.94, 0.78] : [0.86, 0.92, 0.98];
+          const topCol = isColonial ? [0.76, 0.30, 0.24] : [0.68, 0.72, 0.78];
+          mb.addBox(jx, ty + h * 0.5, jz, bw, h, bd, col, tile, topCol);
+          if (isColonial) {
+            mb.addPrism(jx, ty + h, ty + h + 2.0, -bw * 0.52, jz - bd * 0.52, bw * 0.52, jz + bd * 0.52, -bw * 0.22, jz - bd * 0.22, bw * 0.22, jz + bd * 0.22, [0.78, 0.32, 0.24], [0.84, 0.38, 0.28], [3, 6]);
+          }
+        }
+        bIdx++;
+      }
     }
   };
 
@@ -2541,8 +2656,9 @@ export function buildTrackInstance(gl, trackDef) {
       }
     }
     // Dense Parco di Monza Royal Park forest filling BOTH infield & outer perimeter!
-    scatterForest(145, 25.0, "monza_park", true);
-    scatterForest(105, 28.0, "monza_park", false);
+    addPaddockComplex(15, 1, 34.0);
+    scatterForest(190, 23.0, "monza_park", true);
+    scatterForest(115, 28.0, "monza_park", false);
 
     // Subtle infield gravel access paths connecting paddock area to Lesmo/Ascari
     const pathPts = [
@@ -2602,14 +2718,16 @@ export function buildTrackInstance(gl, trackDef) {
         addArchedHangar(hp[0], hp[2], hs.right, hs.tangent, 19.0, 9.8, 30.0);
       }
     });
-    // One additional infield hangar right alongside the main RAF runway
-    const inH = [-65, 18];
-    if (isInsideLoopXZ(inH[0], inH[1]) && isClearOfTrack([inH[0], 0, inH[1]], 26.0)) {
-      addArchedHangar(inH[0], inH[1], [0, 0, 1], [1, 0, 0], 18.0, 9.2, 28.0);
-    }
+    // Infield Paddock Complex + two additional arched RAF Hangars beside the infield runways
+    addPaddockComplex(18, 1, 34.0);
+    [[-65, 18], [55, -85]].forEach(([hx, hz]) => {
+      if (isInsideLoopXZ(hx, hz) && isClearOfTrack([hx, 0, hz], 26.0)) {
+        addArchedHangar(hx, hz, [0, 0, 1], [1, 0, 0], 18.0, 9.2, 28.0);
+      }
+    });
 
-    // Sparse British airfield hedgerow & infield copses (keeps airfield sightlines wide & open!)
-    scatterForest(65, 28.0, "mixed", true);
+    // British airfield hedgerow groves & infield copses
+    scatterForest(95, 26.0, "mixed", true);
 
     // Distant white wind turbines rotating across the British countryside horizon
     const turbineAngles = [0.2, 0.85, 1.55, 2.3, 3.0, 3.85, 4.7, 5.45];
@@ -2649,8 +2767,9 @@ export function buildTrackInstance(gl, trackDef) {
       mb.addOrientedBox([chaletPos[0], topY + 8.2, chaletPos[2]], raidS.right, raidS.up, raidS.tangent, 11.6, 2.2, 13.4, [0.22, 0.24, 0.30]);
     }
     // Thick Belgian Ardennes pine/spruce forest carpeting both the infield hills and outer slopes!
-    scatterForest(175, 25.0, "ardennes_pine", true);
-    scatterForest(110, 32.0, "ardennes_pine", false);
+    addPaddockComplex(12, 1, 34.0);
+    scatterForest(210, 23.0, "ardennes_pine", true);
+    scatterForest(115, 30.0, "ardennes_pine", false);
 
     [Math.floor(n * 0.11), Math.floor(n * 0.135), Math.floor(n * 0.52)].forEach((gi) => {
       const gs = samples[gi];
@@ -2668,6 +2787,8 @@ export function buildTrackInstance(gl, trackDef) {
     const fy = Math.max(casioS.pos[1] + 25.0, fGround + 34.0), r = 22.0;
     const legH = Math.max(12.0, fy - fGround);
     if (isClearOfTrack([fx, 0, fz], 24.0)) {
+      // Paved Motopia Amusement Park infield plaza deck underneath Ferris Wheel & walkways
+      mb.addBox(fx + 14, fGround + 0.55, fz - 6, 72.0, 0.9, 54.0, [0.84, 0.85, 0.88], [0, 7]);
       // Static twin A-frame support legs + central hub pylon
       [-1, 1].forEach((s) => {
         mb.addPrism(fx + s * 2.5, fGround, fy, -4.5 * s, fz - 1.2, 4.5 * s, fz + 1.2, -0.9, fz - 0.9, 0.9, fz + 0.9, [0.90, 0.92, 0.96], [0.94, 0.96, 0.99]);
@@ -2735,9 +2856,10 @@ export function buildTrackInstance(gl, trackDef) {
       }
     }
 
-    // Lush Japanese infield sakura & cedar groves (stay strictly clear of crossover bridge/underpass!)
-    scatterForest(120, 26.0, "sakura", true);
-    scatterForest(85, 32.0, "mixed", false);
+    // Lush Japanese infield sakura & cedar groves + Paddock Complex (stay strictly clear of crossover bridge/underpass!)
+    addPaddockComplex(14, 1, 34.0);
+    scatterForest(155, 25.0, "sakura", true);
+    scatterForest(95, 30.0, "mixed", false);
 
     [Math.floor(n * 0.08), Math.floor(n * 0.19), Math.floor(n * 0.456)].forEach((gi) => {
       const gs = samples[gi];
@@ -2748,7 +2870,10 @@ export function buildTrackInstance(gl, trackDef) {
 
   // (E) MONACO: Casino de Monte-Carlo, Rainier III Pool, Port Hercule Superyachts, Harbor Cranes & Tunnel Rooftop Buildings
   if (trackDef.id === "monaco") {
-    // 1. Casino de Monte-Carlo Palace at Casino Square (u ~ 0.288)
+    // 1. Fill ENTIRE Monaco inland & infield with dense terraced Mediterranean apartments, hotels, plazas & trees!
+    fillUrbanInfield("monaco");
+
+    // 2. Casino de Monte-Carlo Palace at Casino Square (u ~ 0.288)
     const casS = samples[Math.floor(n * 0.288)];
     const casPos = Vec3.add(casS.pos, Vec3.scale(casS.right, -(casS.w * 0.5 + barrierOffset + 13.5)));
     if (isClearOfTrack(casPos, 13.0)) {
@@ -2796,22 +2921,25 @@ export function buildTrackInstance(gl, trackDef) {
       }
     }
 
-    // 4. Expanded Port Hercule Superyacht Fleet + Stone Jetty Piers + Yellow Harbor Cranes
+    // 4. Expanded Port Hercule Superyacht Fleet (with pointed 3D bows!) + Stone Jetty Piers + Yellow Harbor Cranes
     [0.58, 0.62, 0.66, 0.70, 0.74, 0.78, 0.84, 0.88].forEach((yu, idx) => {
       const ys = samples[Math.floor(n * yu)];
       for (const side of [-1, 1]) {
         const dist = ys.w * 0.5 + 22.0 + (idx % 3) * 12.0;
         const yp = Vec3.add(ys.pos, Vec3.scale(ys.right, side * dist));
-        if (isClearOfTrack(yp, 18.0)) {
+        if (isWaterAt(yp[0], yp[2]) && isClearOfTrack(yp, 18.0)) {
           const yw = 5.2 + (idx % 2) * 1.1;
           const yl = 16.5 + (idx % 3) * 4.5;
-          // White luxury hull, dark tinted bridge deck, sun canopy & tall mast
-          mb.addOrientedBox([yp[0], groundY + 1.2, yp[2]], ys.right, [0, 1, 0], ys.tangent, yw, 2.2, yl, [0.96, 0.97, 0.99]);
-          mb.addOrientedBox([yp[0], groundY + 2.9, yp[2]], ys.right, [0, 1, 0], ys.tangent, yw * 0.78, 1.4, yl * 0.62, [0.28, 0.44, 0.68], [1, 5]);
-          mb.addOrientedBox([yp[0], groundY + 4.2, yp[2]], ys.right, [0, 1, 0], ys.tangent, yw * 0.52, 1.1, yl * 0.34, [0.96, 0.97, 0.99]);
-          mb.addBox(yp[0], groundY + 7.2, yp[2], 0.35, 5.2, 0.35, [0.90, 0.92, 0.95]);
+          // White luxury hull + pointed bow wedge + blue tinted bridge cabin + upper sun deck + tall mast
+          mb.addOrientedBox([yp[0], groundY + 1.1, yp[2]], ys.right, [0, 1, 0], ys.tangent, yw, 2.0, yl * 0.78, [0.96, 0.97, 0.99], [3, 7]);
+          const bowC = Vec3.add([yp[0], groundY + 1.1, yp[2]], Vec3.scale(ys.tangent, yl * 0.48));
+          mb.addOrientedBox(bowC, ys.right, [0, 1, 0], ys.tangent, yw * 0.58, 1.8, yl * 0.24, [0.96, 0.97, 0.99], [3, 7]);
+          const bowTip = Vec3.add([yp[0], groundY + 1.15, yp[2]], Vec3.scale(ys.tangent, yl * 0.64));
+          mb.addOrientedBox(bowTip, ys.right, [0, 1, 0], ys.tangent, yw * 0.24, 1.5, yl * 0.14, [0.18, 0.42, 0.72]);
+          mb.addOrientedBox([yp[0], groundY + 2.75, yp[2]], ys.right, [0, 1, 0], ys.tangent, yw * 0.78, 1.4, yl * 0.56, [0.22, 0.44, 0.72], [1, 5]);
+          mb.addOrientedBox([yp[0], groundY + 4.0, yp[2]], ys.right, [0, 1, 0], ys.tangent, yw * 0.52, 1.0, yl * 0.30, [0.96, 0.97, 0.99], [3, 7]);
+          mb.addBox(yp[0], groundY + 7.0, yp[2], 0.35, 5.2, 0.35, [0.90, 0.92, 0.95]);
           if (idx % 3 === 0) {
-            // Stone quay jetty beside yacht + yellow harbor dock crane
             const jettyP = Vec3.add(yp, Vec3.scale(ys.right, -side * 7.5));
             if (isClearOfTrack(jettyP, 13.5)) {
               mb.addOrientedBox([jettyP[0], groundY + 0.65, jettyP[2]], ys.right, [0, 1, 0], ys.tangent, 6.2, 1.5, yl + 6.0, [0.64, 0.65, 0.67], [3, 1]);
@@ -2832,7 +2960,7 @@ export function buildTrackInstance(gl, trackDef) {
 
   // (F) MACAU GUIA: Reservoir Water Basin, Green Guia Hill Slopes, Historic Lighthouse, Grand Lisboa & Friendship Bridge
   if (trackDef.id === "macau") {
-    // 1. Render Macau Outer Harbour Reservoir Basin inside start/finish loop with raised stone promenade rim!
+    // 1. Render Macau Outer Harbour Reservoir Basin + Clean Stone Embankment Promenade Ring (ZERO trees or buildings in water!)
     if (Array.isArray(trackDef.reservoir) && trackDef.reservoir.length > 5) {
       const rv = trackDef.reservoir;
       let rcx = 0, rcz = 0;
@@ -2842,14 +2970,25 @@ export function buildTrackInstance(gl, trackDef) {
       const [u0, v0, u1, v1] = MeshBuilder.tileUV(0, 2);
       for (let k = 0; k < rv.length - 1; k++) {
         const a = rv[k], bPt = rv[k + 1];
-        // Pull edges slightly inward so water never touches roadway
         const aIn = [a.x + (rcx - a.x) * 0.08, waterY, a.z + (rcz - a.z) * 0.08];
         const bIn = [bPt.x + (rcx - bPt.x) * 0.08, waterY, bPt.z + (rcz - bPt.z) * 0.08];
         mb.addTri([rcx, waterY, rcz], bIn, aIn, [0, 1, 0], [0.24, 0.56, 0.72], [0.20, 0.48, 0.66], [0.20, 0.48, 0.66], [u0, v0], [u1, v0], [u1, v1]);
+        // Stone reservoir seawall parapet rim along water edge
+        const midX = (aIn[0] + bIn[0]) * 0.5, midZ = (aIn[2] + bIn[2]) * 0.5;
+        const segLen = Math.hypot(bIn[0] - aIn[0], bIn[2] - aIn[2]);
+        if (segLen > 1.5 && isClearOfTrack([midX, 0, midZ], 12.5)) {
+          const fwd = Vec3.norm([bIn[0] - aIn[0], 0, bIn[2] - aIn[2]]);
+          const rgt = Vec3.norm(Vec3.cross(fwd, [0, 1, 0]));
+          mb.addOrientedBox([midX, waterY + 0.65, midZ], rgt, [0, 1, 0], fwd, 2.2, 1.7, segLen + 0.6, [0.68, 0.70, 0.74], [3, 1]);
+          mb.addOrientedBox([midX, waterY + 1.65, midZ], rgt, [0, 1, 0], fwd, 0.45, 0.55, segLen + 0.4, [0.94, 0.95, 0.97]);
+        }
       }
     }
 
-    // 2. Lush terraced green Guia Hill (東望洋山坡) inside the mountain switchback + subtropical canopy
+    // 2. Fill Macau Urban Infield (dense golden casino high-rises, Portuguese yellow/white colonial blocks & Guia Hill green canopy!)
+    fillUrbanInfield("macau");
+
+    // 3. Lush terraced green Guia Hill (東望洋山坡) inside the mountain switchback + subtropical canopy
     const guiaCenter = [-120, -110];
     const guiaTiers = [
       { w: 195, d: 145, h: 12.0, col: [0.22, 0.44, 0.24] },
@@ -2876,7 +3015,7 @@ export function buildTrackInstance(gl, trackDef) {
         );
       }
     }
-    scatterForest(65, 22.0, "mixed", true, (tx, tz) => tx < 100);
+    scatterForest(85, 22.0, "mixed", true, (tx, tz) => tx < 110 && !isInPoly(tx, tz, trackDef.reservoir));
 
     // 3. Grand Lisboa Golden Lotus Tower Silhouette outside Lisboa 90-deg Bend (u ~ 0.294)
     const lisS = samples[Math.floor(n * 0.294)];
