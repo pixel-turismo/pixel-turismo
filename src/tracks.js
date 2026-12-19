@@ -1885,6 +1885,25 @@ export function buildTrackInstance(gl, trackDef) {
               [0.70, 0.82, 0.50],
             ];
             tint = meadowTints[pat];
+          } else if (trackDef.id === "silverstone") {
+            // Satellite-matched British RAF Airfield mowed turf stripes inside + English countryside patchwork outside
+            const stripe = ((gx + gz) & 1) === 0 ? 1.04 : 0.96;
+            if (isInsideLoopXZ(xA, zA)) {
+              tint = [0.58 * stripe, 0.78 * stripe, 0.50 * stripe];
+            } else {
+              const fx = Math.floor((xA + 900) / 130);
+              const fz = Math.floor((zA + 900) / 130);
+              const pat = ((fx * 5 + fz * 11) & 5);
+              const ukFields = [
+                [0.54, 0.74, 0.46],
+                [0.68, 0.78, 0.48],
+                [0.48, 0.68, 0.44],
+                [0.74, 0.76, 0.50],
+                [0.58, 0.74, 0.48],
+                [0.62, 0.72, 0.44],
+              ];
+              tint = ukFields[pat];
+            }
           } else {
             tint = [
               landTint[0] * (0.94 + ((gx + gz) % 3) * 0.04),
@@ -2710,12 +2729,31 @@ export function buildTrackInstance(gl, trackDef) {
     });
   }
 
-  // (B) SILVERSTONE: Open British RAF Airfield Runways, White Arched Hangars, Wind Turbines & Grandstands
+  // (B) SILVERSTONE: Satellite-Accurate WWII RAF Airfield, Wide Gravel/Asphalt Run-offs, The Wing, Hangars, Stowe Complex & Team HQ Campus!
   if (trackDef.id === "silverstone") {
-    // Two criss-crossing former WWII RAF concrete runways inside the infield
+    // 1. Wide Asphalt Run-off & Raked Gravel Trap Pads outside high-speed corners (Copse, Maggotts/Becketts, Stowe, Club)
+    [
+      { frac: 0.50, side: -1, w: 28, len: 52 },  // Copse
+      { frac: 0.61, side: -1, w: 26, len: 58 },  // Maggotts / Becketts
+      { frac: 0.81, side: -1, w: 30, len: 56 },  // Stowe
+      { frac: 0.935, side: -1, w: 26, len: 50 }, // Club
+    ].forEach(({ frac, side, w, len }) => {
+      const cs = samples[Math.floor(n * frac)];
+      const runPos = Vec3.add(cs.pos, Vec3.scale(cs.right, side * (cs.w * 0.5 + barrierOffset + w * 0.45)));
+      if (isClearOfTrack(runPos, cs.w * 0.5 + barrierOffset + 2.0)) {
+        const ry = getTerrainY(runPos[0], runPos[2]) + 0.14;
+        // Inner asphalt run-off strip + wide outer raked gravel trap bed
+        mb.addOrientedBox([runPos[0], ry, runPos[2]], cs.right, [0, 1, 0], cs.tangent, w, 0.22, len, [0.94, 0.89, 0.78], [0, 3]);
+        const innerA = Vec3.add(cs.pos, Vec3.scale(cs.right, side * (cs.w * 0.5 + barrierOffset + 4.5)));
+        mb.addOrientedBox([innerA[0], ry + 0.04, innerA[2]], cs.right, [0, 1, 0], cs.tangent, 8.5, 0.22, len * 0.92, [0.76, 0.78, 0.82], [0, 0]);
+      }
+    });
+
+    // 2. Former WWII RAF Concrete Runways & Infield Perimeter Service Road Network
     const runways = [
-      { ax: -260, az: -90, bx: 240, bz: 110, w: 14.0 },
-      { ax: -110, az: 165, bx: 155, bz: -185, w: 11.5 },
+      { ax: -260, az: -90, bx: 240, bz: 110, w: 14.5 },
+      { ax: -115, az: 165, bx: 155, bz: -185, w: 12.0 },
+      { ax: -245, az: -155, bx: 95, bz: -190, w: 8.5 },
     ];
     for (const rw of runways) {
       const len = Math.hypot(rw.bx - rw.ax, rw.bz - rw.az);
@@ -2725,33 +2763,92 @@ export function buildTrackInstance(gl, trackDef) {
       for (let s = 0; s < segs; s++) {
         const px = rw.ax + ((rw.bx - rw.ax) * (s + 0.5)) / segs;
         const pz = rw.az + ((rw.bz - rw.az) * (s + 0.5)) / segs;
-        if (!isInsideLoopXZ(px, pz) || !isClearOfTrack([px, 0, pz], 22.0)) continue;
-        const py = getTerrainY(px, pz) + 0.12;
-        mb.addOrientedBox([px, py, pz], rgt, [0, 1, 0], fwd, rw.w, 0.22, 18.2, [0.92, 0.94, 0.95], [0, 7]);
+        if (!isInsideLoopXZ(px, pz) || !isClearOfTrack([px, 0, pz], 21.0)) continue;
+        const py = getTerrainY(px, pz) + 0.14;
+        mb.addOrientedBox([px, py, pz], rgt, [0, 1, 0], fwd, rw.w, 0.22, 18.2, [0.90, 0.92, 0.94], [0, 7]);
       }
     }
 
-    // Iconic white curved-arch RAF Hangars (along Hangar Straight & infield apron)
+    // 3. White / Silver Curved-Arch WWII RAF Hangars along Hangar Straight & Infield Apron
     [Math.floor(n * 0.24), Math.floor(n * 0.73), Math.floor(n * 0.77)].forEach((hi, idx) => {
       const hs = samples[hi];
       const side = idx % 2 === 0 ? 1 : -1;
-      const hp = Vec3.add(hs.pos, Vec3.scale(hs.right, side * (hs.w * 0.5 + barrierOffset + 23.0)));
+      const hp = Vec3.add(hs.pos, Vec3.scale(hs.right, side * (hs.w * 0.5 + barrierOffset + 24.0)));
       if (isClearOfTrack(hp, 20.0)) {
-        addArchedHangar(hp[0], hp[2], hs.right, hs.tangent, 19.0, 9.8, 30.0);
+        addArchedHangar(hp[0], hp[2], hs.right, hs.tangent, 20.0, 10.2, 32.0);
       }
     });
-    // Infield Paddock Complex + two additional arched RAF Hangars beside the infield runways
+    [[-65, 18], [55, -85], [-165, -72]].forEach(([hx, hz]) => {
+      if (isInsideLoopXZ(hx, hz) && isClearOfTrack([hx, 0, hz], 25.0)) {
+        addArchedHangar(hx, hz, [0, 0, 1], [1, 0, 0], 18.5, 9.4, 28.0);
+      }
+    });
+
+    // 4. Infield Paddock Support Complex + Paved Parking Lots + Hilton Garden Inn behind International Pit Straight
     addPaddockComplex(18, 1, 34.0);
-    [[-65, 18], [55, -85]].forEach(([hx, hz]) => {
-      if (isInsideLoopXZ(hx, hz) && isClearOfTrack([hx, 0, hz], 26.0)) {
-        addArchedHangar(hx, hz, [0, 0, 1], [1, 0, 0], 18.0, 9.2, 28.0);
+    // Large paved paddock car-park & motorhome apron inside Abbey/Wellington infield
+    const parkPts = [[-130, 35], [-210, -25]];
+    parkPts.forEach(([px, pz]) => {
+      if (isInsideLoopXZ(px, pz) && isClearOfTrack([px, 0, pz], 26.0)) {
+        const py = getTerrainY(px, pz) + 0.14;
+        mb.addBox(px, py, pz, 46.0, 0.24, 34.0, [0.70, 0.72, 0.76], [0, 7]);
+        // Low-rise team hospitality units / support garages on parking apron
+        mb.addBox(px - 12, py + 2.4, pz - 8, 14.0, 4.6, 8.5, [0.90, 0.93, 0.97], [3, 7]);
+        mb.addBox(px + 10, py + 2.6, pz + 7, 15.0, 5.0, 9.0, [0.84, 0.90, 0.96], [1, 5]);
       }
     });
+    // Hilton Garden Inn Silverstone modern glass hotel overlooking International Pit Straight
+    const pitS = samples[Math.floor(n * 0.015)];
+    const hotelP = Vec3.sub(pitS.pos, Vec3.scale(pitS.right, pitS.w * 0.5 + barrierOffset + 28.0));
+    if (isClearOfTrack(hotelP, 22.0)) {
+      const hy = getTerrainY(hotelP[0], hotelP[2]) - 0.4;
+      mb.addOrientedBox([hotelP[0], hy + 6.5, hotelP[2]], pitS.right, [0, 1, 0], pitS.tangent, 14.0, 13.0, 42.0, [0.90, 0.94, 0.98], [1, 5]);
+      mb.addOrientedBox([hotelP[0], hy + 13.4, hotelP[2]], pitS.right, [0, 1, 0], pitS.tangent, 15.0, 0.8, 43.0, [0.22, 0.34, 0.56]);
+    }
 
-    // British airfield hedgerow groves & infield copses
-    scatterForest(95, 26.0, "mixed", true);
+    // 5. Aston Martin Stowe Complex Mini-Circuit inside Stowe / Club / Abbey Pocket (matching satellite photo!)
+    const stoweCx = 232, stoweCz = 102;
+    const stoweSegs = 18;
+    const stowePts = [];
+    for (let k = 0; k < stoweSegs; k++) {
+      const a = (k / stoweSegs) * Math.PI * 2;
+      stowePts.push([stoweCx + Math.cos(a) * 44, stoweCz + Math.sin(a) * 26]);
+    }
+    for (let k = 0; k < stoweSegs; k++) {
+      const a = stowePts[k], bPt = stowePts[(k + 1) % stoweSegs];
+      const mx = (a[0] + bPt[0]) * 0.5, mz = (a[1] + bPt[1]) * 0.5;
+      if (!isClearOfTrack([mx, 0, mz], 20.0)) continue;
+      const segL = Math.hypot(bPt[0] - a[0], bPt[1] - a[1]);
+      const fwd = Vec3.norm([bPt[0] - a[0], 0, bPt[1] - a[1]]);
+      const rgt = Vec3.norm(Vec3.cross(fwd, [0, 1, 0]));
+      const my = getTerrainY(mx, mz) + 0.16;
+      mb.addOrientedBox([mx, my, mz], rgt, [0, 1, 0], fwd, 5.2, 0.24, segL + 0.5, [0.88, 0.90, 0.93], [0, 0]);
+    }
+    if (isClearOfTrack([stoweCx, 0, stoweCz], 24.0)) {
+      const sy = getTerrainY(stoweCx, stoweCz) - 0.3;
+      mb.addBox(stoweCx, sy + 2.8, stoweCz, 20.0, 5.4, 11.0, [0.88, 0.94, 0.96], [1, 5]);
+      mb.addBox(stoweCx, sy + 5.8, stoweCz, 21.0, 0.65, 11.8, [0.12, 0.48, 0.36]);
+    }
 
-    // Distant white wind turbines rotating across the British countryside horizon
+    // 6. Silverstone Park & F1 Team HQ Campus (low-rise motorsport tech factories outside West/Dadford Rd side!)
+    const hqBuildings = [
+      [-515, -180, 34, 9.0, 22], [-525, -110, 38, 10.5, 24], [-510, -35, 32, 8.5, 26],
+      [-520, 45, 36, 9.5, 22], [-495, 115, 30, 8.0, 24],
+    ];
+    hqBuildings.forEach(([bx, bz, bw, bh, bd], idx) => {
+      if (!isClearOfTrack([bx, 0, bz], 32.0)) return;
+      const by = getTerrainY(bx, bz) - 0.5;
+      mb.addBox(bx, by + bh * 0.5, bz, bw, bh, bd, idx % 2 === 0 ? [0.88, 0.91, 0.95] : [0.84, 0.89, 0.95], idx % 2 === 0 ? [3, 7] : [1, 5]);
+      mb.addBox(bx, by + bh + 0.4, bz, bw + 0.8, 0.7, bd + 0.8, [0.28, 0.34, 0.44]);
+    });
+
+    // 7. Satellite-Matched Tree Belts: Whittlebury Park Woods (East/NE), Dadford Woods (SW) & light infield hedgerows!
+    const clearOfStowe = (tx, tz) => Math.hypot(tx - stoweCx, tz - stoweCz) > 62.0;
+    scatterForest(60, 28.0, "mixed", true, clearOfStowe);
+    // Dense outer woods ONLY on the real Whittlebury Park (East/North) & Dadford Woods (West/South) borders
+    scatterForest(125, 32.0, "mixed", false, (tx, tz) => (tx > 320 && tz < 60) || (tx < -340 && tz > 70));
+
+    // Distant white wind turbines across the British countryside horizon
     const turbineAngles = [0.2, 0.85, 1.55, 2.3, 3.0, 3.85, 4.7, 5.45];
     turbineAngles.forEach((ang, idx) => {
       const dist = outerDist * (0.94 + (idx % 2) * 0.14);
@@ -2769,10 +2866,18 @@ export function buildTrackInstance(gl, trackDef) {
       }
     });
 
-    [Math.floor(n * 0.32), Math.floor(n * 0.63), Math.floor(n * 0.84)].forEach((gi) => {
-      const gs = samples[gi];
-      const gp = Vec3.add(gs.pos, Vec3.scale(gs.right, -(gs.w * 0.5 + barrierOffset + 11.0)));
-      if (isClearOfTrack(gp, 16.0)) addGrandstand(gp, gs.right, gs.up, gs.tangent, 9.5, 16.0, 1, [0.16, 0.32, 0.68]);
+    // Iconic Silverstone Corner Grandstands (Brooklands, Luffield, Copse, Maggotts/Becketts, Stowe, Vale, Club)
+    [
+      { frac: 0.32, side: -1, col: [0.16, 0.32, 0.68] },
+      { frac: 0.38, side: -1, col: [0.84, 0.20, 0.24] },
+      { frac: 0.48, side: -1, col: [0.16, 0.32, 0.68] },
+      { frac: 0.63, side: -1, col: [0.16, 0.32, 0.68] },
+      { frac: 0.83, side: -1, col: [0.84, 0.20, 0.24] },
+      { frac: 0.95, side: -1, col: [0.16, 0.32, 0.68] },
+    ].forEach(({ frac, side, col }) => {
+      const gs = samples[Math.floor(n * frac)];
+      const gp = Vec3.add(gs.pos, Vec3.scale(gs.right, side * (gs.w * 0.5 + barrierOffset + 11.5)));
+      if (isClearOfTrack(gp, 16.0)) addGrandstand(gp, gs.right, gs.up, gs.tangent, 9.8, 16.5, -side, col);
     });
   }
 
