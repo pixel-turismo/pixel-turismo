@@ -3384,9 +3384,18 @@ export function buildTrackInstance(gl, trackDef) {
     });
   }
 
-  // (F) MACAU GUIA: Reservoir Water Basin, Green Guia Hill Slopes, Historic Lighthouse, Grand Lisboa & Friendship Bridge
+  // (F) MACAU GUIA: Satellite-Accurate Clean Reservoir Seawall, Dense Macau City & Colonial Shophouses, Guia Hill Lighthouse, Lisboa Towers, Ferry Terminal & Footbridges!
   if (trackDef.id === "macau") {
-    // 1. Render Macau Outer Harbour Reservoir Basin + Clean Stone Embankment Promenade Ring (ZERO trees or buildings in water!)
+    // Helper: strict Reservoir exclusion check (polygon + safety margin so ZERO trees/buildings ever spawn in water!)
+    const isNearReservoir = (x, z, pad = 20) => {
+      if (isInPoly(x, z, trackDef.reservoir)) return true;
+      for (const rp of trackDef.reservoir || []) {
+        if (Math.hypot(x - rp.x, z - rp.z) < pad) return true;
+      }
+      return false;
+    };
+
+    // 1. Clean Macau Outer Harbour Reservoir Basin (animated sunlit ripples via water shader) + Stone Embankment Promenade & White Railing!
     if (Array.isArray(trackDef.reservoir) && trackDef.reservoir.length > 5) {
       const rv = trackDef.reservoir;
       let rcx = 0, rcz = 0;
@@ -3398,23 +3407,54 @@ export function buildTrackInstance(gl, trackDef) {
         const a = rv[k], bPt = rv[k + 1];
         const aIn = [a.x + (rcx - a.x) * 0.08, waterY, a.z + (rcz - a.z) * 0.08];
         const bIn = [bPt.x + (rcx - bPt.x) * 0.08, waterY, bPt.z + (rcz - bPt.z) * 0.08];
-        mb.addTri([rcx, waterY, rcz], bIn, aIn, [0, 1, 0], [0.24, 0.56, 0.72], [0.20, 0.48, 0.66], [0.20, 0.48, 0.66], [u0, v0], [u1, v0], [u1, v1]);
-        // Stone reservoir seawall parapet rim along water edge
+        mb.addTri([rcx, waterY, rcz], bIn, aIn, [0, 1, 0], [0.16, 0.54, 0.78], [0.14, 0.48, 0.74], [0.14, 0.48, 0.74], [u0, v0], [u1, v0], [u1, v1]);
         const midX = (aIn[0] + bIn[0]) * 0.5, midZ = (aIn[2] + bIn[2]) * 0.5;
         const segLen = Math.hypot(bIn[0] - aIn[0], bIn[2] - aIn[2]);
         if (segLen > 1.5 && isClearOfTrack([midX, 0, midZ], 12.5)) {
           const fwd = Vec3.norm([bIn[0] - aIn[0], 0, bIn[2] - aIn[2]]);
           const rgt = Vec3.norm(Vec3.cross(fwd, [0, 1, 0]));
-          mb.addOrientedBox([midX, waterY + 0.65, midZ], rgt, [0, 1, 0], fwd, 2.2, 1.7, segLen + 0.6, [0.68, 0.70, 0.74], [3, 1]);
-          mb.addOrientedBox([midX, waterY + 1.65, midZ], rgt, [0, 1, 0], fwd, 0.45, 0.55, segLen + 0.4, [0.94, 0.95, 0.97]);
+          mb.addOrientedBox([midX, waterY + 0.65, midZ], rgt, [0, 1, 0], fwd, 2.6, 1.8, segLen + 0.6, [0.70, 0.72, 0.76], [3, 1]);
+          mb.addOrientedBox([midX, waterY + 1.7, midZ], rgt, [0, 1, 0], fwd, 0.45, 0.55, segLen + 0.4, [0.95, 0.96, 0.98]);
         }
       }
     }
 
-    // 2. Fill Macau Urban Infield (dense golden casino high-rises, Portuguese yellow/white colonial blocks & Guia Hill green canopy!)
+    // 2. Fill Macau Urban Infield (dense golden casino towers, Portuguese yellow/white colonial blocks & Guia Hill green canopy!)
     fillUrbanInfield("macau");
 
-    // 3. Lush terraced green Guia Hill (東望洋山坡) inside the mountain switchback + subtropical canopy
+    // 3. Dense Outer Macau City Skyline (ZAPE / Lisboa / Tap Seac / Avenida de Horta e Costa / Fisherman's Bend)!
+    let mOutIdx = 0;
+    for (let gx = b.minX - 180; gx <= b.maxX + 120; gx += 32) {
+      for (let gz = b.minZ - 165; gz <= b.maxZ + 60; gz += 32) {
+        const jx = gx + (rand() - 0.5) * 10;
+        const jz = gz + (rand() - 0.5) * 10;
+        if (isWaterAt(jx, jz) || isInsideLoopXZ(jx, jz) || isNearReservoir(jx, jz, 24)) continue;
+        // Keep Southeast Outer Harbour seafront open for Ferry Terminal & Friendship Bridge
+        if (jz > 175 && jx > 160) continue;
+        if (!isClearOfTrack([jx, 0, jz], 22.0)) continue;
+        const ty = getTerrainY(jx, jz) - 0.8;
+        if (mOutIdx % 7 === 6) {
+          addCircuitTree([jx, 0, jz], mOutIdx * 17, "mixed");
+          mOutIdx++;
+          continue;
+        }
+        const bw = 15.0 + (mOutIdx % 3) * 3.0;
+        const bd = 15.0 + ((mOutIdx + 1) % 3) * 3.0;
+        const isColonial = mOutIdx % 4 === 0;
+        const isGold = !isColonial && (mOutIdx % 3 === 0 || (jx < -260 && jz > -60));
+        const h = isColonial ? 10.5 + (mOutIdx % 3) * 3.5 : 24 + (mOutIdx % 5) * 9.0;
+        const tile = isColonial ? [3, 6] : isGold ? [2, 6] : [1, 5];
+        const col = isColonial ? [1.0, 0.96, 0.86] : isGold ? [1.0, 0.94, 0.78] : [0.86, 0.92, 0.98];
+        const topCol = isColonial ? [0.76, 0.30, 0.24] : [0.68, 0.72, 0.78];
+        mb.addBox(jx, ty + h * 0.5, jz, bw, h, bd, col, tile, topCol);
+        if (isColonial) {
+          mb.addPrism(jx, ty + h, ty + h + 2.2, -bw * 0.52, jz - bd * 0.52, bw * 0.52, jz + bd * 0.52, -bw * 0.22, jz - bd * 0.22, bw * 0.22, jz + bd * 0.22, [0.78, 0.32, 0.24], [0.84, 0.38, 0.28], [3, 6]);
+        }
+        mOutIdx++;
+      }
+    }
+
+    // 4. Lush Terraced Green Guia Hill (東望洋山坡) inside the Mountain Loop + Subtropical Forest Canopy (ZERO trees in Reservoir!)
     const guiaCenter = [-120, -110];
     const guiaTiers = [
       { w: 195, d: 145, h: 12.0, col: [0.22, 0.44, 0.24] },
@@ -3441,9 +3481,22 @@ export function buildTrackInstance(gl, trackDef) {
         );
       }
     }
-    scatterForest(85, 22.0, "mixed", true, (tx, tz) => tx < 110 && !isInPoly(tx, tz, trackDef.reservoir));
+    scatterForest(125, 21.0, "mixed", true, (tx, tz) => tx < 115 && !isNearReservoir(tx, tz, 24));
 
-    // 3. Grand Lisboa Golden Lotus Tower Silhouette outside Lisboa 90-deg Bend (u ~ 0.294)
+    // 5. Macau Street-Circuit Pedestrian Overpass Bridges (Mandarin Oriental, San Francisco Hill & Fisherman's Bend)
+    [0.085, 0.345, 0.905].forEach((bu, bIdx) => {
+      const bs = samples[Math.floor(n * bu)];
+      const hwB = bs.w * 0.5;
+      const sl = Vec3.sub(bs.pos, Vec3.scale(bs.right, hwB + barrierOffset + 1.4));
+      const sr = Vec3.add(bs.pos, Vec3.scale(bs.right, hwB + barrierOffset + 1.4));
+      mb.addOrientedBox(Vec3.add(sl, [0, 3.4, 0]), bs.right, [0, 1, 0], bs.tangent, 1.1, 6.8, 1.3, [0.88, 0.90, 0.94], [3, 7]);
+      mb.addOrientedBox(Vec3.add(sr, [0, 3.4, 0]), bs.right, [0, 1, 0], bs.tangent, 1.1, 6.8, 1.3, [0.88, 0.90, 0.94], [3, 7]);
+      const spanC = Vec3.add(bs.pos, [0, 6.4, 0]);
+      const tile = bIdx % 2 === 0 ? [1, 3] : [2, 3];
+      mb.addOrientedBox(spanC, bs.right, [0, 1, 0], bs.tangent, bs.w + barrierOffset * 2 + 3.4, 1.75, 2.2, [0.96, 0.94, 0.88], tile);
+    });
+
+    // 6. Grand Lisboa Golden Lotus Tower Silhouette outside Lisboa 90-deg Bend (u ~ 0.294)
     const lisS = samples[Math.floor(n * 0.294)];
     const lisPos = Vec3.add(lisS.pos, Vec3.scale(lisS.right, -(lisS.w * 0.5 + barrierOffset + 24.0)));
     if (isClearOfTrack(lisPos, 18.0)) {
@@ -3455,6 +3508,13 @@ export function buildTrackInstance(gl, trackDef) {
       mb.addBox(lisPos[0], lisPos[1] + 19.5, lisPos[2], 9.5, 17.0, 14.0, [1.0, 0.86, 0.38], [2, 6]);
       mb.addBox(lisPos[0], lisPos[1] + 34.0, lisPos[2], 8.2, 20.0, 8.2, [1.0, 0.90, 0.48], [2, 6]);
       unlitMb.addBox(lisPos[0], lisPos[1] + 46.5, lisPos[2], 1.8, 6.0, 1.8, [1.0, 0.92, 0.55]);
+    }
+
+    // 7. Outer Harbour Ferry Terminal Pier (外港客運碼頭) right beside Start/Finish Seafront!
+    if (isClearOfTrack([485, 0, 295], 28.0)) {
+      mb.addBox(485, groundY + 1.2, 295, 76.0, 2.4, 42.0, [0.64, 0.66, 0.70], [3, 1]);
+      mb.addBox(485, groundY + 6.5, 295, 58.0, 8.4, 24.0, [0.92, 0.94, 0.98], [1, 5]);
+      mb.addBox(485, groundY + 11.2, 295, 62.0, 1.2, 26.0, [0.84, 0.22, 0.24]);
     }
 
     // 4. Historic White & Gold Guia Fortress Lighthouse (東望洋燈塔) atop Guia Hill Crest (u ~ 0.555)
