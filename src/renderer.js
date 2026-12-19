@@ -220,353 +220,379 @@ export class MeshBuilder {
 }
 
 function createAtlasTexture(gl) {
-  const width = 256;
-  const height = 512;
-  const tile = 64;
+  const width = 1024;
+  const height = 2048;
+  const tile = 256;
   const cvs = document.createElement("canvas");
   cvs.width = width;
   cvs.height = height;
   const ctx = cvs.getContext("2d");
 
-  const putTile = (tx, ty, fn) => {
-    const ox = tx * tile;
-    const oy = ty * tile;
-    for (let y = 0; y < tile; y++) {
-      for (let x = 0; x < tile; x++) {
-        ctx.fillStyle = fn(x, y, tile);
-        ctx.fillRect(ox + x, oy + y, 1, 1);
-      }
-    }
-  };
-
   const hash = (x, y) => {
     const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
     return n - Math.floor(n);
   };
+  const clampB = (v) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
 
-  // (0,0) Asphalt
-  putTile(0, 0, (x, y) => {
-    const n = hash(x, y);
-    let v = 54 + Math.floor(n * 18);
-    if (x < 3 || x > 60) v += 60; // track edge white line
-    if (x >= 30 && x <= 33 && y % 16 < 8) v += 14; // subtle center groove
-    return `rgb(${v},${v},${v + 3})`;
+  // Fast ImageData pixel filler (256x256 per tile in ~1ms)
+  const putTileRGB = (tx, ty, fn) => {
+    const img = ctx.createImageData(tile, tile);
+    const data = img.data;
+    let idx = 0;
+    for (let y = 0; y < tile; y++) {
+      for (let x = 0; x < tile; x++) {
+        const rgb = fn(x, y, tile);
+        data[idx++] = clampB(rgb[0]);
+        data[idx++] = clampB(rgb[1]);
+        data[idx++] = clampB(rgb[2]);
+        data[idx++] = 255;
+      }
+    }
+    ctx.putImageData(img, tx * tile, ty * tile);
+  };
+
+  // (0,0) High-Res Asphalt: fine aggregate grain, dual dark rubber racing lines, subtle micro-cracks & crisp edge lines
+  putTileRGB(0, 0, (x, y) => {
+    const n1 = hash(x, y);
+    const n2 = hash(x >> 2, y >> 2);
+    const n3 = hash(x >> 4, y >> 4);
+    let v = 52 + n1 * 16 + n2 * 10 + n3 * 6;
+    // Dual dark rubberized tire tracks (left & right wheel paths)
+    const dL = Math.abs(x - 84);
+    const dR = Math.abs(x - 172);
+    const rubber = Math.exp(-(dL * dL) / 360) + Math.exp(-(dR * dR) / 360);
+    v -= rubber * 17;
+    // Subtle tar micro-crack vein
+    const crackX = 128 + Math.sin(y * 0.09) * 28 + Math.cos(y * 0.23) * 8;
+    if (Math.abs(x - crackX) < 1.2 && n2 > 0.35) v -= 18;
+    // Crisp white painted track-edge boundary lines
+    if (x < 10 || x > 245) {
+      const wear = n1 * 18;
+      return [226 - wear, 228 - wear, 232 - wear];
+    }
+    if (x >= 125 && x <= 130 && (y % 48) < 22) v += 12;
+    return [v, v + 1, v + 4];
   });
+
+  // Helper for realistic beveled F1 Kerbs with rubber scuff marks & weathering
+  const makeKerb = (tx, ty, bandFn) => {
+    putTileRGB(tx, ty, (x, y) => {
+      const n = hash(x, y) * 12 + hash(x >> 2, y >> 2) * 8;
+      const bevel = x < 14 || x > 241 ? -26 : x < 24 || x > 231 ? 10 : 0;
+      const joint = y % 64 < 3 ? -32 : 0;
+      const scuff = hash((x + y) >> 3, (y - x) >> 4) > 0.78 && x > 40 && x < 210 ? -24 : 0;
+      const base = bandFn(x, y);
+      return [base[0] - n + bevel + joint + scuff, base[1] - n + bevel + joint + scuff, base[2] - n + bevel + joint + scuff];
+    });
+  };
 
   // (1,0) Red & White F1 Kerb
-  putTile(1, 0, (x, y) => {
-    const band = Math.floor(y / 16) % 2 === 0;
-    const n = Math.floor(hash(x, y) * 10);
-    if (band) return `rgb(${215 - n},${32 + n},${32 + n})`;
-    return `rgb(${235 - n},${235 - n},${235 - n})`;
-  });
+  makeKerb(1, 0, (_x, y) => (Math.floor(y / 64) % 2 === 0 ? [222, 36, 38] : [242, 244, 246]));
+  // (2,0) Blue & White Kerb
+  makeKerb(2, 0, (_x, y) => (Math.floor(y / 64) % 2 === 0 ? [38, 98, 224] : [242, 244, 246]));
 
-  // (2,0) Blue & White / Yellow Kerb (Suzuka / Monza)
-  putTile(2, 0, (x, y) => {
-    const band = Math.floor(y / 16) % 2 === 0;
-    const n = Math.floor(hash(x, y) * 10);
-    if (band) return `rgb(${35 + n},${95 + n},${220 - n})`;
-    return `rgb(${235 - n},${235 - n},${235 - n})`;
-  });
-
-  // (3,0) Grass / Run-off
-  putTile(3, 0, (x, y) => {
-    const n = hash(x, y);
-    const stripe = Math.floor(y / 16) % 2 === 0 ? 6 : -6;
-    const g = Math.max(40, Math.min(180, 108 + stripe + Math.floor(n * 24)));
-    return `rgb(${Math.floor(g * 0.42)},${g},${Math.floor(g * 0.35)})`;
+  // (3,0) High-Res Mowed Grass & Turf: realistic mowing stripes, organic blades & clover variation
+  putTileRGB(3, 0, (x, y) => {
+    const n1 = hash(x, y);
+    const n2 = hash(x >> 2, y >> 2);
+    const n3 = hash(x >> 4, y >> 4);
+    const stripe = Math.floor(y / 64) % 2 === 0 ? 10 : -8;
+    const patch = (n3 - 0.5) * 18;
+    const g = Math.max(46, Math.min(188, 108 + stripe + patch + n1 * 18 + n2 * 14));
+    return [g * 0.44 + n2 * 6, g, g * 0.34 + n1 * 5];
   });
 
   // (0,1) Start/Finish Checkered Line
-  putTile(0, 1, (x, y) => {
-    const cx = Math.floor(x / 8);
-    const cy = Math.floor(y / 8);
-    if (y >= 20 && y <= 44) {
-      return (cx + cy) % 2 === 0 ? "#f2f2f2" : "#18181c";
+  putTileRGB(0, 1, (x, y) => {
+    const n = hash(x, y) * 14;
+    if (y >= 80 && y <= 176) {
+      const chk = (Math.floor(x / 32) + Math.floor(y / 32)) % 2 === 0;
+      const v = chk ? 242 - n : 24 + n;
+      return [v, v, v + 3];
     }
-    const n = Math.floor(hash(x, y) * 14);
-    return `rgb(${55 + n},${55 + n},${58 + n})`;
+    const v = 54 + n + hash(x >> 2, y >> 2) * 8;
+    return [v, v, v + 4];
   });
 
-  // (1,1) Armco / Barrier stripes
-  putTile(1, 1, (x, y) => {
-    if (y > 22 && y < 42) {
-      return Math.floor(x / 16) % 2 === 0 ? "#d92b2b" : "#eaeaea";
+  // (1,1) Corrugated Armco / Barrier Stripes
+  putTileRGB(1, 1, (x, y) => {
+    const wave = Math.sin((y / 256) * Math.PI * 10) * 18;
+    const n = hash(x, y) * 10;
+    if (x % 128 < 6) return [72, 78, 86];
+    if (y > 88 && y < 168) {
+      const red = Math.floor(x / 64) % 2 === 0;
+      return red ? [218 + wave - n, 44, 46] : [236 + wave - n, 238 + wave - n, 240 + wave - n];
     }
-    return y % 8 === 0 ? "#7a828e" : "#9aa3b0";
+    const v = 148 + wave - n;
+    return [v, v + 5, v + 12];
   });
 
-  // (2,1) Grandstand crowd
-  putTile(2, 1, (x, y) => {
-    if (y % 8 < 2) return "#39404d";
-    const h = hash(Math.floor(x / 3), Math.floor(y / 4));
-    if (h < 0.25) return "#e24a4a";
-    if (h < 0.5) return "#e8c84a";
-    if (h < 0.75) return "#4a90e2";
-    return "#dfe6ee";
+  // (2,1) Detailed Grandstand Crowd & Stepped Seating
+  putTileRGB(2, 1, (x, y) => {
+    if (y % 32 < 6) return [52, 58, 68]; // concrete step riser
+    if (y % 32 < 9) return [196, 202, 210]; // safety rail
+    const sx = Math.floor(x / 10);
+    const sy = Math.floor(y / 16);
+    const h = hash(sx, sy);
+    const n = hash(x, y) * 14;
+    if (h < 0.22) return [226 - n, 64, 68];
+    if (h < 0.42) return [236 - n, 200 - n, 64];
+    if (h < 0.64) return [64, 138 - n, 224];
+    if (h < 0.80) return [232 - n, 236 - n, 242 - n];
+    return [46, 54, 68];
   });
 
-  // (3,1) Tunnel / Concrete wall with lights
-  putTile(3, 1, (x, y) => {
-    if (y >= 8 && y <= 14 && x % 32 >= 6 && x % 32 <= 24) return "#ffe7a3";
-    const n = Math.floor(hash(x, y) * 14);
-    return `rgb(${62 + n},${66 + n},${72 + n})`;
+  // (3,1) Concrete Pit Wall / Architectural Panels with Lit Trim
+  putTileRGB(3, 1, (x, y) => {
+    if (y >= 28 && y <= 52 && (x % 128) >= 24 && (x % 128) <= 104) return [255, 232, 168];
+    const seam = x % 64 < 3 || y % 64 < 3 ? -16 : 0;
+    const n = hash(x, y) * 12 + hash(x >> 2, y >> 2) * 8;
+    const v = 68 + n + seam;
+    return [v, v + 4, v + 10];
   });
 
-  // (0,2) Harbor Water / Gravel
-  putTile(0, 2, (x, y) => {
-    const wave = Math.sin(x * 0.3 + y * 0.15) * 12;
-    const n = hash(x, y) * 12;
-    return `rgb(${Math.floor(18 + n)},${Math.floor(88 + wave + n)},${Math.floor(158 + wave + n)})`;
+  // (0,2) Deep Mediterranean / Reservoir Water with Ripples
+  putTileRGB(0, 2, (x, y) => {
+    const wave = Math.sin(x * 0.08 + y * 0.05) * 14 + Math.cos(x * 0.16 - y * 0.12) * 8;
+    const n = hash(x >> 1, y >> 1) * 10;
+    return [18 + n, 90 + wave + n, 162 + wave + n];
   });
 
-  // (1,2) Trees / Foliage
-  putTile(1, 2, (x, y) => {
-    const n = hash(x, y);
-    return `rgb(${Math.floor(32 + n * 28)},${Math.floor(86 + n * 48)},${Math.floor(38 + n * 24)})`;
+  // (1,2) Rich Multi-Tone Foliage Canopy
+  putTileRGB(1, 2, (x, y) => {
+    const n1 = hash(x, y);
+    const n2 = hash(x >> 3, y >> 3);
+    const leaf = (x ^ y) % 9 < 3 ? 14 : -8;
+    return [30 + n1 * 24 + n2 * 16, 86 + n1 * 42 + n2 * 24 + leaf, 34 + n1 * 20];
   });
 
-  // (2,2) Pure white (tinted by vertex color)
-  putTile(2, 2, () => "#ffffff");
+  // (2,2) Pure White (tinted by vertex color)
+  putTileRGB(2, 2, () => [255, 255, 255]);
 
-  // (3,2) Tire tread / Carbon fiber
-  putTile(3, 2, (x, y) => {
-    const checker = (Math.floor(x / 4) + Math.floor(y / 4)) % 2 === 0;
-    return checker ? "#dcdcdc" : "#a8a8b0";
+  // (3,2) Tire Tread / Carbon Weave
+  putTileRGB(3, 2, (x, y) => {
+    const chk = (Math.floor(x / 16) + Math.floor(y / 16)) % 2 === 0;
+    const n = hash(x, y) * 10;
+    const v = (chk ? 216 : 162) - n;
+    return [v, v, v + 8];
   });
 
-  // (0,3) Gravel Trap (warm sandy pebbles)
-  putTile(0, 3, (x, y) => {
-    const n = hash(x, y);
-    const v = 165 + Math.floor(n * 42);
-    return `rgb(${v},${Math.floor(v * 0.86)},${Math.floor(v * 0.62)})`;
+  // (0,3) High-Res Raked Gravel Trap (parallel raked furrows + multi-tone stone pebbles)
+  putTileRGB(0, 3, (x, y) => {
+    const n1 = hash(x, y);
+    const n2 = hash(x >> 1, y >> 1);
+    const rake = Math.sin(x * 0.35) * 14;
+    const v = 166 + n1 * 34 + n2 * 18 + rake;
+    return [v, v * 0.86, v * 0.63];
   });
 
   // (1,3) Sponsor Billboard A ("PIXEL TURISMO")
-  putTile(1, 3, (x, y) => {
-    if (y < 5 || y > 58) return "#e22630";
-    if (y < 9 || y > 54) return "#f0f4fa";
-    return x % 32 < 16 ? "#122140" : "#182d57";
+  putTileRGB(1, 3, (x, y) => {
+    if (y < 20 || y > 235) return [226, 38, 48];
+    if (y < 34 || y > 220) return [242, 246, 252];
+    return x % 128 < 64 ? [18, 34, 68] : [24, 46, 92];
   });
   ctx.fillStyle = "#ffd15c";
-  ctx.font = "900 13px monospace";
+  ctx.font = "900 52px monospace";
   ctx.textAlign = "center";
-  ctx.fillText("PIXEL", 1 * tile + 32, 3 * tile + 27);
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText("PIXEL", 1 * tile + 128, 3 * tile + 108);
   ctx.fillStyle = "#ffffff";
-  ctx.font = "900 11px monospace";
-  ctx.fillText("TURISMO", 1 * tile + 32, 3 * tile + 44);
+  ctx.font = "900 44px monospace";
+  ctx.fillText("TURISMO", 1 * tile + 128, 3 * tile + 178);
 
-  // (2,3) Sponsor Billboard B ("APEX // GT-98")
-  putTile(2, 3, (x, y) => {
-    if (y < 6 || y > 57) return "#ffd15c";
-    return (x + y) % 16 < 8 ? "#141923" : "#1e2636";
+  // (2,3) Sponsor Billboard B ("APEX-98 // GT TURBO")
+  putTileRGB(2, 3, (x, y) => {
+    if (y < 22 || y > 232) return [255, 209, 92];
+    return (x + y) % 64 < 32 ? [20, 25, 36] : [30, 38, 54];
   });
   ctx.fillStyle = "#38e4ff";
-  ctx.font = "900 13px monospace";
+  ctx.font = "900 50px monospace";
   ctx.textAlign = "center";
-  ctx.fillText("APEX-98", 2 * tile + 32, 3 * tile + 28);
+  ctx.fillText("APEX-98", 2 * tile + 128, 3 * tile + 112);
   ctx.fillStyle = "#ff4752";
-  ctx.font = "900 11px monospace";
-  ctx.fillText("GT TURBO", 2 * tile + 32, 3 * tile + 45);
+  ctx.font = "900 42px monospace";
+  ctx.fillText("GT TURBO", 2 * tile + 128, 3 * tile + 180);
 
-  // (3,3) Braking Distance Boards: top=300, mid=200, bot=100
-  putTile(3, 3, () => "#0d121d");
+  // (3,3) Braking Distance Boards: 300 / 200 / 100
+  putTileRGB(3, 3, () => [14, 18, 28]);
   const drawDistBand = (label, by, bh) => {
     const ox = 3 * tile;
     const oy = 3 * tile + by;
     ctx.fillStyle = "#d92b2b";
-    ctx.fillRect(ox + 2, oy, tile - 4, bh);
+    ctx.fillRect(ox + 8, oy, tile - 16, bh);
     ctx.fillStyle = "#f4f7fb";
-    ctx.fillRect(ox + 5, oy + 2, tile - 10, bh - 4);
+    ctx.fillRect(ox + 20, oy + 8, tile - 40, bh - 16);
     ctx.fillStyle = "#0e1526";
-    ctx.font = "900 15px monospace";
+    ctx.font = "900 58px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(label, ox + 32, oy + bh * 0.5 + 1);
+    ctx.fillText(label, ox + 128, oy + bh * 0.5 + 3);
   };
-  drawDistBand("300", 2, 18);
-  drawDistBand("200", 23, 18);
-  drawDistBand("100", 44, 18);
+  drawDistBand("300", 8, 72);
+  drawDistBand("200", 92, 72);
+  drawDistBand("100", 176, 72);
 
-  // (0,4) Monza Italian Tricolore Kerb (Red / White / Green)
-  putTile(0, 4, (x, y) => {
-    const band = Math.floor((y * 3) / 64) % 3;
-    const n = Math.floor(hash(x, y) * 10);
-    const bevel = x < 4 || x > 59 ? -18 : 0;
-    if (band === 0) return `rgb(${216 - n + bevel},${36 + n},${42 + n})`;
-    if (band === 1) return `rgb(${240 - n + bevel},${242 - n + bevel},${244 - n + bevel})`;
-    return `rgb(${28 + n},${152 - n + bevel},${72 + n})`;
+  // (0,4) Monza Italian Tricolore Kerb
+  makeKerb(0, 4, (_x, y) => {
+    const band = Math.floor((y * 3) / 256) % 3;
+    return band === 0 ? [220, 38, 44] : band === 1 ? [242, 244, 246] : [30, 156, 74];
   });
-
-  // (1,4) Silverstone British Kerb (Red / White / Royal Blue)
-  putTile(1, 4, (x, y) => {
-    const band = Math.floor((y * 3) / 64) % 3;
-    const n = Math.floor(hash(x, y) * 10);
-    if (band === 0) return `rgb(${214 - n},${38 + n},${52 + n})`;
-    if (band === 1) return `rgb(${240 - n},${242 - n},${246 - n})`;
-    return `rgb(${28 + n},${78 + n},${176 - n})`;
+  // (1,4) Silverstone British Kerb
+  makeKerb(1, 4, (_x, y) => {
+    const band = Math.floor((y * 3) / 256) % 3;
+    return band === 0 ? [218, 40, 54] : band === 1 ? [242, 244, 248] : [30, 82, 182];
   });
-
-  // (2,4) Spa-Francorchamps Belgian Kerb (Red / Gold-Yellow / Black)
-  putTile(2, 4, (x, y) => {
-    const band = Math.floor((y * 3) / 64) % 3;
-    const n = Math.floor(hash(x, y) * 9);
-    if (band === 0) return `rgb(${224 - n},${38 + n},${38 + n})`;
-    if (band === 1) return `rgb(${246 - n},${198 - n},${26 + n})`;
-    return `rgb(${34 + n},${36 + n},${42 + n})`;
+  // (2,4) Spa-Francorchamps Belgian Kerb (Red / Gold / Black with crisp bevel & tire scuffs)
+  makeKerb(2, 4, (_x, y) => {
+    const band = Math.floor((y * 3) / 256) % 3;
+    return band === 0 ? [226, 40, 40] : band === 1 ? [246, 200, 28] : [36, 38, 44];
   });
 
   // (3,4) Monaco Corrugated Galvanized Silver Armco Guardrail
-  putTile(3, 4, (x, y) => {
-    if (x % 32 < 3) return "#545b66"; // vertical steel I-post
-    const wave = Math.round(Math.sin((y / 64) * Math.PI * 6) * 26);
-    const base = 176 + wave + Math.floor(hash(x, y) * 8);
-    const v = Math.max(95, Math.min(235, base));
-    if (y > 26 && y < 38 && Math.floor(x / 16) % 2 === 0) {
-      return `rgb(${Math.min(245, v + 25)},${Math.max(40, v - 110)},${Math.max(35, v - 125)})`;
+  putTileRGB(3, 4, (x, y) => {
+    if (x % 128 < 10) return [84, 91, 102];
+    const wave = Math.sin((y / 256) * Math.PI * 10) * 26;
+    const v = 176 + wave + hash(x, y) * 8;
+    if (y > 104 && y < 152 && Math.floor(x / 64) % 2 === 0) {
+      return [v + 25, v - 110, v - 125];
     }
-    return `rgb(${v},${v + 3},${v + 8})`;
+    return [v, v + 3, v + 8];
   });
 
-  // (0,5) Monte-Carlo Belle-Epoque Casino & Hotel Facade
-  putTile(0, 5, (x, y) => {
-    if (y < 8) return "#2d7a68"; // copper patina mansard cornice
-    if (y < 12 || (y > 32 && y < 36)) return "#d8c394"; // gilt stone molding
-    const col = x % 16;
-    const row = y < 32 ? y - 12 : y - 36;
-    if (col >= 4 && col <= 11 && row >= 4 && row <= 15) {
-      return (x + y) % 5 === 0 ? "#ffe08c" : "#302820"; // warm lit arched windows
+  // (0,5) High-Res Belle-Epoque Chalet / Casino & Hotel Facade (crisp windows, stone moldings & roof cornice)
+  putTileRGB(0, 5, (x, y) => {
+    if (y < 28) return [46, 118, 102]; // copper patina mansard roof cornice
+    if (y < 42 || (y > 128 && y < 142)) return [214, 194, 148]; // carved stone molding
+    const col = x % 64;
+    const row = y < 128 ? y - 42 : y - 142;
+    if (col >= 14 && col <= 48 && row >= 14 && row <= 64) {
+      if (col <= 18 || col >= 44 || row <= 18 || row >= 60 || Math.abs(col - 31) < 2) return [238, 232, 218]; // white window frame
+      const lit = hash(x >> 6, y >> 7) > 0.55;
+      return lit ? [255, 224, 140] : [48, 44, 38];
     }
-    const n = Math.floor(hash(x, y) * 8);
-    return `rgb(${232 - n},${216 - n},${182 - n})`;
+    const n = hash(x, y) * 8 + hash(x >> 2, y >> 2) * 6;
+    return [234 - n, 218 - n, 184 - n];
   });
 
-  // (1,5) Silverstone "The Wing" / Hangar Modern Glass-Steel Facade
-  putTile(1, 5, (x, y) => {
-    if (y < 7 || x % 16 < 2) return "#dce3ee";
-    const sheen = Math.floor(((x + y) % 24) * 1.4);
-    return `rgb(${32 + sheen},${56 + sheen},${86 + sheen})`;
+  // (1,5) High-Res Modern Glass-Steel Pit Building / Wing Facade
+  putTileRGB(1, 5, (x, y) => {
+    if (y < 26 || y % 64 < 6 || x % 64 < 6) return [220, 228, 238];
+    const sheen = ((x + y) % 96) * 0.45;
+    const n = hash(x >> 1, y >> 1) * 8;
+    return [34 + sheen + n, 60 + sheen + n, 94 + sheen + n];
   });
 
-  // (2,5) Monaco Rainier III Swimming Pool (Turquoise Lane Water)
-  putTile(2, 5, (x, y) => {
-    if (x < 3 || x > 60 || y < 3 || y > 60) return "#eef4fa";
-    if (x % 12 === 6 && y > 6 && y < 58) return "#185888"; // lane marker line
-    const rip = Math.floor(Math.sin(x * 0.4 + y * 0.35) * 14);
-    return `rgb(${28 + Math.max(0, rip)},${188 + rip},${226 + Math.min(25, rip)})`;
+  // (2,5) Monaco Rainier III Turquoise Swimming Pool
+  putTileRGB(2, 5, (x, y) => {
+    if (x < 12 || x > 243 || y < 12 || y > 243) return [238, 244, 250];
+    if (x % 48 >= 22 && x % 48 <= 26 && y > 24 && y < 232) return [24, 88, 136];
+    const rip = Math.sin(x * 0.12 + y * 0.10) * 14;
+    return [28 + Math.max(0, rip), 190 + rip, 228 + Math.min(24, rip)];
   });
 
-  // (3,5) Monza 1955 Historic Ribbed Concrete Banking (Sopraelevata)
-  putTile(3, 5, (x, y) => {
-    if (x % 16 === 0 || y % 21 === 0) return "#666a6e"; // expansion joints
-    const n = Math.floor(hash(x, y) * 18);
-    const moss = y > 50 ? 12 : 0;
-    return `rgb(${152 + n - moss},${154 + n},${148 + n - moss})`;
+  // (3,5) Monza 1955 Ribbed Concrete Banking
+  putTileRGB(3, 5, (x, y) => {
+    if (x % 64 < 4 || y % 84 < 4) return [100, 104, 110];
+    const n = hash(x, y) * 16 + hash(x >> 2, y >> 2) * 10;
+    const moss = y > 200 ? 14 : 0;
+    return [154 + n - moss, 156 + n, 150 + n - moss];
   });
 
-  // (0,6) Macau Guia Signature Yellow & Black Striped Street Armco Guardrail
-  putTile(0, 6, (x, y) => {
-    if (x % 32 < 2) return "#22262e"; // steel post seam
-    const stripe = Math.floor((x + Math.floor(y * 0.35)) / 14) % 2 === 0;
-    const wave = Math.round(Math.sin((y / 64) * Math.PI * 5) * 16);
-    const n = Math.floor(hash(x, y) * 8);
-    if (stripe) {
-      const r = Math.max(170, Math.min(252, 238 + wave - n));
-      const g = Math.max(130, Math.min(215, 190 + wave - n));
-      return `rgb(${r},${g},24)`;
-    }
-    const k = Math.max(16, Math.min(58, 28 + Math.floor(wave * 0.5) + n));
-    return `rgb(${k},${k + 2},${k + 5})`;
+  // (0,6) Macau Yellow & Black Striped Armco Guardrail
+  putTileRGB(0, 6, (x, y) => {
+    if (x % 128 < 8) return [34, 38, 46];
+    const stripe = Math.floor((x + Math.floor(y * 0.35)) / 56) % 2 === 0;
+    const wave = Math.sin((y / 256) * Math.PI * 10) * 16;
+    const n = hash(x, y) * 8;
+    if (stripe) return [240 + wave - n, 192 + wave - n, 24];
+    const k = 28 + wave * 0.5 + n;
+    return [k, k + 2, k + 5];
   });
 
-  // (1,6) Macau Guia Green & White Street Kerb
-  putTile(1, 6, (x, y) => {
-    const band = Math.floor(y / 16) % 2 === 0;
-    const n = Math.floor(hash(x, y) * 9);
-    const bevel = x < 4 || x > 59 ? -16 : 0;
-    if (band) return `rgb(${24 + n},${152 - n + bevel},${78 + n})`;
-    return `rgb(${238 - n + bevel},${242 - n + bevel},${244 - n + bevel})`;
-  });
+  // (1,6) Macau Green & White Street Kerb
+  makeKerb(1, 6, (_x, y) => (Math.floor(y / 64) % 2 === 0 ? [26, 154, 80] : [242, 244, 246]));
 
   // (2,6) Macau Golden Casino & Harbour High-Rise Glass Facade
-  putTile(2, 6, (x, y) => {
-    if (y < 6 || x % 16 < 2 || y % 12 < 2) return "#c89628";
-    const glow = (x + y) % 7 === 0 ? 38 : 0;
-    const sheen = Math.floor(((x + y) % 20) * 1.6);
-    return `rgb(${156 + sheen + glow},${116 + sheen + Math.floor(glow * 0.7)},${32 + Math.floor(sheen * 0.5)})`;
+  putTileRGB(2, 6, (x, y) => {
+    if (y < 22 || x % 64 < 6 || y % 48 < 6) return [202, 152, 42];
+    const glow = hash(x >> 6, y >> 5) > 0.72 ? 36 : 0;
+    const sheen = ((x + y) % 80) * 0.45;
+    return [158 + sheen + glow, 118 + sheen + glow * 0.7, 34 + sheen * 0.5];
   });
 
   // (3,6) Macau Portuguese Colonial Yellow/White Arcaded Facade
-  putTile(3, 6, (x, y) => {
-    if (y < 7) return "#b84434"; // terracotta roof cornice
-    if (y < 11 || (y > 32 && y < 36)) return "#f4f0e4"; // white stucco trim
-    const cx = x % 16;
-    const ry = y < 32 ? y - 11 : y - 36;
-    if (cx >= 4 && cx <= 11 && ry >= 4 && ry <= 16) {
-      return cx === 7 || cx === 8 ? "#285840" : "#1f4734"; // dark green louvered shutters
+  putTileRGB(3, 6, (x, y) => {
+    if (y < 26) return [184, 68, 52];
+    if (y < 40 || (y > 128 && y < 142)) return [244, 240, 228];
+    const cx = x % 64;
+    const ry = y < 128 ? y - 40 : y - 142;
+    if (cx >= 16 && cx <= 48 && ry >= 14 && ry <= 64) {
+      if (cx <= 20 || cx >= 44) return [244, 240, 228];
+      return ry % 8 < 2 ? [30, 68, 50] : [42, 92, 68]; // detailed green louvered shutters
     }
-    const n = Math.floor(hash(x, y) * 8);
-    return `rgb(${238 - n},${208 - n},${118 - n})`;
+    const n = hash(x, y) * 8;
+    return [238 - n, 208 - n, 118 - n];
   });
 
-  // (0,7) Silverstone Former RAF Concrete Runway / Infield Access Road
-  putTile(0, 7, (x, y) => {
-    const n = Math.floor(hash(x, y) * 14);
-    if (x >= 29 && x <= 34 && y % 20 < 10) return "#dce2e8"; // faded runway centerline
-    if (x % 32 === 0 || y % 32 === 0) return `rgb(${98 + n},${102 + n},${106 + n})`; // expansion slab seam
-    const v = 126 + n;
-    return `rgb(${v},${v + 2},${v + 4})`;
+  // (0,7) Concrete Runway / Paddock Access Road
+  putTileRGB(0, 7, (x, y) => {
+    const n = hash(x, y) * 14 + hash(x >> 2, y >> 2) * 8;
+    if (x >= 120 && x <= 136 && (y % 80) < 40) return [224, 230, 236];
+    if (x % 128 < 4 || y % 128 < 4) return [96 + n, 100 + n, 104 + n];
+    const v = 124 + n;
+    return [v, v + 2, v + 5];
   });
 
   // (1,7) Monaco Pastel Riviera Terracotta Apartment Facade
-  putTile(1, 7, (x, y) => {
-    if (y < 6) return "#a84c38"; // Mediterranean roof tile edge
-    if (y % 16 < 2) return "#f2ebe0"; // balcony slab rail
-    const cx = x % 16;
-    const ry = y % 16;
-    if (cx >= 4 && cx <= 11 && ry >= 5 && ry <= 13) {
-      return (x + y) % 6 === 0 ? "#ffe6a6" : "#3a4554";
+  putTileRGB(1, 7, (x, y) => {
+    if (y < 22) return [168, 76, 56];
+    if (y % 64 < 8) return [242, 235, 224]; // white stone balcony rail
+    const cx = x % 64;
+    const ry = y % 64;
+    if (cx >= 16 && cx <= 48 && ry >= 18 && ry <= 52) {
+      return hash(x >> 6, y >> 6) > 0.65 ? [255, 230, 166] : [56, 68, 84];
     }
-    const n = Math.floor(hash(x, y) * 10);
-    return `rgb(${224 - n},${152 - n},${124 - n})`;
+    const n = hash(x, y) * 10;
+    return [226 - n, 154 - n, 126 - n];
   });
 
   // (2,7) Classic F1 Timing Tower Dark LED Scoreboard
-  putTile(2, 7, (x, y) => {
-    if (x < 4 || x > 59 || y < 3 || y > 60) return "#222936";
-    const row = Math.floor((y - 4) / 8);
-    const ry = (y - 4) % 8;
-    if (ry < 2 || ry > 6) return "#0d121c";
-    if (x >= 8 && x <= 14) return row === 0 ? "#ffd15c" : "#ffffff"; // pos numeral
-    if (x >= 18 && x <= 44) return row === 0 ? "#ff4c54" : row % 2 === 0 ? "#38e4ff" : "#d8e6f8"; // driver bar
-    if (x >= 47 && x <= 56) return row < 2 ? "#42f590" : "#ffd15c"; // gap time glow
-    return "#101828";
+  putTileRGB(2, 7, (x, y) => {
+    if (x < 14 || x > 241 || y < 12 || y > 243) return [34, 41, 54];
+    const row = Math.floor((y - 16) / 32);
+    const ry = (y - 16) % 32;
+    if (ry < 6 || ry > 24) return [13, 18, 28];
+    if (x >= 28 && x <= 56) return row === 0 ? [255, 209, 92] : [255, 255, 255];
+    if (x >= 72 && x <= 176) return row === 0 ? [255, 76, 84] : row % 2 === 0 ? [56, 228, 255] : [216, 230, 248];
+    if (x >= 188 && x <= 228) return row < 2 ? [66, 245, 144] : [255, 209, 92];
+    return [16, 24, 40];
   });
 
-  // (3,7) Silverstone White Arched Hangar Corrugated Siding
-  putTile(3, 7, (x, y) => {
-    const rib = Math.floor(Math.sin((x / 64) * Math.PI * 16) * 14);
-    const seam = y % 20 === 0 ? -18 : 0;
-    const n = Math.floor(hash(x, y) * 6);
-    const v = Math.max(165, Math.min(248, 224 + rib + seam - n));
-    return `rgb(${v},${v + 2},${Math.min(255, v + 5)})`;
+  // (3,7) White Arched Hangar / Pit Garage Corrugated Metal Siding
+  putTileRGB(3, 7, (x, y) => {
+    const rib = Math.sin((x / 256) * Math.PI * 32) * 14;
+    const seam = y % 80 < 4 ? -20 : 0;
+    const n = hash(x, y) * 6;
+    const v = 224 + rib + seam - n;
+    return [v, v + 2, v + 5];
   });
 
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cvs);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 6);
   gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   const aniso =
     gl.getExtension("EXT_texture_filter_anisotropic") ||
     gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic");
   if (aniso) {
-    const maxAniso = gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4;
-    gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
+    const maxAniso = gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 8;
+    gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(16, maxAniso));
   }
   return tex;
 }
@@ -586,6 +612,7 @@ uniform vec2 uSnapRes; // e.g. (384.0, 240.0) or (0,0) to disable PS1 jitter
 out vec3 vNormal;
 out vec3 vColor;
 out vec2 vUV;
+out vec3 vWorldPos;
 out float vViewDist;
 
 void main() {
@@ -609,19 +636,22 @@ void main() {
   vNormal = normalize(mat3(uModel) * aNormal);
   vColor = aColor;
   vUV = aUV;
+  vWorldPos = worldPos.xyz;
   vViewDist = viewDist;
 }
 `;
 
 const SCENE_FS = `#version 300 es
-precision mediump float;
+precision highp float;
 in vec3 vNormal;
 in vec3 vColor;
 in vec2 vUV;
+in vec3 vWorldPos;
 in float vViewDist;
 
 uniform sampler2D uAtlas;
 uniform vec3 uSunDir;
+uniform vec3 uCamPos;
 uniform vec3 uFogColor;
 uniform float uFogStart;
 uniform float uFogEnd;
@@ -657,9 +687,33 @@ void main() {
   vec4 tex = texture(uAtlas, vUV);
   vec3 base = tex.rgb * vColor;
 
-  float ndotl = max(dot(normalize(vNormal), normalize(uSunDir)), 0.0);
-  float hemi = 0.5 + 0.5 * normalize(vNormal).y;
-  vec3 lit = base * mix(0.42 + 0.25 * hemi + 0.58 * ndotl, 1.0, uUnlit);
+  // PBR-inspired surface shading: micro-bump relief from texture derivatives + GGX-style specular + Fresnel sky rim
+  vec3 N = normalize(vNormal);
+  float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+  vec3 bumpGrad = vec3(dFdx(luma), 0.0, dFdy(luma)) * 0.42;
+  vec3 Nb = normalize(N - bumpGrad);
+
+  vec3 L = normalize(uSunDir);
+  vec3 V = normalize(uCamPos - vWorldPos);
+  vec3 H = normalize(L + V);
+
+  float ndotl = max(dot(Nb, L), 0.0);
+  float ndotv = max(dot(Nb, V), 0.0);
+  float ndoth = max(dot(Nb, H), 0.0);
+  float hemi = 0.5 + 0.5 * Nb.y;
+
+  // Roughness estimate: green foliage/grass stays matte, while asphalt, glass, water & car paint catch crisp sunlit sheen
+  float isGreen = clamp((base.g - max(base.r, base.b)) * 3.2, 0.0, 1.0);
+  float gloss = (1.0 - isGreen * 0.85) * (0.28 + 0.48 * luma);
+  float specPow = mix(10.0, 48.0, gloss);
+  float fresnel = 0.04 + 0.96 * pow(1.0 - ndotv, 4.0);
+  float spec = pow(ndoth, specPow) * (0.14 + 0.28 * gloss) * (0.4 + 0.6 * fresnel) * step(0.02, ndotl);
+
+  vec3 ambient = mix(vec3(0.24, 0.26, 0.28), uFogColor * 0.68, hemi);
+  vec3 direct = vec3(1.04, 1.00, 0.94) * (ndotl * 0.72);
+  vec3 rimSky = uFogColor * (fresnel * 0.12 * hemi);
+  vec3 shaded = base * (ambient * 0.78 + direct) + vec3(1.0, 0.98, 0.92) * spec + rimSky;
+  vec3 lit = mix(shaded, base, uUnlit);
 
   float fogD = max(0.0, vViewDist - uFogStart * 0.42);
   float fogDensity = 1.62 / max(60.0, uFogEnd - uFogStart * 0.42);
@@ -748,7 +802,7 @@ function linkProgram(gl, vsSrc, fsSrc) {
 export class RetroRenderer {
   constructor(canvas) {
     this.canvas = canvas;
-    const gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
+    const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
     if (!gl) throw new Error("WebGL2 is required");
     this.gl = gl;
 
@@ -882,6 +936,7 @@ export class RetroRenderer {
       this.ps1Snap ? this.internalH * 1.45 : 0
     );
     gl.uniform3fv(gl.getUniformLocation(this.sceneProg, "uSunDir"), theme.sunDir || [0.5, 0.85, 0.3]);
+    gl.uniform3fv(gl.getUniformLocation(this.sceneProg, "uCamPos"), cameraEye);
     gl.uniform3fv(gl.getUniformLocation(this.sceneProg, "uFogColor"), theme.fogColor || theme.skyHorizon);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uFogStart"), theme.fogStart ?? 160);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uFogEnd"), theme.fogEnd ?? 460);

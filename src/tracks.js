@@ -1867,11 +1867,32 @@ export function buildTrackInstance(gl, trackDef) {
         const n1 = Vec3.norm(Vec3.cross(Vec3.sub(pBA, pAA), Vec3.sub(pBB, pAA)));
         const n2 = Vec3.norm(Vec3.cross(Vec3.sub(pBB, pAA), Vec3.sub(pAB, pAA)));
         const tile = cellIsWater ? [0, 2] : landTile;
-        const tint = cellIsWater ? waterTint : [
-          landTint[0] * (0.94 + ((gx + gz) % 3) * 0.04),
-          landTint[1] * (0.94 + ((gx * 3 + gz) % 3) * 0.04),
-          landTint[2] * (0.94 + ((gx + gz * 2) % 3) * 0.04),
-        ];
+        let tint = waterTint;
+        if (!cellIsWater) {
+          if (trackDef.id === "spa") {
+            // Satellite-matched Belgian Ardennes farmland & meadow patchwork (varied emerald pastures, warm fields & deep forest floor)
+            const fx = Math.floor((xA + 900) / 115);
+            const fz = Math.floor((zA + 900) / 115);
+            const pat = ((fx * 7 + fz * 13) & 7);
+            const meadowTints = [
+              [0.54, 0.74, 0.44],
+              [0.68, 0.80, 0.46],
+              [0.44, 0.64, 0.42],
+              [0.74, 0.78, 0.48],
+              [0.50, 0.70, 0.45],
+              [0.62, 0.76, 0.44],
+              [0.46, 0.66, 0.40],
+              [0.70, 0.82, 0.50],
+            ];
+            tint = meadowTints[pat];
+          } else {
+            tint = [
+              landTint[0] * (0.94 + ((gx + gz) % 3) * 0.04),
+              landTint[1] * (0.94 + ((gx * 3 + gz) % 3) * 0.04),
+              landTint[2] * (0.94 + ((gx + gz * 2) % 3) * 0.04),
+            ];
+          }
+        }
         const [u0, v0, u1, v1] = MeshBuilder.tileUV(tile[0], tile[1]);
         mb.addTri(pAA, pBA, pBB, n1[1] < 0 ? Vec3.scale(n1, -1) : n1, tint, tint, tint, [u0, v0], [u1, v0], [u1, v1]);
         mb.addTri(pAA, pBB, pAB, n2[1] < 0 ? Vec3.scale(n2, -1) : n2, tint, tint, tint, [u0, v0], [u1, v1], [u0, v1]);
@@ -2126,7 +2147,8 @@ export function buildTrackInstance(gl, trackDef) {
     const k1L = Vec3.add(Vec3.sub(s1.pos, Vec3.scale(s1.right, hw1 + kw)), Vec3.scale(s1.up, kerbRaise));
     const k1R = Vec3.add(Vec3.add(s1.pos, Vec3.scale(s1.right, hw1 + kw)), Vec3.scale(s1.up, kerbRaise));
 
-    const kTile = sharp ? kerbTile : trackDef.hasHarbor ? [0, 0] : [3, 0];
+    const isEauRouge = trackDef.id === "spa" && i >= Math.floor(n * 0.095) && i <= Math.floor(n * 0.158);
+    const kTile = sharp ? (isEauRouge ? [1, 0] : kerbTile) : trackDef.hasHarbor ? [0, 0] : [3, 0];
     const kCol = sharp ? (s0.tunnel ? [0.65, 0.68, 0.74] : [1, 1, 1]) : grassColor;
     mb.addQuad(k0L, p0L, p1L, k1L, kCol, kTile, [0, 0, 1, 1], s0.up);
     mb.addQuad(p0R, k0R, k1R, p1R, kCol, kTile, [0, 0, 1, 1], s0.up);
@@ -2754,28 +2776,103 @@ export function buildTrackInstance(gl, trackDef) {
     });
   }
 
-  // (C) SPA-FRANCORCHAMPS: Dense Ardennes Infield Spruce Forest, Raidillon Hilltop Chalet & Valley Grandstands
+  // (C) SPA-FRANCORCHAMPS: Satellite-Accurate Ardennes Forests, Eau Rouge/Raidillon Amphitheater, Paddock Service Road & RACB Karting Infield!
   if (trackDef.id === "spa") {
+    // 1. Eau Rouge / Raidillon Iconic Hilltop Chalet (pitched dark slate roof + lit windows + stone retaining wall)
     const raidS = samples[Math.floor(n * 0.148)];
     const chaletPos = Vec3.add(raidS.pos, Vec3.scale(raidS.right, raidS.w * 0.5 + barrierOffset + 13.5));
     if (isClearOfTrack(chaletPos, 15.5)) {
-      const cy = getTerrainY(chaletPos[0], chaletPos[2]) - 0.6;
+      const cy = getTerrainY(chaletPos[0], chaletPos[2]) - 0.8;
       const topY = Math.max(chaletPos[1], cy);
-      const plinthH = Math.max(1.0, topY - cy);
-      mb.addOrientedBox([chaletPos[0], cy + plinthH * 0.5, chaletPos[2]], raidS.right, [0, 1, 0], raidS.tangent, 11.4, plinthH, 13.4, [0.46, 0.48, 0.52], [3, 1]);
-      mb.addOrientedBox([chaletPos[0], topY + 3.6, chaletPos[2]], raidS.right, raidS.up, raidS.tangent, 10.5, 7.2, 12.5, [0.94, 0.90, 0.82], [0, 5]);
-      mb.addOrientedBox([chaletPos[0], topY + 8.2, chaletPos[2]], raidS.right, raidS.up, raidS.tangent, 11.6, 2.2, 13.4, [0.22, 0.24, 0.30]);
+      const plinthH = Math.max(1.2, topY - cy);
+      mb.addOrientedBox([chaletPos[0], cy + plinthH * 0.5, chaletPos[2]], raidS.right, [0, 1, 0], raidS.tangent, 12.2, plinthH, 14.2, [0.46, 0.48, 0.52], [3, 1]);
+      mb.addOrientedBox([chaletPos[0], topY + 3.6, chaletPos[2]], raidS.right, raidS.up, raidS.tangent, 10.8, 7.2, 12.8, [0.95, 0.91, 0.84], [0, 5]);
+      // Pitched Belgian Ardennes chalet slate roof
+      mb.addPrism(chaletPos[0], topY + 7.2, topY + 10.6, -6.2, chaletPos[2] - 7.0, 6.2, chaletPos[2] + 7.0, -1.2, chaletPos[2] - 5.6, 1.2, chaletPos[2] + 5.6, [0.22, 0.25, 0.30], [0.28, 0.31, 0.36], [3, 1]);
     }
-    // Thick Belgian Ardennes pine/spruce forest carpeting both the infield hills and outer slopes!
-    addPaddockComplex(12, 1, 34.0);
-    scatterForest(210, 23.0, "ardennes_pine", true);
-    scatterForest(115, 30.0, "ardennes_pine", false);
 
-    [Math.floor(n * 0.11), Math.floor(n * 0.135), Math.floor(n * 0.52)].forEach((gi) => {
-      const gs = samples[gi];
-      const gp = Vec3.sub(gs.pos, Vec3.scale(gs.right, gs.w * 0.5 + barrierOffset + 10.5));
-      if (isClearOfTrack(gp, 15.5)) addGrandstand(gp, gs.right, gs.up, gs.tangent, 9.5, 15.0, 1, [0.92, 0.74, 0.16]);
+    // 2. Eau Rouge / Raidillon Terraced Hillside Retaining Embankments & Dual-Side Grandstands (Gold-3 & Raidillon)
+    [
+      { frac: 0.106, side: -1, roof: [0.88, 0.18, 0.22] },
+      { frac: 0.122, side: -1, roof: [0.92, 0.74, 0.16] },
+      { frac: 0.138, side: -1, roof: [0.88, 0.18, 0.22] },
+      { frac: 0.128, side: 1, roof: [0.92, 0.74, 0.16] },
+      { frac: 0.515, side: -1, roof: [0.92, 0.74, 0.16] }, // Pouhon amphitheater grandstand
+      { frac: 0.945, side: 1, roof: [0.88, 0.18, 0.22] },  // Bus Stop chicane grandstand
+    ].forEach(({ frac, side, roof }) => {
+      const gs = samples[Math.floor(n * frac)];
+      const gp = Vec3.add(gs.pos, Vec3.scale(gs.right, side * (gs.w * 0.5 + barrierOffset + 11.2)));
+      if (isClearOfTrack(gp, 15.0)) {
+        addGrandstand(gp, gs.right, gs.up, gs.tangent, 10.0, 16.5, -side, roof);
+      }
     });
+
+    // 3. La Source / Start-Finish Paddock Support Complex + Winding Internal Paddock Service Road (matching satellite map!)
+    addPaddockComplex(12, 1, 34.0);
+    const serviceWaypoints = [
+      [-285, 345], [-265, 255], [-245, 160], [-200, 75], [-125, 25], [-25, -25], [95, -55], [215, -72],
+    ];
+    for (let wp = 0; wp < serviceWaypoints.length - 1; wp++) {
+      const [x0, z0] = serviceWaypoints[wp], [x1, z1] = serviceWaypoints[wp + 1];
+      const segDist = Math.hypot(x1 - x0, z1 - z0);
+      const steps = Math.max(3, Math.ceil(segDist / 16));
+      const fwd = Vec3.norm([x1 - x0, 0, z1 - z0]);
+      const rgt = Vec3.norm(Vec3.cross(fwd, [0, 1, 0]));
+      for (let st = 0; st < steps; st++) {
+        const sx = x0 + ((x1 - x0) * (st + 0.5)) / steps;
+        const sz = z0 + ((z1 - z0) * (st + 0.5)) / steps;
+        if (!isClearOfTrack([sx, 0, sz], 19.0)) continue;
+        const sy = getTerrainY(sx, sz) + 0.14;
+        mb.addOrientedBox([sx, sy, sz], rgt, [0, 1, 0], fwd, 6.2, 0.24, segDist / steps + 0.6, [0.84, 0.86, 0.88], [0, 7]);
+      }
+    }
+
+    // 4. RACB Karting Spa-Francorchamps Infield Mini-Circuit & Support Complex (inside Campus / Stavelot / Blanchimont!)
+    const kartCx = 292, kartCz = -74;
+    const kartRx = 52, kartRz = 26;
+    const kartSegs = 24;
+    const kartPts = [];
+    for (let k = 0; k < kartSegs; k++) {
+      const a = (k / kartSegs) * Math.PI * 2;
+      // Realistic kidney-shaped karting circuit silhouette matching the satellite image
+      const pinch = 1.0 - 0.24 * Math.sin(a * 2.0);
+      kartPts.push([kartCx + Math.cos(a) * kartRx * pinch, kartCz + Math.sin(a) * kartRz]);
+    }
+    for (let k = 0; k < kartSegs; k++) {
+      const a = kartPts[k], bPt = kartPts[(k + 1) % kartSegs];
+      const mx = (a[0] + bPt[0]) * 0.5, mz = (a[1] + bPt[1]) * 0.5;
+      if (!isClearOfTrack([mx, 0, mz], 19.0)) continue;
+      const segL = Math.hypot(bPt[0] - a[0], bPt[1] - a[1]);
+      const fwd = Vec3.norm([bPt[0] - a[0], 0, bPt[1] - a[1]]);
+      const rgt = Vec3.norm(Vec3.cross(fwd, [0, 1, 0]));
+      const my = getTerrainY(mx, mz) + 0.16;
+      mb.addOrientedBox([mx, my, mz], rgt, [0, 1, 0], fwd, 5.4, 0.26, segL + 0.5, [0.90, 0.91, 0.94], [0, 0]);
+      if (k % 3 === 0) {
+        const kp = Vec3.add([mx, my + 0.06, mz], Vec3.scale(rgt, 3.1));
+        mb.addOrientedBox(kp, rgt, [0, 1, 0], fwd, 0.9, 0.24, segL * 0.85, [1.0, 1.0, 1.0], [1, 0]);
+      }
+    }
+    // RACB Karting Pit Garage, Control Booth & Support Hospitality Tents
+    if (isClearOfTrack([kartCx, 0, kartCz], 22.0)) {
+      const ky = getTerrainY(kartCx, kartCz) - 0.3;
+      mb.addBox(kartCx, ky + 0.25, kartCz, 28.0, 0.5, 16.0, [0.76, 0.78, 0.80], [0, 7]);
+      mb.addBox(kartCx - 5.5, ky + 2.4, kartCz, 12.0, 4.4, 7.5, [0.92, 0.94, 0.97], [3, 7]);
+      mb.addBox(kartCx - 5.5, ky + 4.85, kartCz, 12.6, 0.55, 8.1, [0.88, 0.18, 0.22]);
+      mb.addBox(kartCx + 7.5, ky + 3.0, kartCz, 6.2, 5.6, 6.2, [0.88, 0.93, 0.98], [1, 5]);
+      // Support tents beside karting paddock
+      [[kartCx + 14, kartCz - 5, [0.95, 0.74, 0.16]], [kartCx + 14, kartCz + 5, [0.18, 0.44, 0.86]]].forEach(([tx, tz, tc]) => {
+        if (!isClearOfTrack([tx, 0, tz], 18.0)) return;
+        const ty = getTerrainY(tx, tz) - 0.2;
+        mb.addBox(tx, ty + 1.6, tz, 5.4, 3.0, 5.4, [0.94, 0.95, 0.97], [3, 7]);
+        mb.addPrism(tx, ty + 3.1, ty + 4.7, -3.0, tz - 3.0, 3.0, tz + 3.0, -0.3, tz - 0.3, 0.3, tz + 0.3, tc, tc, [2, 2]);
+      });
+    }
+
+    // 5. Dense Satellite-Matched Ardennes Pine & Broadleaf Forest Massifs (strictly outside RACB Karting & track!)
+    const clearOfKarting = (tx, tz) => Math.hypot(tx - kartCx, tz - kartCz) > 68.0;
+    scatterForest(245, 22.0, "ardennes_pine", true, clearOfKarting);
+    scatterForest(55, 24.0, "mixed", true, clearOfKarting);
+    scatterForest(145, 28.0, "ardennes_pine", false, clearOfKarting);
   }
 
   // (D) SUZUKA: Slowly Rotating Giant White Ferris Wheel, Motopia Roller Coaster & Japanese Hills/Sakura Groves
