@@ -3668,18 +3668,18 @@ function buildRacingLineMeshes(gl, spline) {
     for (let k = 1; k <= lookSteps; k++) {
       const d = k * segLen;
       const cv = Math.max(0.0014, effCurvAt((i + k) % n));
-      // Only genuine medium/tight corners trigger red braking zones; shallow high-speed kinks (e.g. Reservoir & Mandarin) stay flat-out
-      if (cv < 0.0185) continue;
-      const gripK = cv < 0.028 ? 31.0 : 21.5;
-      const cornerV = Math.min(Math.sqrt(gripK / cv), 1.85 / cv);
+      // Only genuine medium/tight corners trigger red braking zones; shallow high-speed kinks & sweepers stay flat-out blue
+      if (cv < 0.0205) continue;
+      const gripK = cv < 0.032 ? 34.0 : 22.5;
+      const cornerV = Math.min(Math.sqrt(gripK / cv), 1.95 / cv);
       const allowV = Math.sqrt(cornerV * cornerV + 2 * effBrake * Math.max(0, d - 6));
       if (allowV < safeV) safeV = allowV;
     }
     const curCv = Math.max(0.0014, effCurvAt(i));
-    const curAllow = Math.min(topV, Math.sqrt((curCv < 0.028 ? 32.0 : 22.5) / curCv));
+    const curAllow = Math.min(topV, Math.sqrt((curCv < 0.032 ? 35.0 : 23.5) / curCv));
     const drop = curAllow - safeV;
-    // Require a meaningful deceleration drop (> 6 m/s ≈ 22 km/h) before tinting the line coral/red
-    brake[i] = Math.max(0, Math.min(1, (drop - 6.0) / 18.0));
+    // Require a meaningful deceleration drop (> 7 m/s ≈ 25 km/h) before tinting the line coral/red
+    brake[i] = Math.max(0, Math.min(1, (drop - 7.0) / 19.0));
   }
   for (let pass = 0; pass < 2; pass++) {
     for (let i = 0; i < n; i++) {
