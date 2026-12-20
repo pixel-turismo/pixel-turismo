@@ -127,6 +127,7 @@ function defaultSave() {
       ps1Snap: true,
       dither: true,
       scanlines: true,
+      showFps: false,
       muted: false,
       volume: 0.75,
       bgmVolume: 0.70,
@@ -634,6 +635,10 @@ class PixelTurismoApp {
     this.audio?.setAudioBalance?.(this.audioBalance);
     this.audio?.setRaceBgmEnabled?.(this.raceBgmEnabled);
     this.audio?.setMuted?.(!!s.muted);
+    this.showFps = !!s.showFps;
+    this._fpsFrames = 0;
+    this._fpsElapsed = 0;
+    this._staticFrameDirty = true;
     this.touchMode = s.touchMode || "auto";
     this.steerSensitivity = typeof s.steerSensitivity === "number" ? s.steerSensitivity : 1.0;
     this.camMode = (s.camMode || 0) % this.camNames.length;
@@ -646,6 +651,10 @@ class PixelTurismoApp {
     document.getElementById("set-snap").checked = this.renderer.ps1Snap;
     document.getElementById("set-dither").checked = this.renderer.dither;
     document.getElementById("set-scanlines").checked = this.renderer.scanlines;
+    const setShowFpsEl = document.getElementById("set-show-fps");
+    if (setShowFpsEl) setShowFpsEl.checked = !!this.showFps;
+    const fpsEl = document.getElementById("fps-counter");
+    if (fpsEl) fpsEl.classList.toggle("hidden", !this.showFps);
     document.getElementById("set-assist-line").value = this.assistLineMode;
     document.getElementById("set-tower-display").value = this.towerDisplay;
     document.getElementById("set-player-name").value = this.playerName;
@@ -719,6 +728,9 @@ class PixelTurismoApp {
     if (name !== "RACING") {
       // Immediately release DualSense adaptive trigger tension when leaving active driving
       this.dualsense?.resetTriggers?.(true);
+    }
+    if (name === "PAUSE" || name === "LICENSE_RESULT" || name === "MISSION_RESULT") {
+      this._staticFrameDirty = true;
     }
     this._currentScreenName = name;
     this._syncSceneBGM(name);
@@ -1309,6 +1321,11 @@ class PixelTurismoApp {
       this.renderer.ps1Snap = document.getElementById("set-snap").checked;
       this.renderer.dither = document.getElementById("set-dither").checked;
       this.renderer.scanlines = document.getElementById("set-scanlines").checked;
+      this.showFps = !!document.getElementById("set-show-fps")?.checked;
+      this._fpsFrames = 0;
+      this._fpsElapsed = 0;
+      const fpsEl = document.getElementById("fps-counter");
+      if (fpsEl) fpsEl.classList.toggle("hidden", !this.showFps);
       this.assistLineMode = document.getElementById("set-assist-line").value || "both";
       this.towerDisplay = document.getElementById("set-tower-display").value || "driver";
       this.playerName = sanitizePlayerName(document.getElementById("set-player-name").value);
@@ -1344,6 +1361,7 @@ class PixelTurismoApp {
         ps1Snap: this.renderer.ps1Snap,
         dither: this.renderer.dither,
         scanlines: this.renderer.scanlines,
+        showFps: !!this.showFps,
         assistLineMode: this.assistLineMode,
         towerDisplay: this.towerDisplay,
         playerName: this.playerName,
@@ -3277,7 +3295,24 @@ class PixelTurismoApp {
       return;
     }
     const dt = Math.min(0.04, Math.max(0.001, (now - this.lastFrameTime) / 1000));
+    const rawFrameSec = Math.max(0.0001, (now - this.lastFrameTime) / 1000);
     this.lastFrameTime = now;
+
+    if (this.showFps) {
+      this._fpsFrames = (this._fpsFrames || 0) + 1;
+      this._fpsElapsed = (this._fpsElapsed || 0) + rawFrameSec;
+      if (this._fpsElapsed >= 0.5) {
+        const fps = Math.round(this._fpsFrames / this._fpsElapsed);
+        const fpsEl = document.getElementById("fps-counter");
+        if (fpsEl) {
+          fpsEl.textContent = `FPS ${fps}`;
+          fpsEl.classList.toggle("fps-mid", fps < 55 && fps >= 30);
+          fpsEl.classList.toggle("fps-low", fps < 30);
+        }
+        this._fpsFrames = 0;
+        this._fpsElapsed = 0;
+      }
+    }
 
     // Poll PlayStation / standard Gamepad every frame (menu nav or driving mode)
     this._pollGamepad(now);
@@ -3305,7 +3340,10 @@ class PixelTurismoApp {
       this._updateFinishCinema(dt, true);
       this._renderRace(true);
     } else if (this.state === "PAUSED" || this.state === "LICENSE_RESULT" || this.state === "MISSION_RESULT") {
-      this._renderRace(false);
+      if (this._staticFrameDirty) {
+        this._renderRace(false);
+        this._staticFrameDirty = false;
+      }
     }
 
     requestAnimationFrame((t) => this._loop(t));
@@ -4855,6 +4893,7 @@ class PixelTurismoApp {
     this._syncHudCanvasDPR(this.minimapCanvas, this.minimapCtx, 142, 142);
     this._syncHudCanvasDPR(this.tachoCanvas, this.tachoCtx, 300, 214);
     this._syncTouchVisibility();
+    this._staticFrameDirty = true;
   }
 
   _drawMinimap() {
