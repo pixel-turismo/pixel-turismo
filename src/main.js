@@ -512,6 +512,7 @@ class PixelTurismoApp {
     this.save = loadSave();
 
     this.state = "TITLE"; // TITLE | GARAGE | TRACKS | LICENSE | MISSIONS | MISSION_BRIEFING | RACING | FINISH_CINEMA | PAUSED | RESULTS | LICENSE_RESULT | MISSION_RESULT
+    this.garageMode = "garage"; // "garage" (encyclopedia/tuning) | "race" (car select for GP / Time Trial)
     this.raceMode = "GRAND_PRIX"; // GRAND_PRIX | TIME_TRIAL | LICENSE | MISSION
     this.activeLicenseTest = null;
     this.licenseGeometry = null;
@@ -920,6 +921,7 @@ class PixelTurismoApp {
     document.getElementById("btn-start-race").onclick = () => {
       unlockAudio();
       this.raceMode = "GRAND_PRIX";
+      this.garageMode = "race";
       this.state = "GARAGE";
       this._showScreen("GARAGE");
       this._renderGarageSelection();
@@ -928,6 +930,7 @@ class PixelTurismoApp {
     document.getElementById("btn-time-trial").onclick = () => {
       unlockAudio();
       this.raceMode = "TIME_TRIAL";
+      this.garageMode = "race";
       this.state = "GARAGE";
       this._showScreen("GARAGE");
       this._renderGarageSelection();
@@ -1025,7 +1028,7 @@ class PixelTurismoApp {
 
     document.getElementById("btn-garage").onclick = () => {
       unlockAudio();
-      this.raceMode = "GRAND_PRIX";
+      this.garageMode = "garage";
       this.state = "GARAGE";
       this._showScreen("GARAGE");
       this._renderGarageSelection();
@@ -1420,12 +1423,7 @@ class PixelTurismoApp {
     };
 
     document.getElementById("btn-select-car-next").onclick = () => {
-      this._openCarStoryModal(this.selectedCarIdx);
-    };
-
-    const btnGarageToTracks = document.getElementById("btn-garage-to-tracks");
-    if (btnGarageToTracks) {
-      btnGarageToTracks.onclick = () => {
+      if (this.garageMode === "race") {
         const car = CAR_DEFS[this.selectedCarIdx];
         if (!this.save.unlockedCars.includes(car.id)) {
           this.audio.playBeep(210, 0.16);
@@ -1437,6 +1435,15 @@ class PixelTurismoApp {
         this.state = "TRACKS";
         this._populateTracks();
         this._showScreen("TRACKS");
+      } else {
+        this._openCarStoryModal(this.selectedCarIdx);
+      }
+    };
+
+    const btnGarageStorySub = document.getElementById("btn-garage-story-sub");
+    if (btnGarageStorySub) {
+      btnGarageStorySub.onclick = () => {
+        this._openCarStoryModal(this.selectedCarIdx);
       };
     }
 
@@ -1452,8 +1459,10 @@ class PixelTurismoApp {
     }
 
     document.getElementById("btn-tracks-back").onclick = () => {
+      this.garageMode = "race";
       this.state = "GARAGE";
       this._showScreen("GARAGE");
+      this._renderGarageSelection();
     };
 
     document.querySelectorAll(".lap-btn").forEach((btn) => {
@@ -1586,8 +1595,10 @@ class PixelTurismoApp {
     };
     document.getElementById("btn-res-garage").onclick = () => {
       if (this.raceMode === "SENNA_DUEL") this.raceMode = "GRAND_PRIX";
+      this.garageMode = "garage";
       this.state = "GARAGE";
       this._showScreen("GARAGE");
+      this._renderGarageSelection();
     };
 
     // Turntable drag to rotate
@@ -2023,17 +2034,29 @@ class PixelTurismoApp {
     });
     document.getElementById("color-name").textContent = car.colors[this.selectedColorIdx % car.colors.length].name;
 
-    // Tuning Panel (Owned vs Equipped + Confirmation Modal) & Buy / Select Buttons
+    // Garage mode UI sync: "garage" (encyclopedia/tuning) vs "race" (car select for GP / Time Trial)
+    const isRaceSelect = this.garageMode === "race";
+    const garageTitleEl = document.getElementById("garage-screen-title-text");
+    if (garageTitleEl) {
+      garageTitleEl.textContent = isRaceSelect
+        ? "SELECT CAR // 選擇出賽車輛"
+        : "GARAGE & DEALERSHIP // 30 輛傳奇車庫";
+    }
+    const storySubBtn = document.getElementById("btn-garage-story-sub");
+    if (storySubBtn) {
+      storySubBtn.classList.toggle("hidden", !isRaceSelect);
+    }
+
+    // Tuning Panel (Owned vs Equipped + Confirmation Modal) & Buy / Primary Buttons
     const tuningEl = document.getElementById("tuning-panel");
     const buyBtn = document.getElementById("btn-buy-car");
     const nextBtn = document.getElementById("btn-select-car-next");
-    nextBtn.classList.remove("hidden");
-    const toTracksBtn = document.getElementById("btn-garage-to-tracks");
+    nextBtn.textContent = isRaceSelect ? "選擇此車並前往賽道 ▸" : "查看故事與完整規格 ▸";
 
     if (!unlocked) {
       tuningEl.innerHTML = `<div class="tuning-title">🔒 購買解鎖後即可自由購買／裝拆 4 項性能改裝 (倍率 ${car.tuneMult || 1}×)</div>`;
       buyBtn.classList.remove("hidden");
-      if (toTracksBtn) toTracksBtn.disabled = true;
+      nextBtn.classList.toggle("hidden", isRaceSelect);
       const canAfford = this.save.credits >= car.price;
       buyBtn.disabled = !canAfford;
       buyBtn.textContent = canAfford
@@ -2041,7 +2064,7 @@ class PixelTurismoApp {
         : `🔒 積分不足 (需 ${car.price.toLocaleString()} Cr)`;
     } else {
       buyBtn.classList.add("hidden");
-      if (toTracksBtn) toTracksBtn.disabled = false;
+      nextBtn.classList.remove("hidden");
       tuningEl.innerHTML = `<div class="tuning-title">🔧 性能改裝 TUNING · 已購零件可免費自由裝拆 (${car.tuneMult || 1}×)</div>`;
       UPGRADE_PARTS.forEach((part) => {
         const eqLv = upgrades.equipped[part.key];

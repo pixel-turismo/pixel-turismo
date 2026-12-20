@@ -2887,6 +2887,21 @@ body {
   border-top: 1px solid #35517d;
   flex-shrink: 0;
 }
+.gt-btn.garage-story-sub-btn {
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #b7d3f8;
+  background: rgba(16, 28, 52, 0.72);
+  border: 1px solid rgba(76, 128, 200, 0.55);
+  box-shadow: none;
+  margin-bottom: 2px;
+}
+.gt-btn.garage-story-sub-btn:hover {
+  color: #eef6ff;
+  background: rgba(28, 48, 86, 0.9);
+  border-color: #6bc8ff;
+}
 @media (max-width: 600px) {
   .car-story-modal {
     width: 96vw;

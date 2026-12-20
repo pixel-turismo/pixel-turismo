@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=25" />
+  <link rel="stylesheet" href="style.css?v=26" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -61,9 +61,8 @@
     <div id="screen-garage" class="overlay-screen">
       <div class="topbar">
         <button id="btn-garage-back" class="gt-btn small">◀ 返回</button>
-        <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />GARAGE &amp; DEALERSHIP // 30 輛傳奇車庫</div>
+        <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" /><span id="garage-screen-title-text">GARAGE &amp; DEALERSHIP // 30 輛傳奇車庫</span></div>
         <div class="topbar-right-group">
-          <button id="btn-garage-to-tracks" class="gt-btn small" type="button">前往賽道選單 ▸</button>
           <button id="btn-garage-backup" class="gt-btn small">💾 存檔備份</button>
           <div id="credits-display" class="credits-pill">CR 15,000</div>
         </div>
@@ -121,6 +120,7 @@
             ⚡ <b>2026 FIA F1 新規原型車特性</b>：直道自動開啟 <b>X-MODE</b> 低風阻尾翼、進彎切換 <b>Z-MODE</b> 高下壓力，按住 <b>SPACE</b> 啟動 350kW <b>MOM 電能超車加速</b>！
           </div>
 
+          <button id="btn-garage-story-sub" class="gt-btn garage-story-sub-btn full hidden" type="button">📖 故事與規格</button>
           <button id="btn-buy-car" class="gt-btn buy-btn full hidden">🔓 購買解鎖</button>
           <button id="btn-select-car-next" class="gt-btn primary full" type="button">查看故事與完整規格 ▸</button>
         </div>
@@ -668,6 +668,6 @@
     <div id="gamepad-toast" class="gamepad-toast hidden" role="status" aria-live="polite">🎮 Controller Connected</div>
   </div>
 
-  <script type="module" src="src/main.js?v=44"></script>
+  <script type="module" src="src/main.js?v=45"></script>
 </body>
 </html>
