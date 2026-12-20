@@ -901,10 +901,22 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
     const sMid = spline.sampleAtS(car.trackS + d);
     const sPre = spline.sampleAtS(car.trackS + d - 4.0);
     const sPost = spline.sampleAtS(car.trackS + d + 4.0);
+    const sPre2 = spline.sampleAtS(car.trackS + d - 10.0);
+    const sPost2 = spline.sampleAtS(car.trackS + d + 10.0);
     const rawCv = sMid.curvature;
     const smoothSignedCv = sPre.curvature * 0.20 + rawCv * 0.60 + sPost.curvature * 0.20;
-    // Preserve peak curvature so sharp chicanes & hairpins are never underestimated
-    const rawAbsCv = Math.max(0.0012, Math.abs(rawCv) * 0.96, Math.abs(smoothSignedCv));
+    const wideAvgAbs =
+      (Math.abs(sPre2.curvature) +
+        Math.abs(sPre.curvature) +
+        Math.abs(rawCv) +
+        Math.abs(sPost.curvature) +
+        Math.abs(sPost2.curvature)) *
+      0.2;
+    const isHighSpeedKink = Math.abs(rawCv) < 0.028 && wideAvgAbs < 0.016;
+    // Preserve full peak curvature on sharp chicanes & hairpins, while letting fast kinks (e.g. Mandarin Bend) use chord-averaged curvature
+    const rawAbsCv = isHighSpeedKink
+      ? Math.max(0.0012, wideAvgAbs * 0.70 + Math.abs(rawCv) * 0.30)
+      : Math.max(0.0012, Math.abs(rawCv) * 0.96, Math.abs(smoothSignedCv));
 
     if (d <= 22) immediateCurv = Math.max(immediateCurv, Math.abs(rawCv));
     if (d <= 52) {
@@ -913,23 +925,28 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
     }
     if (d >= 18 && d <= 86 && Math.abs(rawCv) > Math.abs(leadSignedCurv)) leadSignedCurv = rawCv;
 
-    // Conservative out-in-out chord relief only within safe asphalt margin
+    // Out-in-out chord relief: wider arc straightening on high-speed kinks, conservative on tight corners
     const roadW = sMid.w || 14;
-    const chordRelief = Math.min(1.9, roadW * (0.04 + 0.13 * effApexW));
+    const chordRelief = isHighSpeedKink
+      ? Math.min(18.0, roadW * (0.45 + 0.85 * effApexW))
+      : Math.min(1.9, roadW * (0.04 + 0.13 * effApexW));
     let cv = 1.0 / ((1.0 / rawAbsCv) + chordRelief);
     if (d <= 8 && isOpeningExit && tier !== "AMATEUR") {
       cv *= 0.86;
     }
 
-    // Physics-grounded lateral grip limit: v_max = sqrt(totalGrip * 16.5 / cv), scaled strictly by cornerMult (<= 96.5%)
+    // Physics-grounded lateral grip limit: v_max = sqrt(totalGrip * latK / cv)
+    // High-speed sweepers & Senna's precision car control exploit full lateral load without unnecessary braking
     const estV = Math.min(phys.topSpeedMs, Math.max(18, Math.sqrt((16.0 * (effGripBase + baseDownforce * 0.65)) / cv)));
     const dynDownforce = baseDownforce * Math.min(1.45, (estV * estV) / 4400);
     const dynGrip = effGripBase + dynDownforce;
     const stabilityMargin = 1.0 - Math.max(0, (phys.oversteerBias || 0) - 0.16) * 0.22;
-    const vGrip = Math.sqrt((16.2 * dynGrip) / cv) * stabilityMargin;
-    const vSteer = ((isSennaTier ? 1.74 : isEliteTier ? 1.66 : 1.60) * (phys.turnInBias || 1.05)) / cv;
+    const latK = isHighSpeedKink ? (isSennaTier ? 17.8 : isEliteTier ? 17.1 : 16.5) : 16.2;
+    const vGrip = Math.sqrt((latK * dynGrip) / cv) * stabilityMargin;
+    const vSteer = ((isSennaTier ? 1.78 : isEliteTier ? 1.66 : 1.60) * (phys.turnInBias || 1.05)) / cv;
     const hairpinMargin = cv > 0.115 ? 0.88 : cv > 0.060 ? 0.93 : 1.0;
-    const cornerV = Math.min(vGrip, vSteer) * cornerMult * hairpinMargin;
+    const effCornerMult = isHighSpeedKink && isSennaTier ? Math.min(0.995, cornerMult + 0.015) : cornerMult;
+    const cornerV = Math.min(vGrip, vSteer) * effCornerMult * hairpinMargin;
 
     // Conservative actual braking decel (0.51 vs physical 0.56) -> dynamic brake distance (v^2 - v_corner^2) / (2 * a)
     const dragBrake = (estV * estV) * (phys.aeroDragCoeff || 0.00016) * 0.90;
@@ -1113,19 +1130,19 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
       }
 
       if (!multiBlocked && hasCornerAhead) {
-        // Single-car inside apex protection
+        // Single-car inside apex protection (Senna hugs the inside tightly on fast kinks & bends so no gap opens)
         const cornerSign = Math.abs(nearSignedCurv) > 0.006 ? nearSignedCurv : leadSignedCurv;
         const insideSign = -Math.sign(cornerSign);
-        const insideDepth = (isSennaTier ? 0.66 : tier === "GT_LEGEND" ? 0.60 : tier === "PRO" ? 0.42 : 0.28) * (isEliteTier ? Math.max(0.66, barRoom) : barRoom);
+        const insideDepth = (isSennaTier ? 0.74 : tier === "GT_LEGEND" ? 0.60 : tier === "PRO" ? 0.42 : 0.28) * (isEliteTier ? Math.max(isSennaTier ? 0.74 : 0.66, barRoom) : barRoom);
         const defendTarget = Math.max(-safeEdge, Math.min(safeEdge, insideSign * hwNow * insideDepth));
         laneOffset = laneOffset * (1 - defendAggro) + defendTarget * defendAggro;
         defending = true;
       } else if (!multiBlocked && (isEliteTier || (tier === "PRO" && closestBehindDist < 12.0))) {
         // Single clean defensive block on straight to break slipstream (locked for 1.3s -> no zig-zagging!)
         if (car.aiDefendLockTimer <= 0) {
-          const blockTarget = Math.max(-safeEdge * 0.64, Math.min(safeEdge * 0.64, closestBehind.latOther));
-          car.aiDefendOffset = latSelf + (blockTarget - latSelf) * (isSennaTier ? 0.92 : tier === "GT_LEGEND" ? 0.85 : 0.55);
-          car.aiDefendLockTimer = isSennaTier ? 1.25 : tier === "GT_LEGEND" ? 1.4 : 1.8;
+          const blockTarget = Math.max(-safeEdge * 0.72, Math.min(safeEdge * 0.72, closestBehind.latOther));
+          car.aiDefendOffset = latSelf + (blockTarget - latSelf) * (isSennaTier ? 0.96 : tier === "GT_LEGEND" ? 0.85 : 0.55);
+          car.aiDefendLockTimer = isSennaTier ? 1.15 : tier === "GT_LEGEND" ? 1.4 : 1.8;
         }
         laneOffset = Math.max(-safeEdge, Math.min(safeEdge, car.aiDefendOffset));
         defending = true;
