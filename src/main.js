@@ -25,7 +25,7 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=31";
+} from "./physics.js?v=32";
 import { RetroAudio } from "./audio.js?v=27";
 import { DualSenseController } from "./dualsense.js?v=25";
 import { IdleGuard } from "./idleGuard.js";
@@ -66,8 +66,13 @@ export const AI_COUNT_MULTIPLIERS = { 5: 1.0, 8: 1.2, 10: 1.4 };
 
 export function computeDynamicRacePrize(laps, aiTier = "PRO", aiCount = 5, pos = 1) {
   const diffInfo = DIFF_MULTIPLIERS[aiTier] || DIFF_MULTIPLIERS.PRO;
-  const lapMult = LAP_MULTIPLIERS[laps] || Math.max(1.0, laps / 3);
-  const aiMult = AI_COUNT_MULTIPLIERS[aiCount] || Math.max(1.0, 1.0 + (aiCount - 5) * 0.08);
+  const safeLaps = Math.max(1, Math.min(20, Math.round(Number(laps) || 3)));
+  const safeAiCount = Math.max(1, Math.min(20, Math.round(Number(aiCount) || 5)));
+  // Smooth continuous multipliers matching original anchors:
+  // 3 LAPS -> 1.00×, 5 -> 1.50×, 7 -> 2.00×, 10 -> 2.75×, 20 -> 5.25×
+  // 5 AI   -> 1.00×, 8 -> 1.21×, 10 -> 1.35×, 20 -> 2.05×
+  const lapMult = Math.round((0.25 + safeLaps * 0.25) * 100) / 100;
+  const aiMult = Math.round((0.65 + safeAiCount * 0.07) * 100) / 100;
   const totalMult = diffInfo.mult * lapMult * aiMult;
   const championPrize = Math.round(BASE_RACE_PRIZE * totalMult);
   const posShare =
@@ -138,6 +143,8 @@ function defaultSave() {
       scanlines: true,
       targetFps: 120,
       showFps: false,
+      lastLaps: 3,
+      lastAiCount: 5,
       muted: false,
       volume: 0.75,
       bgmVolume: 0.70,
@@ -215,6 +222,8 @@ export function normalizeSave(raw) {
       ...base.settings,
       ...(raw.settings && typeof raw.settings === "object" ? raw.settings : {}),
       targetFps: sanitizeTargetFps(raw.settings?.targetFps),
+      lastLaps: Math.max(1, Math.min(20, Math.round(Number(raw.settings?.lastLaps) || 3))),
+      lastAiCount: Math.max(1, Math.min(20, Math.round(Number(raw.settings?.lastAiCount) || 5))),
       bgmVolume:
         typeof raw.settings?.bgmVolume === "number" && isFinite(raw.settings.bgmVolume)
           ? Math.max(0, Math.min(1, raw.settings.bgmVolume))
@@ -646,6 +655,9 @@ class PixelTurismoApp {
     this.audio?.setAudioBalance?.(this.audioBalance);
     this.audio?.setRaceBgmEnabled?.(this.raceBgmEnabled);
     this.audio?.setMuted?.(!!s.muted);
+    this.lapCount = Math.max(1, Math.min(20, Math.round(Number(s.lastLaps) || 3)));
+    this.aiCount = Math.max(1, Math.min(20, Math.round(Number(s.lastAiCount) || 5)));
+    this._syncRaceOptionSliders();
     this.targetFps = sanitizeTargetFps(s.targetFps);
     this.showFps = !!s.showFps;
     this._fpsFrames = 0;
@@ -1502,14 +1514,26 @@ class PixelTurismoApp {
       this._renderGarageSelection();
     };
 
-    document.querySelectorAll(".lap-btn").forEach((btn) => {
-      btn.onclick = () => {
-        document.querySelectorAll(".lap-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        this.lapCount = Number(btn.dataset.laps);
+    const syncSliderVisual = (el, val, min, max) => {
+      if (!el) return;
+      el.value = String(val);
+      const pct = ((val - min) / Math.max(1, max - min)) * 100;
+      el.style.setProperty("--fill", `${pct.toFixed(1)}%`);
+    };
+
+    const lapSlider = document.getElementById("slider-laps");
+    if (lapSlider) {
+      lapSlider.oninput = (e) => {
+        const val = Math.max(1, Math.min(20, Math.round(Number(e.target.value) || 3)));
+        this.lapCount = val;
+        syncSliderVisual(lapSlider, val, 1, 20);
+        const valEl = document.getElementById("slider-laps-val");
+        if (valEl) valEl.textContent = `${val} LAPS`;
+        this.save.settings.lastLaps = val;
+        writeSave(this.save);
         this._updatePrizePreview();
       };
-    });
+    }
 
     document.querySelectorAll(".diff-btn").forEach((btn) => {
       btn.onclick = () => {
@@ -1521,14 +1545,19 @@ class PixelTurismoApp {
       };
     });
 
-    document.querySelectorAll(".ai-count-btn").forEach((btn) => {
-      btn.onclick = () => {
-        document.querySelectorAll(".ai-count-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        this.aiCount = Number(btn.dataset.count);
+    const aiSlider = document.getElementById("slider-ai-count");
+    if (aiSlider) {
+      aiSlider.oninput = (e) => {
+        const val = Math.max(1, Math.min(20, Math.round(Number(e.target.value) || 5)));
+        this.aiCount = val;
+        syncSliderVisual(aiSlider, val, 1, 20);
+        const valEl = document.getElementById("slider-ai-count-val");
+        if (valEl) valEl.textContent = `${val} AI`;
+        this.save.settings.lastAiCount = val;
+        writeSave(this.save);
         this._updatePrizePreview();
       };
-    });
+    }
 
     document.querySelectorAll(".ai-spec-btn").forEach((btn) => {
       btn.onclick = () => {
@@ -2271,11 +2300,31 @@ class PixelTurismoApp {
     this._showScreen("GARAGE");
   }
 
-  _populateTracks() {
-    const activeLapBtn = document.querySelector(".lap-btn.active");
-    if (activeLapBtn) {
-      this.lapCount = Number(activeLapBtn.dataset.laps) || 3;
+  _syncRaceOptionSliders() {
+    const laps = Math.max(1, Math.min(20, Math.round(Number(this.lapCount) || 3)));
+    const aiCount = Math.max(1, Math.min(20, Math.round(Number(this.aiCount) || 5)));
+    this.lapCount = laps;
+    this.aiCount = aiCount;
+
+    const lapSlider = document.getElementById("slider-laps");
+    if (lapSlider) {
+      lapSlider.value = String(laps);
+      lapSlider.style.setProperty("--fill", `${(((laps - 1) / 19) * 100).toFixed(1)}%`);
     }
+    const lapValEl = document.getElementById("slider-laps-val");
+    if (lapValEl) lapValEl.textContent = `${laps} LAPS`;
+
+    const aiSlider = document.getElementById("slider-ai-count");
+    if (aiSlider) {
+      aiSlider.value = String(aiCount);
+      aiSlider.style.setProperty("--fill", `${(((aiCount - 1) / 19) * 100).toFixed(1)}%`);
+    }
+    const aiValEl = document.getElementById("slider-ai-count-val");
+    if (aiValEl) aiValEl.textContent = `${aiCount} AI`;
+  }
+
+  _populateTracks() {
+    this._syncRaceOptionSliders();
     const car = CAR_DEFS[this.selectedCarIdx];
     const tuned = getTunedCarStats(car, this.save.upgrades[car.id]);
     document.getElementById("selected-car-pill").textContent = `🚗 ${car.zhName} · PP ${tuned.pp.toFixed(2)}`;
@@ -2521,9 +2570,13 @@ class PixelTurismoApp {
   }
 
   _startRace() {
-    const activeLapBtn = document.querySelector(".lap-btn.active");
-    if (activeLapBtn) {
-      this.lapCount = Number(activeLapBtn.dataset.laps) || 3;
+    const lapSlider = document.getElementById("slider-laps");
+    if (lapSlider) {
+      this.lapCount = Math.max(1, Math.min(20, Math.round(Number(lapSlider.value) || 3)));
+    }
+    const aiSlider = document.getElementById("slider-ai-count");
+    if (aiSlider) {
+      this.aiCount = Math.max(1, Math.min(20, Math.round(Number(aiSlider.value) || 5)));
     }
     this._activeRaceBgmId = this._resolveRaceBgmId(TRACK_DEFS[this.selectedTrackIdx]?.id);
     this.audio.startEngine();
@@ -2568,7 +2621,8 @@ class PixelTurismoApp {
         }
         ai.driver = drivers[slot] || null;
         ai.aiTier = this.aiTier || "PRO";
-        ai.aiSkill = this.aiDifficulty + (this.aiCount - 1 - slot) * 0.005;
+        const normSlot = this.aiCount > 1 ? (this.aiCount - 1 - slot) / (this.aiCount - 1) : 0.5;
+        ai.aiSkill = this.aiDifficulty + (normSlot - 0.5) * 0.024;
         ai.placeOnGrid(this.trackInstance.spline, slot, totalGrid, trackDef);
         this.cars.push(ai);
       });
@@ -2844,7 +2898,7 @@ class PixelTurismoApp {
     if (!valEl || !multEl) return;
     const p = computeDynamicRacePrize(this.lapCount, this.aiTier, this.aiCount, 1);
     valEl.textContent = p.championPrize.toLocaleString();
-    multEl.textContent = `(${p.diffLabel} ${p.diffMult.toFixed(1)}× · ${this.lapCount}圈 ${p.lapMult.toFixed(1)}× · ${this.aiCount} AI ${p.aiMult.toFixed(1)}×)`;
+    multEl.textContent = `(${p.diffLabel} ${p.diffMult.toFixed(2)}× · ${this.lapCount}圈 ${p.lapMult.toFixed(2)}× · ${this.aiCount} AI ${p.aiMult.toFixed(2)}×)`;
   }
 
   _pickOpponents(playerIdx, count = 5, sameCar = false) {
@@ -4488,7 +4542,7 @@ class PixelTurismoApp {
 
       document.getElementById("results-breakdown").innerHTML = `
         <div class="rb-row"><span>基礎冠軍獎金基準 (3 LAPS · AMATEUR · 5 AI)</span><b>${prizeInfo.basePrize.toLocaleString()} Cr</b></div>
-        <div class="rb-row"><span>賽事動態加成 (${prizeInfo.diffLabel} ${prizeInfo.diffMult.toFixed(1)}× · ${this.lapCount}圈 ${prizeInfo.lapMult.toFixed(1)}× · ${this.aiCount} AI ${prizeInfo.aiMult.toFixed(1)}×)</span><b>獎金池 ${prizeInfo.championPrize.toLocaleString()} Cr</b></div>
+        <div class="rb-row"><span>賽事動態加成 (${prizeInfo.diffLabel} ${prizeInfo.diffMult.toFixed(2)}× · ${this.lapCount}圈 ${prizeInfo.lapMult.toFixed(2)}× · ${this.aiCount} AI ${prizeInfo.aiMult.toFixed(2)}×)</span><b>獎金池 ${prizeInfo.championPrize.toLocaleString()} Cr</b></div>
         <div class="rb-row"><span>完賽名次分配 (第 ${pos} 名 · ${Math.round(prizeInfo.posShare * 100)}%)</span><b>+${posPrize.toLocaleString()} Cr</b></div>
         <div class="rb-row ${lapBonus > 0 ? "bonus" : "muted"}">
           <span>${lapBonus > 0 ? "⚡ 打破賽道個人最快圈速！" : "賽道最快圈速獎勵（未破紀錄）"}</span>

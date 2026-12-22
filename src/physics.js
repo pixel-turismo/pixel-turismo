@@ -175,8 +175,10 @@ export class CarEntity {
     const row = Math.floor(slotIndex / 2);
     const isRight = slotIndex % 2 === 1;
     const side = isRight ? 1 : -1;
-    // Staggered 2x2 grid: 14.5m per row (~3 car lengths) + 6.5m stagger between left/right slots
-    const distBehind = 12.0 + row * 14.5 + (isRight ? 6.5 : 0);
+    // Staggered 2x2 grid: generous row spacing (12.0m for 13-21 car fields, 14.5m for smaller grids)
+    const rowSpacing = totalGrid > 12 ? 12.0 : 14.5;
+    const stagger = totalGrid > 12 ? 5.5 : 6.5;
+    const distBehind = 12.0 + row * rowSpacing + (isRight ? stagger : 0);
     const s = (spline.totalLength - distBehind + spline.totalLength) % spline.totalLength;
     const sample = spline.sampleAtS(s);
     const roadW = sample.w || 14;
