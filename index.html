@@ -340,6 +340,14 @@
               <input type="checkbox" id="set-scanlines" checked />
             </div>
             <div class="setting-row">
+              <label>目標幀率 Target FPS</label>
+              <select id="set-target-fps">
+                <option value="60">60 FPS (省電穩定)</option>
+                <option value="120" selected>120 FPS (預設 · 流暢高幀率)</option>
+                <option value="0">無上限 (跟隨螢幕最高更新率)</option>
+              </select>
+            </div>
+            <div class="setting-row">
               <label>顯示 FPS 計數器 Show FPS</label>
               <input type="checkbox" id="set-show-fps" />
             </div>
@@ -675,7 +683,7 @@
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-  <script type="module" src="src/main.js?v=48"></script>
+  <script type="module" src="src/main.js?v=49"></script>
   <script>
     if (
       "serviceWorker" in navigator &&

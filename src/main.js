@@ -88,6 +88,15 @@ export function computeDynamicRacePrize(laps, aiTier = "PRO", aiCount = 5, pos =
 
 const STORAGE_KEY = "pixel_turismo_save_v1";
 const LEGACY_STORAGE_KEY = "pixel_turismo_gt98_save_v1";
+const FIXED_DT = 1 / 120;
+const MAX_FRAME_DT = 0.05;
+const MAX_PHYSICS_STEPS = 8;
+
+function sanitizeTargetFps(val) {
+  if (val === undefined || val === null || val === "") return 120;
+  const n = Number(val);
+  return n === 60 || n === 120 || n === 0 ? n : 120;
+}
 
 export function sanitizePlayerName(raw) {
   const s = typeof raw === "string" ? raw.trim().slice(0, 14) : "";
@@ -127,6 +136,7 @@ function defaultSave() {
       ps1Snap: true,
       dither: true,
       scanlines: true,
+      targetFps: 120,
       showFps: false,
       muted: false,
       volume: 0.75,
@@ -204,6 +214,7 @@ export function normalizeSave(raw) {
     settings: {
       ...base.settings,
       ...(raw.settings && typeof raw.settings === "object" ? raw.settings : {}),
+      targetFps: sanitizeTargetFps(raw.settings?.targetFps),
       bgmVolume:
         typeof raw.settings?.bgmVolume === "number" && isFinite(raw.settings.bgmVolume)
           ? Math.max(0, Math.min(1, raw.settings.bgmVolume))
@@ -635,9 +646,12 @@ class PixelTurismoApp {
     this.audio?.setAudioBalance?.(this.audioBalance);
     this.audio?.setRaceBgmEnabled?.(this.raceBgmEnabled);
     this.audio?.setMuted?.(!!s.muted);
+    this.targetFps = sanitizeTargetFps(s.targetFps);
     this.showFps = !!s.showFps;
     this._fpsFrames = 0;
     this._fpsElapsed = 0;
+    this._physicsAccum = 0;
+    this._lastRenderTime = 0;
     this._staticFrameDirty = true;
     this.touchMode = s.touchMode || "auto";
     this.steerSensitivity = typeof s.steerSensitivity === "number" ? s.steerSensitivity : 1.0;
@@ -651,6 +665,8 @@ class PixelTurismoApp {
     document.getElementById("set-snap").checked = this.renderer.ps1Snap;
     document.getElementById("set-dither").checked = this.renderer.dither;
     document.getElementById("set-scanlines").checked = this.renderer.scanlines;
+    const setTargetFpsEl = document.getElementById("set-target-fps");
+    if (setTargetFpsEl) setTargetFpsEl.value = String(this.targetFps);
     const setShowFpsEl = document.getElementById("set-show-fps");
     if (setShowFpsEl) setShowFpsEl.checked = !!this.showFps;
     const fpsEl = document.getElementById("fps-counter");
@@ -1321,6 +1337,8 @@ class PixelTurismoApp {
       this.renderer.ps1Snap = document.getElementById("set-snap").checked;
       this.renderer.dither = document.getElementById("set-dither").checked;
       this.renderer.scanlines = document.getElementById("set-scanlines").checked;
+      this.targetFps = sanitizeTargetFps(document.getElementById("set-target-fps")?.value);
+      this._lastRenderTime = 0;
       this.showFps = !!document.getElementById("set-show-fps")?.checked;
       this._fpsFrames = 0;
       this._fpsElapsed = 0;
@@ -1361,6 +1379,7 @@ class PixelTurismoApp {
         ps1Snap: this.renderer.ps1Snap,
         dither: this.renderer.dither,
         scanlines: this.renderer.scanlines,
+        targetFps: this.targetFps,
         showFps: !!this.showFps,
         assistLineMode: this.assistLineMode,
         towerDisplay: this.towerDisplay,
@@ -2560,6 +2579,7 @@ class PixelTurismoApp {
 
     this.playerCar = playerCar;
     this.countdownTimer = 3.2;
+    this._physicsAccum = 0;
     this.raceStarted = false;
     this.raceTime = 0;
     this.bannerTimer = 0;
@@ -2666,6 +2686,7 @@ class PixelTurismoApp {
     document.getElementById("hud-pos-total").textContent = "/2";
 
     this.countdownTimer = 3.2;
+    this._physicsAccum = 0;
     this.raceStarted = false;
     this.raceTime = 0;
     this.bannerTimer = 0;
@@ -2787,6 +2808,7 @@ class PixelTurismoApp {
     this.playerCar = playerCar;
     this.particles = [];
     this.countdownTimer = initSpeed > 0 ? 1.65 : 2.75;
+    this._physicsAccum = 0;
     this.raceStarted = false;
     this.raceTime = 0;
     this.bannerTimer = 0;
@@ -2869,6 +2891,8 @@ class PixelTurismoApp {
     if (this.state !== "PAUSED") return;
     this.state = "RACING";
     this.lastFrameTime = performance.now();
+    this._lastRenderTime = 0;
+    this._physicsAccum = 0;
     this.audio.startEngine();
     this._showScreen("RACING");
   }
@@ -3281,6 +3305,8 @@ class PixelTurismoApp {
       onIdleChange: ({ paused }) => {
         if (!paused) {
           this.lastFrameTime = performance.now();
+          this._lastRenderTime = 0;
+          this._physicsAccum = 0;
         }
       }
     });
@@ -3291,11 +3317,29 @@ class PixelTurismoApp {
     this._initIdleGuard();
     if (this._idleGuard?.shouldPause) {
       this.lastFrameTime = now;
+      this._lastRenderTime = 0;
+      this._physicsAccum = 0;
       requestAnimationFrame((t) => this._loop(t));
       return;
     }
-    const dt = Math.min(0.04, Math.max(0.001, (now - this.lastFrameTime) / 1000));
+
+    // Target FPS pacing (default 120 FPS; 0 = unlimited).
+    // Uses 0.5ms jitter tolerance so native 60Hz/120Hz displays run straight through with zero skipped frames,
+    // while 144Hz/240Hz displays throttle cleanly to the selected target FPS.
+    if (this.targetFps > 0 && this._lastRenderTime > 0) {
+      const minIntervalMs = 1000 / this.targetFps;
+      const elapsedMs = now - this._lastRenderTime;
+      if (elapsedMs < minIntervalMs - 0.5) {
+        requestAnimationFrame((t) => this._loop(t));
+        return;
+      }
+      this._lastRenderTime = now - Math.min(Math.max(0, elapsedMs - minIntervalMs), minIntervalMs * 0.5);
+    } else {
+      this._lastRenderTime = now;
+    }
+
     const rawFrameSec = Math.max(0.0001, (now - this.lastFrameTime) / 1000);
+    const dt = Math.min(MAX_FRAME_DT, Math.max(0.001, rawFrameSec));
     this.lastFrameTime = now;
 
     if (this.showFps) {
@@ -3413,6 +3457,35 @@ class PixelTurismoApp {
   }
 
   _updateRace(dt) {
+    // Fixed 120Hz physics timestep accumulator (identical handling, AI & lap times across 60Hz/120Hz/240Hz)
+    const clampedDt = Math.min(MAX_FRAME_DT, Math.max(0, dt));
+    this._physicsAccum = (this._physicsAccum || 0) + clampedDt;
+    let steps = 0;
+    while (this._physicsAccum >= FIXED_DT && steps < MAX_PHYSICS_STEPS) {
+      this._stepRacePhysics(FIXED_DT);
+      this._physicsAccum -= FIXED_DT;
+      steps++;
+      if (this.state !== "RACING") {
+        this._physicsAccum = 0;
+        break;
+      }
+    }
+    if (steps === MAX_PHYSICS_STEPS && this._physicsAccum > FIXED_DT) {
+      this._physicsAccum = FIXED_DT;
+    }
+
+    const nowMs = performance.now();
+    this._updateGamepadRumble(this.playerCar, nowMs);
+    if (this.raceStarted) {
+      this.dualsense?.updateDrivingTriggers?.(this.playerCar);
+    } else {
+      this.dualsense?.resetTriggers?.(false);
+    }
+    this.audio.updateEngine(this.playerCar);
+    this._updateHUD();
+  }
+
+  _stepRacePhysics(dt) {
     // Countdown logic
     if (!this.raceStarted) {
       this.countdownTimer -= dt;
@@ -3445,8 +3518,6 @@ class PixelTurismoApp {
         banner.classList.remove("hidden");
         this.bannerTimer = 1.1;
       }
-      this.audio.updateEngine(this.playerCar);
-      this._updateHUD();
       return;
     }
 
@@ -3536,16 +3607,6 @@ class PixelTurismoApp {
         p.size += dt * 0.5;
       }
     }
-
-    const nowMs = performance.now();
-    this._updateGamepadRumble(this.playerCar, nowMs);
-    if (this.raceStarted) {
-      this.dualsense?.updateDrivingTriggers?.(this.playerCar);
-    } else {
-      this.dualsense?.resetTriggers?.(false);
-    }
-    this.audio.updateEngine(this.playerCar);
-    this._updateHUD();
   }
 
   _updateLicenseHUDGoal() {
@@ -3986,6 +4047,7 @@ class PixelTurismoApp {
     this.playerCar = playerCar;
     this.particles = [];
     this.countdownTimer = initSpeed > 0 ? 1.65 : 2.9;
+    this._physicsAccum = 0;
     this.raceStarted = false;
     this.raceTime = 0;
     this.bannerTimer = 0;
