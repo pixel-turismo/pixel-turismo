@@ -278,6 +278,9 @@ export class CarEntity {
     this.aiDefendOffset = 0;
     this.aiOvertakeTimer = 0;
     this.aiOvertakeOffset = 0;
+    this.aiAltLineTimer = 0;
+    this.aiAltLaneOffset = 0;
+    this.aiIdealClearTimer = 0;
     this.aiLinePref = (Math.random() - 0.5) * 0.54;
     this.aiLinePrefTimer = 6 + Math.random() * 6;
     this.aiCatchupBoost = 0;
@@ -964,12 +967,20 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
     }
     if (d >= 18 && d <= 86 && Math.abs(rawCv) > Math.abs(leadSignedCurv)) leadSignedCurv = rawCv;
 
-    // Truthful chord relief: generous on brief shallow kinks, conservative on sustained corners so cars never run onto grass
+    // Out-in-out chord relief + radius adjustment when running an alternate/outside dispersion line
     const roadW = sMid.w || 14;
     const chordRelief = isHighSpeedKink
       ? Math.min(16.0, roadW * (0.42 + 0.78 * effApexW))
       : Math.min(2.1, roadW * (0.045 + 0.135 * effApexW));
-    let cv = 1.0 / ((1.0 / rawAbsCv) + chordRelief);
+    let altRadiusDelta = 0;
+    if ((car.aiAltLineTimer || 0) > 0 && Math.abs(rawCv) > 0.008) {
+      // Outside of turn is +sign(rawCv) along right vector -> larger turning radius (+deltaR)
+      const optLatHere = sMid.optLat || 0;
+      const laneDiffFromOpt = (car.aiAltLaneOffset || 0) - optLatHere;
+      const outwardShift = laneDiffFromOpt * Math.sign(rawCv);
+      altRadiusDelta = Math.max(-2.2, Math.min(4.2, outwardShift * 0.65));
+    }
+    let cv = 1.0 / Math.max(3.5, (1.0 / rawAbsCv) + chordRelief + altRadiusDelta);
     if (d <= 9 && isOpeningExit && tier !== "AMATEUR") {
       cv *= 0.85;
     }
@@ -1003,34 +1014,29 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
   // Strict safe lateral boundary inside asphalt edge (prevents grass/wall excursions on all maneuvers)
   const safeEdge = Math.max(1.8, hwNow - 1.35);
 
-  // Varied personal racing lines (SENNA stays 100% locked on the pure ideal Apex line with zero wander!)
+  // Follow the minimum-curvature Out-In-Out Optimal Racing Line solved in ClosedSplineTrack
+  // (SENNA locks 100% onto the pure optimal line; other tiers blend subtle natural variety)
+  const optSampleAhead = spline.sampleAtS(car.trackS + Math.min(24, 6 + curSpd * 0.22));
+  const rawOptLat = (sampleNow.optLat || 0) * 0.55 + (optSampleAhead.optLat || 0) * 0.45;
   const personalBias = isSennaTier
     ? 0
-    : (car.aiLinePref || 0) * safeEdge * (nearCurv > 0.025 ? 0.28 : nearCurv > 0.008 ? 0.45 : 0.62);
-  let racingLineOffset = (isSennaTier ? 0 : car.aiTargetOffset * barRoom * (nearCurv > 0.011 ? 0.0 : 0.45)) + personalBias;
-  if (effApexW > 0.08) {
-    const lateShift = isSennaTier ? 0 : ((car.aiApexLate || 0.5) - 0.5) * 0.16;
-    if (Math.abs(nearSignedCurv) > 0.045) {
-      racingLineOffset = -Math.sign(nearSignedCurv) * hwNow * (0.25 + lateShift * 0.4) * effApexW + personalBias * 0.35;
-    } else if (Math.abs(nearSignedCurv) > 0.0065) {
-      racingLineOffset = -Math.sign(nearSignedCurv) * hwNow * (0.38 + lateShift * 0.5) * effApexW + personalBias * 0.45;
-    } else if (Math.abs(leadSignedCurv) > 0.0085) {
-      racingLineOffset = Math.sign(leadSignedCurv) * hwNow * (0.34 - lateShift * 0.5) * effApexW + personalBias * 0.5;
-    }
-  }
+    : (car.aiLinePref || 0) * safeEdge * (nearCurv > 0.025 ? 0.18 : nearCurv > 0.008 ? 0.30 : 0.42);
+  const optBlend = isSennaTier ? 1.0 : Math.max(0.45, Math.min(1.0, 0.35 + effApexW * 0.72));
+  let racingLineOffset = rawOptLat * optBlend + personalBias;
   racingLineOffset = Math.max(-safeEdge, Math.min(safeEdge, racingLineOffset));
 
-  // Tiered AI defending & smart boundary-aware overtaking (AMATEUR / PRO / GT_LEGEND / SENNA)
+  // Tiered AI defending, smart overtaking & Multi-Line Dispersion (prevents 10-20 AI trains!)
   const defendAggro = isEliteTier ? 1.0 : tier === "PRO" ? 0.76 : 0.42;
   const defendRange = isSennaTier ? 42.0 : tier === "GT_LEGEND" ? 34.0 : tier === "PRO" ? 20.0 : 14.0;
   const overtakeRange = isSennaTier ? 28.0 : tier === "GT_LEGEND" ? 24.0 : tier === "PRO" ? 15.0 : 12.5;
   if (car.aiDefendLockTimer > 0) car.aiDefendLockTimer = Math.max(0, car.aiDefendLockTimer - dt);
   if (car.aiOvertakeTimer > 0) car.aiOvertakeTimer = Math.max(0, car.aiOvertakeTimer - dt);
+  if (car.aiAltLineTimer > 0) car.aiAltLineTimer = Math.max(0, car.aiAltLineTimer - dt);
 
   let laneOffset = racingLineOffset;
   if (raceTime < 1.8 && car.gridSide) {
     // Hold staggered grid lane cleanly off the line before merging onto racing line
-    laneOffset = car.gridSide * Math.min(3.2, hwNow * 0.42);
+    laneOffset = car.gridSide * Math.min(3.6, hwNow * 0.46);
   }
   let draftTargetAhead = null;
   let bestAheadDist = Infinity;
@@ -1041,6 +1047,8 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
   let closestBehindDist = Infinity;
   let blockerAhead = null;
   let blockerAheadDist = Infinity;
+  let idealLineTraffic = 0;
+  const packAheadCars = [];
 
   if (allCars && allCars.length > 1) {
     for (let i = 0; i < allCars.length; i++) {
@@ -1069,6 +1077,14 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
       }
 
       if (fwdDot <= 0) continue;
+
+      // Multi-Line Dispersion congestion scan (12m - 60m ahead along the optimal racing line)
+      if (fwdDot >= 8.0 && fwdDot <= 60.0) {
+        packAheadCars.push({ fwdDot, latOther });
+        if (fwdDot >= 12.0 && Math.abs(latOther - racingLineOffset) < 2.95) {
+          idealLineTraffic++;
+        }
+      }
 
       // Slipstream hunting (PRO & GT LEGEND on straights)
       if ((huntSlipstream || tier === "PRO") && nearCurv < 0.008 && fwdDot > 7.5 && fwdDot < 38.0 && fwdDot < bestAheadDist) {
@@ -1199,8 +1215,61 @@ export function computeAIInput(car, track, allCars, dt, raceTime = 10) {
       }
     }
 
-    // 4. Slipstream hunting when clear ahead
-    if (!overtaking && !defending && draftTargetAhead && bestAheadDist >= 11.0 && draftTargetAhead.speed >= car.speed * 0.88) {
+    // 4. Multi-Line Dispersion (10-20 AI pack fanning across Outside / Mid / Inside lines)
+    // Prevents single-file conga lines on Lap 1 and heavy braking zones, returning smoothly only when clear!
+    if (!overtaking && !defending && !isSennaTier && raceTime >= 1.6) {
+      const inBrakingApproach = car.speed > safeSpeed * 0.93 || nearCurv > 0.015;
+      const congested = idealLineTraffic >= 2 || (idealLineTraffic >= 1 && (raceTime < 14.0 || inBrakingApproach));
+
+      if (congested) {
+        car.aiIdealClearTimer = 0;
+        if ((car.aiAltLineTimer || 0) <= 0) {
+          // Candidate lanes: Outside line (preferred in braking/corners), Center/Mid line, Defensive Inside line
+          const cornerSign = Math.abs(nearSignedCurv) > 0.005 ? nearSignedCurv : (Math.abs(leadSignedCurv) > 0.005 ? leadSignedCurv : (racingLineOffset >= 0 ? -1 : 1));
+          const outsideSign = Math.sign(cornerSign || 1);
+          const candidates = [
+            { offset: outsideSign * safeEdge * 0.72, pref: inBrakingApproach ? -0.35 : -0.15 }, // Outside line
+            { offset: 0, pref: 0.0 }, // Mid line
+            { offset: -outsideSign * safeEdge * 0.68, pref: 0.15 }, // Inside line
+          ];
+
+          let bestLane = candidates[0].offset;
+          let bestScore = Infinity;
+          for (const cand of candidates) {
+            const cOff = Math.max(-safeEdge, Math.min(safeEdge, cand.offset));
+            // Skip candidate too close to already-congested ideal line
+            let score = cand.pref + (Math.abs(cOff - racingLineOffset) < 1.8 ? 1.8 : 0);
+            for (const p of packAheadCars) {
+              const dLat = Math.abs(p.latOther - cOff);
+              if (dLat < 2.85) {
+                score += (2.85 - dLat) * (p.fwdDot < 28 ? 2.4 : 1.2);
+              }
+            }
+            // Prefer smoother transition from current lateral position
+            score += Math.abs(cOff - latSelf) * 0.08;
+            if (score < bestScore) {
+              bestScore = score;
+              bestLane = cOff;
+            }
+          }
+          car.aiAltLaneOffset = bestLane;
+          car.aiAltLineTimer = 2.2 + Math.random() * 1.3;
+        }
+        laneOffset = car.aiAltLaneOffset;
+      } else if ((car.aiAltLineTimer || 0) > 0) {
+        // Hold alternate line smoothly until ideal line ahead stays clear for >= 1.1s
+        car.aiIdealClearTimer = (car.aiIdealClearTimer || 0) + dt;
+        if (car.aiIdealClearTimer >= 1.1) {
+          car.aiAltLineTimer = 0;
+          car.aiIdealClearTimer = 0;
+        } else {
+          laneOffset = car.aiAltLaneOffset;
+        }
+      }
+    }
+
+    // 5. Slipstream hunting when clear ahead (only when not dispersed onto an alternate lane)
+    if (!overtaking && !defending && (car.aiAltLineTimer || 0) <= 0 && draftTargetAhead && bestAheadDist >= 11.0 && draftTargetAhead.speed >= car.speed * 0.88) {
       const latAhead = Vec3.dot(Vec3.sub(draftTargetAhead.pos, sampleNow.pos), sampleNow.right);
       laneOffset = Math.max(-safeEdge, Math.min(safeEdge, latAhead));
     }

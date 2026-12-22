@@ -1,6 +1,6 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js";
 import { MeshBuilder, RetroRenderer } from "./renderer.js?v=24";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=26";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=27";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,
@@ -25,7 +25,7 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=33";
+} from "./physics.js?v=34";
 import { RetroAudio } from "./audio.js?v=27";
 import { DualSenseController } from "./dualsense.js?v=25";
 import { IdleGuard } from "./idleGuard.js";

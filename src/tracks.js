@@ -3612,74 +3612,41 @@ function buildRacingLineMeshes(gl, spline) {
   const n = samples.length;
   const segLen = spline.totalLength / Math.max(1, n);
 
-  // Compute smooth out-in-out Apex lateral offset
-  let lat = new Float64Array(n);
+  // Follow the minimum-curvature Out-In-Out optimal racing line solved in ClosedSplineTrack
+  const lat = new Float64Array(n);
   for (let i = 0; i < n; i++) {
-    const hw = (samples[i].w || 14) * 0.5;
-    let nearSigned = 0;
-    let leadSigned = 0;
-    for (let k = -6; k <= 8; k++) {
-      const c = samples[(i + k + n) % n].curvature || 0;
-      if (Math.abs(c) > Math.abs(nearSigned)) nearSigned = c;
-    }
-    for (let k = 9; k <= 24; k++) {
-      const c = samples[(i + k) % n].curvature || 0;
-      if (Math.abs(c) > Math.abs(leadSigned)) leadSigned = c;
-    }
-    let off = 0;
-    if (Math.abs(nearSigned) > 0.042) {
-      off = -Math.sign(nearSigned) * hw * 0.34;
-    } else if (Math.abs(nearSigned) > 0.0065) {
-      off = -Math.sign(nearSigned) * hw * 0.44;
-    } else if (Math.abs(leadSigned) > 0.0085) {
-      off = Math.sign(leadSigned) * hw * 0.42;
-    }
-    lat[i] = Math.max(-hw * 0.62, Math.min(hw * 0.62, off));
+    lat[i] = samples[i].optLat || 0;
   }
 
-  // 4 smoothing passes so the racing line sweeps gracefully around corners
-  let tmp = new Float64Array(n);
-  for (let pass = 0; pass < 4; pass++) {
-    for (let i = 0; i < n; i++) {
-      tmp[i] = lat[(i - 1 + n) % n] * 0.25 + lat[i] * 0.5 + lat[(i + 1) % n] * 0.25;
-    }
-    lat.set(tmp);
-  }
-
-  // Compute Braking Zone intensity [0..1] ahead of genuine braking corners
-  // High-speed sweepers & brief kinks (e.g. Macau Reservoir / Mandarin Oriental) stay flat-out blue
-  let brake = new Float64Array(n);
-  const topV = 78;
-  const effBrake = 18.5;
-  const effCurvAt = (idx) => {
-    const c0 = Math.abs(samples[idx].curvature || 0);
-    const cM2 = Math.abs(samples[(idx - 2 + n) % n].curvature || 0);
-    const cM1 = Math.abs(samples[(idx - 1 + n) % n].curvature || 0);
-    const cP1 = Math.abs(samples[(idx + 1) % n].curvature || 0);
-    const cP2 = Math.abs(samples[(idx + 2) % n].curvature || 0);
-    const avg5 = (cM2 + cM1 + c0 + cP1 + cP2) * 0.2;
-    // Preserve true sharp corners (Lisboa, hairpins, chicanes) while smoothing brief high-speed kinks
-    if (c0 >= 0.030 || avg5 >= 0.018) return Math.max(c0 * 0.95, avg5);
-    return avg5 * 0.72 + c0 * 0.28;
+  // Compute Braking Zone intensity [0..1] strictly from the straightened optimal line's TRUE curvature (optCurv)
+  const brake = new Float64Array(n);
+  const tmp = new Float64Array(n);
+  const topV = 80;
+  const effBrake = 19.0;
+  const optCurvAt = (idx) => {
+    const c0 = Math.abs(samples[idx].optCurv ?? samples[idx].curvature ?? 0);
+    const cM1 = Math.abs(samples[(idx - 1 + n) % n].optCurv ?? samples[(idx - 1 + n) % n].curvature ?? 0);
+    const cP1 = Math.abs(samples[(idx + 1) % n].optCurv ?? samples[(idx + 1) % n].curvature ?? 0);
+    const avg3 = (cM1 + c0 + cP1) / 3.0;
+    return c0 >= 0.032 ? Math.max(c0 * 0.94, avg3) : avg3 * 0.75 + c0 * 0.25;
   };
   for (let i = 0; i < n; i++) {
     let safeV = topV;
-    const lookSteps = Math.min(Math.floor(165 / segLen), Math.floor(n * 0.25));
+    const lookSteps = Math.min(Math.floor(170 / segLen), Math.floor(n * 0.25));
     for (let k = 1; k <= lookSteps; k++) {
       const d = k * segLen;
-      const cv = Math.max(0.0014, effCurvAt((i + k) % n));
-      // Only genuine medium/tight corners trigger red braking zones; shallow high-speed kinks & sweepers stay flat-out blue
-      if (cv < 0.0205) continue;
-      const gripK = cv < 0.032 ? 34.0 : 22.5;
-      const cornerV = Math.min(Math.sqrt(gripK / cv), 1.95 / cv);
+      const cv = Math.max(0.0014, optCurvAt((i + k) % n));
+      // Shallow straightened high-speed bends stay flat-out blue/cyan; only genuine medium/tight corners trigger braking
+      if (cv < 0.0195) continue;
+      const gripK = cv < 0.032 ? 35.0 : 23.0;
+      const cornerV = Math.min(Math.sqrt(gripK / cv), 1.98 / cv);
       const allowV = Math.sqrt(cornerV * cornerV + 2 * effBrake * Math.max(0, d - 6));
       if (allowV < safeV) safeV = allowV;
     }
-    const curCv = Math.max(0.0014, effCurvAt(i));
-    const curAllow = Math.min(topV, Math.sqrt((curCv < 0.032 ? 35.0 : 23.5) / curCv));
+    const curCv = Math.max(0.0014, optCurvAt(i));
+    const curAllow = Math.min(topV, Math.sqrt((curCv < 0.032 ? 36.0 : 24.0) / curCv));
     const drop = curAllow - safeV;
-    // Require a meaningful deceleration drop (> 7 m/s ≈ 25 km/h) before tinting the line coral/red
-    brake[i] = Math.max(0, Math.min(1, (drop - 7.0) / 19.0));
+    brake[i] = Math.max(0, Math.min(1, (drop - 6.5) / 19.5));
   }
   for (let pass = 0; pass < 2; pass++) {
     for (let i = 0; i < n; i++) {
@@ -3690,14 +3657,14 @@ function buildRacingLineMeshes(gl, spline) {
 
   const lineMb = new MeshBuilder();
   const brakeMb = new MeshBuilder();
-  const lineHalfW = 0.24;
+  const lineHalfW = 0.25;
 
   const samplePt = (idx, extraLat, lift) => {
     const s = samples[idx];
     const l = lat[idx] + extraLat;
     const y = s.pos[1] + (s.right[1] || 0) * l + lift;
     return [
-      s.pos[0] + s.right[0] * l + s.up[0] * lift * 0.0,
+      s.pos[0] + s.right[0] * l,
       y,
       s.pos[2] + s.right[2] * l,
     ];
@@ -3706,22 +3673,36 @@ function buildRacingLineMeshes(gl, spline) {
   for (let i = 0; i < n; i++) {
     const iNext = (i + 1) % n;
     const b = brake[i];
-    // Soft pastel sky-blue/white on accel -> soft pastel coral/peach on braking
-    const col = [
-      0.52 + b * 0.34,
-      0.74 - b * 0.24,
-      0.86 - b * 0.40,
-    ];
+    // 3-tier soft pastel GT-style guidance color:
+    // Full throttle -> sky-cyan [0.44, 0.80, 0.86]
+    // Lift / light brake -> warm amber [0.92, 0.78, 0.38]
+    // Heavy braking zone -> soft coral-red [0.92, 0.42, 0.38]
+    let col;
+    if (b < 0.45) {
+      const t = Math.max(0, Math.min(1, (b - 0.10) / 0.35));
+      col = [
+        0.44 + t * 0.48,
+        0.80 - t * 0.02,
+        0.86 - t * 0.48,
+      ];
+    } else {
+      const t = Math.max(0, Math.min(1, (b - 0.45) / 0.45));
+      col = [
+        0.92,
+        0.78 - t * 0.36,
+        0.38,
+      ];
+    }
     const p0L = samplePt(i, -lineHalfW, 0.045);
     const p0R = samplePt(i, lineHalfW, 0.045);
     const p1L = samplePt(iNext, -lineHalfW, 0.045);
     const p1R = samplePt(iNext, lineHalfW, 0.045);
     lineMb.addQuad(p0L, p0R, p1R, p1L, col, [2, 2], [0, 0, 1, 1], samples[i].up);
 
-    // Subtle soft braking-zone transverse marker bars (spaced cleanly every 3 samples)
-    if (i % 3 === 0 && b > 0.32) {
+    // Subtle soft braking-zone transverse marker bars (only for genuine medium/heavy braking zones)
+    if (i % 3 === 0 && b > 0.44) {
       const stripHalfW = 1.25;
-      const bCol = [0.84, 0.48 + (1 - b) * 0.14, 0.44];
+      const bCol = [0.88, 0.46 + (1 - b) * 0.22, 0.40];
       const q0L = samplePt(i, -stripHalfW, 0.036);
       const q0R = samplePt(i, stripHalfW, 0.036);
       const q1L = samplePt(iNext, -stripHalfW, 0.036);

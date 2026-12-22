@@ -264,6 +264,178 @@ export class ClosedSplineTrack {
     }
 
     this.samples = uniform;
+    this._computeOptimalRacingLine();
+  }
+
+  /**
+   * Curvature-minimizing Out-In-Out racing line solver (multi-scale biharmonic + elastic band relaxation).
+   * Minimizes integral of squared curvature within safe track boundaries:
+   * - Swings naturally to the outside before turn-in
+   * - Clips the inside apex cleanly with wall clearance
+   * - Sweeps out to the outside on corner exit
+   * - Straightens high-speed kinks, sweepers & S-bends (Curva Grande, Eau Rouge, Maggotts-Becketts, Esses, 130R, Mandarin)
+   */
+  _computeOptimalRacingLine() {
+    const samples = this.samples;
+    const n = this.sampleCount;
+    if (n < 16) return;
+
+    const segLen = this.totalLength / n;
+    const cx = new Float64Array(n);
+    const cz = new Float64Array(n);
+    const rx = new Float64Array(n);
+    const rz = new Float64Array(n);
+    const maxLat = new Float64Array(n);
+    const alpha = new Float64Array(n);
+    const nextAlpha = new Float64Array(n);
+    const px = new Float64Array(n);
+    const pz = new Float64Array(n);
+
+    const maxLatL = new Float64Array(n); // max negative lateral (left)
+    const maxLatR = new Float64Array(n); // max positive lateral (right)
+
+    for (let i = 0; i < n; i++) {
+      const s = samples[i];
+      cx[i] = s.pos[0];
+      cz[i] = s.pos[2];
+      // Horizontal unit right vector for pure 2D lateral optimization
+      const rLen = Math.hypot(s.right[0], s.right[2]) || 1;
+      rx[i] = s.right[0] / rLen;
+      rz[i] = s.right[2] / rLen;
+      const hw = (s.w || 14) * 0.5;
+      // Leave generous 1.15m..1.65m safety clearance from track edge / barriers
+      const margin = Math.min(1.65, Math.max(1.15, hw * 0.19));
+      const baseLim = Math.max(1.4, hw - margin);
+      maxLat[i] = baseLim;
+
+      // Geometric anti-pinch guard on tight hairpins (prevents inner radius R - alpha from collapsing to a V-kink!)
+      let peakSigned = 0;
+      for (let d = -3; d <= 3; d++) {
+        const c = samples[(i + d + n) % n].curvature || 0;
+        if (Math.abs(c) > Math.abs(peakSigned)) peakSigned = c;
+      }
+      const absC = Math.abs(peakSigned);
+      let limL = baseLim;
+      let limR = baseLim;
+      if (absC > 0.040) {
+        // Inside of turn is -sign(curvature) along right vector
+        const insideCap = Math.max(1.3, Math.min(baseLim, (1.0 / absC) * 0.36));
+        if (peakSigned > 0) limL = insideCap; // left turn -> left is inside
+        else limR = insideCap; // right turn -> right is inside
+      }
+      maxLatL[i] = limL;
+      maxLatR[i] = limR;
+      alpha[i] = 0;
+    }
+
+    // Stage 1: Multi-scale Elastic Band initialization (straightens fast sweepers & S-bends cleanly)
+    const stepK = (meters) => Math.max(1, Math.round(meters / Math.max(1, segLen)));
+    const elasticStages = [
+      { k: stepK(14), iters: 25, relax: 0.35 },
+      { k: stepK(6), iters: 30, relax: 0.35 },
+      { k: 1, iters: 25, relax: 0.40 },
+    ];
+    for (const st of elasticStages) {
+      const k = st.k;
+      for (let iter = 0; iter < st.iters; iter++) {
+        for (let i = 0; i < n; i++) {
+          px[i] = cx[i] + rx[i] * alpha[i];
+          pz[i] = cz[i] + rz[i] * alpha[i];
+        }
+        for (let i = 0; i < n; i++) {
+          const im = (i - k + n) % n;
+          const ip = (i + k) % n;
+          const mx = 0.5 * (px[im] + px[ip]);
+          const mz = 0.5 * (pz[im] + pz[ip]);
+          const targetA = (mx - cx[i]) * rx[i] + (mz - cz[i]) * rz[i];
+          const u = alpha[i] + (targetA - alpha[i]) * st.relax;
+          nextAlpha[i] = u > maxLatR[i] ? maxLatR[i] : u < -maxLatL[i] ? -maxLatL[i] : u;
+        }
+        alpha.set(nextAlpha);
+      }
+    }
+
+    // Stage 2: Direct Minimum-Curvature Out-In-Out relaxation (minimizes sum of squared 2nd derivatives -> true Out-In-Out!)
+    // At every sample i, computes the exact local 2nd-difference vector D_i = P_{i-k} - 2*P_i + P_{i+k}
+    // and updates alpha along the negative gradient of sum(||D_j||^2), which strictly decreases squared curvature!
+    const dxArr = new Float64Array(n);
+    const dzArr = new Float64Array(n);
+    const curvStages = [
+      { k: stepK(16), iters: 45, step: 0.085 },
+      { k: stepK(8), iters: 55, step: 0.095 },
+      { k: stepK(4), iters: 45, step: 0.10 },
+    ];
+    for (const st of curvStages) {
+      const k = st.k;
+      const step = st.step;
+      for (let iter = 0; iter < st.iters; iter++) {
+        for (let i = 0; i < n; i++) {
+          px[i] = cx[i] + rx[i] * alpha[i];
+          pz[i] = cz[i] + rz[i] * alpha[i];
+        }
+        for (let i = 0; i < n; i++) {
+          const im = (i - k + n) % n;
+          const ip = (i + k) % n;
+          dxArr[i] = px[im] - 2.0 * px[i] + px[ip];
+          dzArr[i] = pz[im] - 2.0 * pz[i] + pz[ip];
+        }
+        for (let i = 0; i < n; i++) {
+          const im = (i - k + n) % n;
+          const ip = (i + k) % n;
+          // Negative gradient of 0.5 * sum(||D_j||^2) w.r.t. P_i is: 2*D_i - D_{i-k} - D_{i+k}
+          const gx = 2.0 * dxArr[i] - dxArr[im] - dxArr[ip];
+          const gz = 2.0 * dzArr[i] - dzArr[im] - dzArr[ip];
+          const deltaA = (gx * rx[i] + gz * rz[i]) * step;
+          const u = alpha[i] + deltaA;
+          nextAlpha[i] = u > maxLatR[i] ? maxLatR[i] : u < -maxLatL[i] ? -maxLatL[i] : u;
+        }
+        alpha.set(nextAlpha);
+      }
+    }
+
+    // Final light smoothing passes so steering & visual ribbon are silky smooth with zero wiggle
+    for (let pass = 0; pass < 4; pass++) {
+      for (let i = 0; i < n; i++) {
+        const a = alpha[(i - 1 + n) % n] * 0.25 + alpha[i] * 0.5 + alpha[(i + 1) % n] * 0.25;
+        nextAlpha[i] = a > maxLatR[i] ? maxLatR[i] : a < -maxLatL[i] ? -maxLatL[i] : a;
+      }
+      alpha.set(nextAlpha);
+    }
+
+    // Recompute actual 2D positions and true signed Menger curvature along the straightened optimal line
+    for (let i = 0; i < n; i++) {
+      px[i] = cx[i] + rx[i] * alpha[i];
+      pz[i] = cz[i] + rz[i] * alpha[i];
+    }
+    const ck = Math.max(1, Math.round(6.0 / Math.max(1, segLen)));
+    const rawOptCurv = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const im = (i - ck + n) % n;
+      const ip = (i + ck) % n;
+      const ax = px[i] - px[im];
+      const az = pz[i] - pz[im];
+      const bx = px[ip] - px[i];
+      const bz = pz[ip] - pz[i];
+      const cx2 = px[ip] - px[im];
+      const cz2 = pz[ip] - pz[im];
+      const la = Math.hypot(ax, az);
+      const lb = Math.hypot(bx, bz);
+      const lc = Math.hypot(cx2, cz2);
+      const denom = la * lb * lc;
+      // Match sign convention of ClosedSplineTrack curvature: crossY = tPrev.z * tNext.x - tPrev.x * tNext.z
+      const cross2 = az * bx - ax * bz;
+      rawOptCurv[i] = denom > 1e-6 ? (2.0 * cross2) / denom : 0;
+    }
+
+    // Store optLat & lightly smoothed optCurv directly on each track sample
+    for (let i = 0; i < n; i++) {
+      const cSmooth =
+        rawOptCurv[(i - 1 + n) % n] * 0.22 +
+        rawOptCurv[i] * 0.56 +
+        rawOptCurv[(i + 1) % n] * 0.22;
+      samples[i].optLat = alpha[i];
+      samples[i].optCurv = cSmooth;
+    }
   }
 
   sampleAtS(s) {
@@ -283,6 +455,8 @@ export class ClosedSplineTrack {
       up: Vec3.norm(Vec3.lerp(a.up, b.up, t)),
       w: a.w + (b.w - a.w) * t,
       curvature: a.curvature + (b.curvature - a.curvature) * t,
+      optLat: (a.optLat || 0) + ((b.optLat || 0) - (a.optLat || 0)) * t,
+      optCurv: (a.optCurv || 0) + ((b.optCurv || 0) - (a.optCurv || 0)) * t,
       tunnel: t < 0.5 ? a.tunnel : b.tunnel,
       bridge: t < 0.5 ? a.bridge : b.bridge,
     };
