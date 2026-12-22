@@ -175,14 +175,49 @@ export class CarEntity {
     const row = Math.floor(slotIndex / 2);
     const isRight = slotIndex % 2 === 1;
     const side = isRight ? 1 : -1;
-    // Staggered 2x2 grid: generous row spacing (12.0m for 13-21 car fields, 14.5m for smaller grids)
-    const rowSpacing = totalGrid > 12 ? 12.0 : 14.5;
-    const stagger = totalGrid > 12 ? 5.5 : 6.5;
-    const distBehind = 12.0 + row * rowSpacing + (isRight ? stagger : 0);
+    const isStreet = !!(
+      trackDef?.hasHarbor ||
+      trackDef?.id === "macau" ||
+      trackDef?.id === "monaco"
+    );
+
+    const leadDist = 12.0;
+    const totalRows = Math.max(1, Math.floor((Math.max(1, totalGrid) - 1) / 2));
+    let rowSpacing;
+    let stagger;
+
+    if (isStreet) {
+      // Narrow street circuits (Monaco / Macau): keep authentic compact grid spacing
+      rowSpacing = totalGrid > 12 ? 10.5 : 13.0;
+      stagger = rowSpacing * 0.44;
+    } else {
+      // Measure usable straight behind start/finish line so even 20 AI stay clear of the final corner
+      const L = spline.totalLength;
+      let safeBackDist = 140;
+      for (let d = 20; d <= 320; d += 5) {
+        const sCheck = spline.sampleAtS((L - d + L) % L);
+        if (Math.abs(sCheck.curvature) > 0.0165) {
+          safeBackDist = d;
+          break;
+        }
+        safeBackDist = d;
+      }
+      const maxGridDist = Math.max(92, safeBackDist - 16);
+      // Spacious 1.4x-1.7x grid spacing on wide permanent circuits when straight permits
+      const idealRowSpacing = totalGrid <= 6 ? 21.5 : totalGrid <= 11 ? 20.0 : 18.0;
+      const maxFitRowSpacing = (maxGridDist - leadDist) / (totalRows + 0.48);
+      rowSpacing = Math.max(11.8, Math.min(idealRowSpacing, maxFitRowSpacing));
+      stagger = rowSpacing * 0.46;
+    }
+
+    const distBehind = leadDist + row * rowSpacing + (isRight ? stagger : 0);
     const s = (spline.totalLength - distBehind + spline.totalLength) % spline.totalLength;
     const sample = spline.sampleAtS(s);
     const roadW = sample.w || 14;
-    const latSep = Math.min(3.45, Math.max(2.45, roadW * 0.24));
+    // Slightly wider staggered lateral offset on wide permanent tracks for cleaner T1 launches
+    const latSep = isStreet
+      ? Math.min(3.2, Math.max(2.35, roadW * 0.24))
+      : Math.min(4.25, Math.max(3.0, roadW * 0.28));
     const lat = side * latSep;
     this.pos = Vec3.add(sample.pos, Vec3.scale(sample.right, lat));
     this.pos[1] = getRoadSurfaceY(sample, lat, trackDef) + 0.015;

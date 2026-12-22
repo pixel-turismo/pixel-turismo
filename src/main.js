@@ -25,7 +25,7 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=32";
+} from "./physics.js?v=33";
 import { RetroAudio } from "./audio.js?v=27";
 import { DualSenseController } from "./dualsense.js?v=25";
 import { IdleGuard } from "./idleGuard.js";
