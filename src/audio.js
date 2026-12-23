@@ -242,6 +242,83 @@ export function getEngineAudioProfile(carDef) {
         drive: 9,
         turboWhistle: false,
       };
+    case "v10_highrev":
+      // Lexus LFA (9,000 RPM Yamaha V10) & Porsche Carrera GT (8,400 RPM Le Mans V10) — Angelic high-rev V10 wail
+      return {
+        key: "v10_highrev",
+        rpmMult: 2.34,
+        minFreq: 72,
+        maxFreq: 420,
+        h2: 2.0,
+        h3: 2.5,
+        h4: 3.0,
+        gSub: 0.22,
+        g1: 0.58,
+        g2: 0.42,
+        g3: 0.32,
+        g4: 0.18,
+        cutMin: 400,
+        cutMax: 5400,
+        filterQ: 1.9,
+        formantFreq: 1760,
+        formantGain: 5.6,
+        formantQ: 2.3,
+        bassGain: 2.2,
+        drive: 12,
+        turboWhistle: false,
+      };
+    case "i6_na":
+      // Nissan Fairlady Z (S30 / 240Z) — Classic L24 carbureted straight-six mechanical rasp
+      return {
+        key: "i6_na",
+        rpmMult: 1.46,
+        minFreq: 52,
+        maxFreq: 215,
+        h2: 1.5,
+        h3: 2.0,
+        h4: 3.0,
+        gSub: 0.42,
+        g1: 0.56,
+        g2: 0.36,
+        g3: 0.20,
+        g4: 0.08,
+        cutMin: 270,
+        cutMax: 2150,
+        filterQ: 1.4,
+        formantFreq: 880,
+        formantGain: 3.4,
+        formantQ: 1.7,
+        bassGain: 4.5,
+        drive: 10,
+        turboWhistle: false,
+      };
+    case "i5_turbo":
+      // Audi Sport quattro (B2) — Signature Group B 5-cylinder uneven harmonic warble + turbo boost
+      return {
+        key: "i5_turbo",
+        rpmMult: 1.38,
+        minFreq: 48,
+        maxFreq: 205,
+        h2: 1.25,
+        h3: 2.5,
+        h4: 3.0,
+        gSub: 0.46,
+        g1: 0.56,
+        g2: 0.38,
+        g3: 0.24,
+        g4: 0.09,
+        cutMin: 265,
+        cutMax: 2100,
+        filterQ: 1.45,
+        formantFreq: 760,
+        formantGain: 3.6,
+        formantQ: 1.8,
+        bassGain: 5.0,
+        drive: 10,
+        turboWhistle: true,
+        turboMaxFreq: 1780,
+        turboGainScale: 0.15,
+      };
     case "v10_na":
     case "v8_na":
       // Dodge Viper GTS V10, Ford GT40 V8 — Deep muscular thunder
@@ -296,8 +373,8 @@ export function getEngineAudioProfile(carDef) {
         turboGainScale: 0.13,
       };
     case "i4_na": {
-      // AE86, MX-5, BMW M3 E30, Honda Civic EK9 (VTEC 8,900 RPM)
-      const isVtec = id === "honda_civic_ek9";
+      // AE86, MX-5, BMW M3 E30, Honda Civic EK9 & Honda S2000 AP1 (VTEC 9,000 RPM)
+      const isVtec = id === "honda_civic_ek9" || id === "honda_s2000_ap1";
       return {
         key: isVtec ? "i4_vtec" : "i4_na",
         rpmMult: isVtec ? 1.48 : 1.28,

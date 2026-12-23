@@ -1,6 +1,6 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js";
 import { MeshBuilder, RetroRenderer } from "./renderer.js?v=24";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=27";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=28";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,
@@ -16,8 +16,8 @@ import {
   isF1Car,
   normalizeCarUpgrades,
   pickRandomDrivers,
-} from "./cars.js?v=25";
-import { CAR_STORIES } from "./carStories.js?v=1";
+} from "./cars.js?v=26";
+import { CAR_STORIES } from "./carStories.js?v=2";
 import {
   CarEntity,
   computeAIInput,
@@ -26,7 +26,7 @@ import {
   resolveCarCollisions,
   stepCarPhysics,
 } from "./physics.js?v=34";
-import { RetroAudio } from "./audio.js?v=27";
+import { RetroAudio } from "./audio.js?v=28";
 import { DualSenseController } from "./dualsense.js?v=25";
 import { IdleGuard } from "./idleGuard.js";
 import {
@@ -774,7 +774,7 @@ class PixelTurismoApp {
     if (mode !== "auto") return mode;
     const tid = trackIdOverride || this.trackDef?.id || TRACK_DEFS[this.selectedTrackIdx]?.id || "monza";
     if (this.raceMode === "SENNA_DUEL" || tid === "macau") return "race_senna";
-    if (tid === "monaco" || tid === "suzuka") return "race_jfusion";
+    if (tid === "monaco" || tid === "suzuka" || tid === "yas_marina") return "race_jfusion";
     return "race_eurorock";
   }
 
@@ -2106,7 +2106,7 @@ class PixelTurismoApp {
     if (garageTitleEl) {
       garageTitleEl.textContent = isRaceSelect
         ? "SELECT CAR // 選擇出賽車輛"
-        : "GARAGE & DEALERSHIP // 30 輛傳奇車庫";
+        : "GARAGE & DEALERSHIP // 40 輛傳奇車庫";
     }
     const storySubBtn = document.getElementById("btn-garage-story-sub");
     if (storySubBtn) {

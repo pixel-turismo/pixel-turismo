@@ -1,7 +1,7 @@
 {
   "name": "Pixel Turismo",
   "short_name": "Pixel Turismo",
-  "description": "Retro 3D PS1-style racing simulator featuring 6 real F1 & street circuits and 30 iconic cars.",
+  "description": "Retro 3D PS1-style racing simulator featuring 7 real F1 & street circuits (including Abu Dhabi Yas Marina & Macau Guia) and 40 iconic cars.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1644,6 +1644,234 @@ export const TRACK_DEFS = [
       { x: 359.66, y: 1.8, z: 180.52, w: 14.0 },
     ],
   },
+  {
+    id: "yas_marina",
+    unlockLicense: null,
+    unlockLabel: "預設開放",
+    name: "YAS MARINA CIRCUIT",
+    zhName: "阿布扎比 亞斯碼頭賽道",
+    country: "UAE",
+    realLength: "5.281 km",
+    corners: 16,
+    difficulty: "★★★★☆",
+    description: "中東黃昏入夜收官戰！2021 高速化佈局：北端大髮夾彎、1.2 公里長直道、傾斜 Marsa 大弧彎，並穿越發光紫藍網殼天幕 W 酒店與豪華遊艇碼頭。",
+    kerbTile: [2, 0],
+    barrierTile: [1, 1],
+    barrierOffset: 4.8,
+    theme: {
+      skyTop: [0.06, 0.09, 0.23],
+      skyHorizon: [0.54, 0.27, 0.40],
+      groundColor: [0.16, 0.14, 0.20],
+      fogColor: [0.24, 0.18, 0.32],
+      fogStart: 300,
+      fogEnd: 940,
+      sunDir: [-0.52, 0.66, 0.54],
+      grassTint: [0.46, 0.68, 0.48],
+      treeStyle: "yas_palm",
+    },
+    marinaLower: [
+      { x: 40.0, z: 368.0 },
+      { x: 96.0, z: 344.0 },
+      { x: 98.0, z: 236.0 },
+      { x: 224.0, z: 236.0 },
+      { x: 228.0, z: 424.0 },
+      { x: 92.0, z: 430.0 },
+      { x: 44.0, z: 408.0 },
+    ],
+    marinaUpper: [
+      { x: -96.0, z: 272.0 },
+      { x: 24.0, z: 268.0 },
+      { x: 26.0, z: 302.0 },
+      { x: -22.0, z: 322.0 },
+      { x: -96.0, z: 308.0 },
+    ],
+    points: [
+      { x: -22.67, y: 0.6, z: 88.15, w: 15.2 },
+      { x: -3.16, y: 0.6, z: 85.83, w: 15.2 },
+      { x: 16.35, y: 0.6, z: 83.44, w: 15.2 },
+      { x: 35.85, y: 0.6, z: 80.92, w: 15.2 },
+      { x: 55.34, y: 0.6, z: 78.4, w: 15.2 },
+      { x: 74.83, y: 0.6, z: 75.86, w: 15.2 },
+      { x: 94.32, y: 0.6, z: 73.3, w: 15.2 },
+      { x: 113.78, y: 0.6, z: 70.6, w: 15.2 },
+      { x: 132.84, y: 0.6, z: 66.96, w: 15.2 },
+      { x: 149.37, y: 0.6, z: 59.72, w: 15.2 },
+      { x: 158.84, y: 0.71, z: 46.22, w: 15.2 },
+      { x: 159.9, y: 0.93, z: 28.26, w: 15.2 },
+      { x: 157.48, y: 1.2, z: 8.97, w: 15.2 },
+      { x: 154.66, y: 1.5, z: -10.48, w: 15.2 },
+      { x: 151.91, y: 1.83, z: -29.95, w: 15.2 },
+      { x: 149.21, y: 2.16, z: -49.41, w: 15.2 },
+      { x: 145.95, y: 2.49, z: -68.7, w: 15.2 },
+      { x: 140.16, y: 2.81, z: -86.89, w: 15.2 },
+      { x: 129.31, y: 3.11, z: -101.77, w: 15.2, bank: -0.32 },
+      { x: 113.49, y: 3.39, z: -111.9, w: 15.2, bank: -0.89 },
+      { x: 95.47, y: 3.63, z: -119.33, w: 15.2, bank: -1.36 },
+      { x: 77.13, y: 3.84, z: -126.32, w: 15.2, bank: -1.68 },
+      { x: 59.42, y: 4.0, z: -134.47, w: 15.2, bank: -1.8 },
+      { x: 43.35, y: 4.11, z: -145.29, w: 15.2, bank: -1.71 },
+      { x: 29.83, y: 4.18, z: -159.01, w: 15.2, bank: -1.43 },
+      { x: 19.89, y: 4.2, z: -175.42, w: 15.2, bank: -0.98 },
+      { x: 14.13, y: 4.17, z: -193.69, w: 15.2, bank: -0.41 },
+      { x: 13.14, y: 4.08, z: -212.82, w: 15.2 },
+      { x: 16.3, y: 3.95, z: -231.95, w: 15.2 },
+      { x: 21.53, y: 3.77, z: -250.85, w: 15.2 },
+      { x: 26.97, y: 3.56, z: -269.72, w: 15.2 },
+      { x: 31.52, y: 3.3, z: -288.81, w: 15.2 },
+      { x: 34.78, y: 3.02, z: -308.15, w: 15.2 },
+      { x: 36.59, y: 2.71, z: -327.67, w: 15.2 },
+      { x: 36.62, y: 2.38, z: -347.24, w: 15.2 },
+      { x: 34.86, y: 2.05, z: -366.76, w: 15.2 },
+      { x: 32.24, y: 1.72, z: -386.23, w: 15.2 },
+      { x: 29.47, y: 1.4, z: -405.69, w: 15.2 },
+      { x: 26.71, y: 1.11, z: -425.15, w: 15.2 },
+      { x: 23.97, y: 0.85, z: -444.61, w: 15.2 },
+      { x: 21.42, y: 0.65, z: -464.1, w: 15.2 },
+      { x: 19.29, y: 0.6, z: -483.63, w: 15.8 },
+      { x: 17.53, y: 0.6, z: -503.21, w: 15.8 },
+      { x: 15.88, y: 0.6, z: -522.79, w: 15.8, bank: 0.36 },
+      { x: 13.98, y: 0.6, z: -542.35, w: 15.8, bank: 1.45 },
+      { x: 10.87, y: 0.6, z: -561.22, w: 15.8, bank: 2.24 },
+      { x: 4.11, y: 0.6, z: -575.37, w: 15.8, bank: 2.59 },
+      { x: -6.97, y: 0.6, z: -576.92, w: 15.8, bank: 2.43 },
+      { x: -16.93, y: 0.6, z: -565.07, w: 15.8, bank: 1.78 },
+      { x: -24.49, y: 0.6, z: -547.56, w: 15.8, bank: 0.78 },
+      { x: -31.25, y: 0.6, z: -529.12, w: 15.8 },
+      { x: -37.93, y: 0.6, z: -510.64, w: 15.8 },
+      { x: -44.62, y: 0.6, z: -492.15, w: 15.2 },
+      { x: -51.3, y: 0.6, z: -473.67, w: 15.2 },
+      { x: -57.98, y: 0.6, z: -455.18, w: 15.2 },
+      { x: -64.66, y: 0.6, z: -436.7, w: 15.2 },
+      { x: -71.34, y: 0.6, z: -418.21, w: 15.2 },
+      { x: -78.03, y: 0.6, z: -399.73, w: 15.2 },
+      { x: -84.71, y: 0.6, z: -381.24, w: 15.2 },
+      { x: -91.39, y: 0.6, z: -362.76, w: 15.2 },
+      { x: -98.07, y: 0.6, z: -344.27, w: 15.2 },
+      { x: -104.75, y: 0.6, z: -325.79, w: 15.2 },
+      { x: -111.44, y: 0.6, z: -307.3, w: 15.2 },
+      { x: -118.12, y: 0.6, z: -288.82, w: 15.2 },
+      { x: -124.8, y: 0.6, z: -270.33, w: 15.2 },
+      { x: -131.48, y: 0.6, z: -251.85, w: 15.2 },
+      { x: -138.16, y: 0.6, z: -233.36, w: 15.2 },
+      { x: -144.84, y: 0.6, z: -214.88, w: 15.2 },
+      { x: -151.53, y: 0.6, z: -196.39, w: 15.2 },
+      { x: -158.21, y: 0.6, z: -177.91, w: 15.2 },
+      { x: -164.89, y: 0.6, z: -159.42, w: 15.2 },
+      { x: -171.57, y: 0.6, z: -140.94, w: 15.2 },
+      { x: -178.25, y: 0.6, z: -122.45, w: 15.2 },
+      { x: -184.94, y: 0.6, z: -103.97, w: 15.2 },
+      { x: -191.62, y: 0.6, z: -85.48, w: 15.2 },
+      { x: -198.29, y: 0.6, z: -66.99, w: 15.2 },
+      { x: -204.82, y: 0.6, z: -48.46, w: 15.2 },
+      { x: -210.84, y: 0.6, z: -29.77, w: 15.2 },
+      { x: -216.13, y: 0.6, z: -10.86, w: 15.2 },
+      { x: -221.09, y: 0.6, z: 8.16, w: 15.2 },
+      { x: -226.06, y: 0.6, z: 27.18, w: 15.2 },
+      { x: -231.38, y: 0.6, z: 46.09, w: 15.2 },
+      { x: -237.42, y: 0.6, z: 64.78, w: 15.2 },
+      { x: -243.82, y: 0.6, z: 83.36, w: 15.2 },
+      { x: -250.28, y: 0.6, z: 101.92, w: 15.2 },
+      { x: -256.73, y: 0.6, z: 120.49, w: 15.2 },
+      { x: -263.18, y: 0.6, z: 139.06, w: 15.2 },
+      { x: -269.47, y: 0.6, z: 157.64, w: 15.2 },
+      { x: -273.94, y: 0.6, z: 175.76, w: 15.2 },
+      { x: -271.33, y: 0.6, z: 189.86, w: 15.2 },
+      { x: -257.94, y: 0.6, z: 195.27, w: 15.2 },
+      { x: -240.89, y: 0.6, z: 198.23, w: 15.2 },
+      { x: -227.56, y: 0.6, z: 207.38, w: 15.2 },
+      { x: -219.48, y: 0.6, z: 223.38, w: 15.2 },
+      { x: -212.91, y: 0.6, z: 241.67, w: 15.2 },
+      { x: -205.6, y: 0.6, z: 259.89, w: 15.2 },
+      { x: -197.15, y: 0.6, z: 277.59, w: 15.2 },
+      { x: -187.46, y: 0.6, z: 294.64, w: 15.2 },
+      { x: -176.56, y: 0.6, z: 310.95, w: 15.2 },
+      { x: -164.67, y: 0.6, z: 326.57, w: 15.2 },
+      { x: -152.02, y: 0.6, z: 341.59, w: 15.2 },
+      { x: -138.76, y: 0.6, z: 356.08, w: 15.2 },
+      { x: -124.99, y: 0.6, z: 370.09, w: 15.2 },
+      { x: -110.79, y: 0.6, z: 383.67, w: 15.2 },
+      { x: -96.23, y: 0.6, z: 396.86, w: 15.2 },
+      { x: -81.34, y: 0.6, z: 409.69, w: 15.2 },
+      { x: -66.14, y: 0.6, z: 422.15, w: 15.2 },
+      { x: -50.71, y: 0.6, z: 434.32, w: 15.2 },
+      { x: -35.15, y: 0.6, z: 446.32, w: 15.2 },
+      { x: -19.47, y: 0.6, z: 458.17, w: 15.2 },
+      { x: -3.63, y: 0.6, z: 469.8, w: 15.2 },
+      { x: 12.36, y: 0.6, z: 481.23, w: 15.2 },
+      { x: 28.46, y: 0.6, z: 492.51, w: 15.2 },
+      { x: 44.62, y: 0.6, z: 503.69, w: 15.2 },
+      { x: 60.84, y: 0.6, z: 514.79, w: 15.2 },
+      { x: 77.17, y: 0.71, z: 525.73, w: 15.2 },
+      { x: 93.79, y: 0.87, z: 536.19, w: 15.8 },
+      { x: 110.92, y: 1.04, z: 545.78, w: 15.8, bank: 1.13 },
+      { x: 128.45, y: 1.21, z: 554.64, w: 15.8, bank: 1.94 },
+      { x: 146.25, y: 1.37, z: 562.98, w: 15.8, bank: 2.64 },
+      { x: 164.24, y: 1.51, z: 570.88, w: 15.8, bank: 3.25 },
+      { x: 182.51, y: 1.64, z: 578.0, w: 15.8, bank: 3.75 },
+      { x: 201.27, y: 1.75, z: 583.21, w: 15.8, bank: 4.14 },
+      { x: 220.41, y: 1.83, z: 584.89, w: 15.8, bank: 4.41 },
+      { x: 238.96, y: 1.88, z: 581.45, w: 15.8, bank: 4.57 },
+      { x: 255.12, y: 1.9, z: 572.11, w: 15.8, bank: 4.6 },
+      { x: 267.25, y: 1.89, z: 557.73, w: 15.8, bank: 4.5 },
+      { x: 274.59, y: 1.84, z: 540.22, w: 15.8, bank: 4.29 },
+      { x: 276.72, y: 1.77, z: 521.34, w: 15.8, bank: 3.96 },
+      { x: 273.42, y: 1.67, z: 502.68, w: 15.8, bank: 3.51 },
+      { x: 264.77, y: 1.55, z: 485.89, w: 15.8, bank: 2.96 },
+      { x: 251.38, y: 1.4, z: 472.58, w: 15.8, bank: 2.31 },
+      { x: 234.54, y: 1.25, z: 463.76, w: 15.8, bank: 1.55 },
+      { x: 215.82, y: 1.08, z: 459.32, w: 15.8, bank: 0.67 },
+      { x: 196.41, y: 0.91, z: 458.44, w: 15.8 },
+      { x: 176.88, y: 0.75, z: 459.8, w: 15.2 },
+      { x: 157.35, y: 0.61, z: 461.97, w: 15.2 },
+      { x: 137.83, y: 0.6, z: 464.23, w: 15.2 },
+      { x: 118.29, y: 0.6, z: 466.37, w: 15.2 },
+      { x: 98.81, y: 0.6, z: 467.58, w: 15.2 },
+      { x: 79.86, y: 0.6, z: 465.53, w: 15.2 },
+      { x: 62.21, y: 0.6, z: 458.4, w: 15.2 },
+      { x: 45.52, y: 0.6, z: 448.32, w: 14.4 },
+      { x: 29.26, y: 0.6, z: 437.37, w: 14.4 },
+      { x: 14.34, y: 0.6, z: 425.28, w: 14.4 },
+      { x: 3.56, y: 0.6, z: 410.28, w: 14.4 },
+      { x: -1.86, y: 0.6, z: 392.19, w: 14.4 },
+      { x: -4.47, y: 0.6, z: 373.04, w: 14.4 },
+      { x: -3.47, y: 0.6, z: 355.33, w: 14.4 },
+      { x: 5.54, y: 0.6, z: 342.8, w: 14.4 },
+      { x: 22.0, y: 0.6, z: 336.98, w: 14.4 },
+      { x: 40.64, y: 0.6, z: 333.18, w: 14.4 },
+      { x: 56.28, y: 0.6, z: 325.69, w: 14.4 },
+      { x: 64.41, y: 0.6, z: 311.15, w: 14.4 },
+      { x: 66.59, y: 0.6, z: 292.52, w: 14.4 },
+      { x: 66.54, y: 0.6, z: 273.09, w: 14.4 },
+      { x: 63.64, y: 0.6, z: 254.99, w: 14.4 },
+      { x: 53.69, y: 0.6, z: 241.79, w: 14.4 },
+      { x: 37.0, y: 0.6, z: 235.53, w: 14.4 },
+      { x: 17.86, y: 0.6, z: 233.36, w: 14.4 },
+      { x: -1.6, y: 0.6, z: 233.98, w: 14.4 },
+      { x: -21.08, y: 0.6, z: 236.18, w: 14.4 },
+      { x: -40.55, y: 0.6, z: 238.79, w: 14.4 },
+      { x: -60.03, y: 0.6, z: 241.45, w: 14.4 },
+      { x: -79.5, y: 0.6, z: 244.11, w: 14.4 },
+      { x: -98.98, y: 0.6, z: 246.73, w: 14.4 },
+      { x: -118.3, y: 0.6, z: 248.54, w: 14.4 },
+      { x: -136.3, y: 0.6, z: 246.41, w: 14.4 },
+      { x: -150.71, y: 0.6, z: 236.55, w: 14.4 },
+      { x: -161.59, y: 0.6, z: 221.13, w: 14.4 },
+      { x: -171.22, y: 0.6, z: 204.08, w: 14.4 },
+      { x: -180.69, y: 0.6, z: 186.86, w: 14.4 },
+      { x: -189.74, y: 0.6, z: 169.48, w: 14.4 },
+      { x: -196.77, y: 0.6, z: 151.49, w: 15.2 },
+      { x: -198.8, y: 0.6, z: 133.23, w: 15.2 },
+      { x: -192.7, y: 0.6, z: 117.91, w: 15.2 },
+      { x: -178.6, y: 0.6, z: 108.38, w: 15.2 },
+      { x: -159.11, y: 0.6, z: 105.89, w: 15.2 },
+      { x: -139.61, y: 0.6, z: 103.4, w: 15.2 },
+      { x: -120.11, y: 0.6, z: 100.91, w: 15.2 },
+      { x: -100.62, y: 0.6, z: 98.42, w: 15.2 },
+      { x: -81.12, y: 0.6, z: 95.93, w: 15.2 },
+      { x: -61.62, y: 0.6, z: 93.44, w: 15.2 },
+      { x: -42.12, y: 0.6, z: 90.94, w: 15.2 },
+    ],
+  },
 ];
 
 function addSolidBarrierSegment(mb, p0, p1, right0, right1, up0, up1, outwardSign, height, thickness, col, tile) {
@@ -1735,8 +1963,16 @@ export function buildTrackInstance(gl, trackDef) {
     return inside;
   };
 
-  // True water mask: ONLY Port Hercule bay (Monaco) and Reservoir + Outer Harbour seafront (Macau) are water!
-  // Inside both street-circuit loops (except Macau's Reservoir basin), terrain is 100% solid land!
+  // Satellite-aligned Yas Canal west bank X(z) for Abu Dhabi Yas Marina
+  const yasCanalWestX = (z) => {
+    if (z < -120) return 204.0 + (z - (-120.0)) * 0.08;
+    if (z < 230) return 204.0 + ((z - (-120.0)) / 350.0) * 20.0;
+    if (z < 395) return 224.0;
+    if (z < 525) return 224.0 + ((z - 395.0) / 130.0) * 108.0;
+    return 332.0 + (z - 525.0) * 0.08;
+  };
+
+  // True water mask: ONLY Port Hercule bay (Monaco), Reservoir + Outer Harbour (Macau), and Yas Marina basins + Yas Canal + NW Gulf (Abu Dhabi) are water!
   const isWaterAt = (x, z) => {
     if (trackDef.id === "monaco") {
       return x > -182 && z > -18 && !isInsideLoopXZ(x, z);
@@ -1744,6 +1980,14 @@ export function buildTrackInstance(gl, trackDef) {
     if (trackDef.id === "macau") {
       if (isInPoly(x, z, trackDef.reservoir)) return true;
       return z > 195 && !isInsideLoopXZ(x, z);
+    }
+    if (trackDef.id === "yas_marina") {
+      if (isInPoly(x, z, trackDef.marinaLower)) return true;
+      if (isInPoly(x, z, trackDef.marinaUpper)) return true;
+      const cwx = yasCanalWestX(z);
+      if (x >= cwx && x <= cwx + 128.0) return true;
+      if (z < -155 && x < -215 - (z + 155) * 0.28) return true;
+      return false;
     }
     return false;
   };
@@ -1795,6 +2039,10 @@ export function buildTrackInstance(gl, trackDef) {
       baseOuterY += Math.min(28, Math.max(0, (-z - 55) * 0.12 + Math.max(0, -x - 210) * 0.08));
     } else if (trackDef.id === "macau" && z < -40 && x < 240) {
       baseOuterY += Math.min(24, Math.max(0, (-z - 40) * 0.08 + 6.5));
+    } else if (trackDef.id === "yas_marina" && x > yasCanalWestX(z) + 128.0) {
+      // Rolling Arabian desert sand dunes across the eastern Yas Canal
+      const dxDune = x - (yasCanalWestX(z) + 128.0);
+      baseOuterY = groundY + 1.4 + Math.min(11.0, dxDune * 0.045) + Math.sin(x * 0.022 + z * 0.016) * 2.4;
     }
     let y = smoothRoadY * (1.0 - farBlend * 0.72) + baseOuterY * (farBlend * 0.72) - 0.50;
     if (minNearbyEdgeY < Infinity) {
@@ -1866,7 +2114,7 @@ export function buildTrackInstance(gl, trackDef) {
         const pAB = [xA, cellIsWater ? groundY : hGrid[iAB], zB];
         const n1 = Vec3.norm(Vec3.cross(Vec3.sub(pBA, pAA), Vec3.sub(pBB, pAA)));
         const n2 = Vec3.norm(Vec3.cross(Vec3.sub(pBB, pAA), Vec3.sub(pAB, pAA)));
-        const tile = cellIsWater ? [0, 2] : landTile;
+        let cellTile = cellIsWater ? [0, 2] : landTile;
         let tint = waterTint;
         if (!cellIsWater) {
           if (trackDef.id === "spa") {
@@ -1890,7 +2138,30 @@ export function buildTrackInstance(gl, trackDef) {
             const stripe = ((gx + gz) & 1) === 0 ? 1.04 : 0.96;
             if (isInsideLoopXZ(xA, zA)) {
               tint = [0.58 * stripe, 0.78 * stripe, 0.50 * stripe];
+            } else if (trackDef.id === "yas_marina") {
+            // Satellite-matched Yas Island: Eastern Arabian Desert Island sand across canal, lush Yas Links / Abu Dhabi Hill / Marsa turf, & sandstone plazas
+            const stripe = ((gx + gz) & 1) === 0 ? 1.05 : 0.95;
+            if (xA > yasCanalWestX(zA) + 128.0) {
+              cellTile = [0, 3];
+              tint = ((gx + gz) & 1) === 0 ? [0.84, 0.70, 0.50] : [0.78, 0.64, 0.45];
+            } else if (
+              (xA > -78 && xA < 56 && zA > -315 && zA < -95) ||
+              (xA > 125 && xA < 248 && zA > 482 && zA < 556) ||
+              (xA < -120 && zA < -55)
+            ) {
+              tint = [0.34 * stripe, 0.68 * stripe, 0.40 * stripe];
             } else {
+              cellTile = [0, 3];
+              const pat = ((gx * 5 + gz * 9) & 3);
+              const yasSandTints = [
+                [0.64, 0.57, 0.48],
+                [0.58, 0.52, 0.44],
+                [0.52, 0.58, 0.46],
+                [0.68, 0.60, 0.50],
+              ];
+              tint = yasSandTints[pat];
+            }
+          } else {
               const fx = Math.floor((xA + 900) / 130);
               const fz = Math.floor((zA + 900) / 130);
               const pat = ((fx * 5 + fz * 11) & 5);
@@ -1910,7 +2181,30 @@ export function buildTrackInstance(gl, trackDef) {
             if (zA < 105 && xA > -260 && xA < 420) {
               // Golf Club Milano manicured fairways & greens
               tint = [0.54 * stripe, 0.78 * stripe, 0.44 * stripe];
+            } else if (trackDef.id === "yas_marina") {
+            // Satellite-matched Yas Island: Eastern Arabian Desert Island sand across canal, lush Yas Links / Abu Dhabi Hill / Marsa turf, & sandstone plazas
+            const stripe = ((gx + gz) & 1) === 0 ? 1.05 : 0.95;
+            if (xA > yasCanalWestX(zA) + 128.0) {
+              cellTile = [0, 3];
+              tint = ((gx + gz) & 1) === 0 ? [0.84, 0.70, 0.50] : [0.78, 0.64, 0.45];
+            } else if (
+              (xA > -78 && xA < 56 && zA > -315 && zA < -95) ||
+              (xA > 125 && xA < 248 && zA > 482 && zA < 556) ||
+              (xA < -120 && zA < -55)
+            ) {
+              tint = [0.34 * stripe, 0.68 * stripe, 0.40 * stripe];
             } else {
+              cellTile = [0, 3];
+              const pat = ((gx * 5 + gz * 9) & 3);
+              const yasSandTints = [
+                [0.64, 0.57, 0.48],
+                [0.58, 0.52, 0.44],
+                [0.52, 0.58, 0.46],
+                [0.68, 0.60, 0.50],
+              ];
+              tint = yasSandTints[pat];
+            }
+          } else {
               const fx = Math.floor((xA + 900) / 110);
               const fz = Math.floor((zA + 900) / 110);
               const pat = ((fx * 7 + fz * 11) & 5);
@@ -1929,7 +2223,30 @@ export function buildTrackInstance(gl, trackDef) {
             const stripe = ((gx + gz) & 1) === 0 ? 1.04 : 0.96;
             if (isInsideLoopXZ(xA, zA)) {
               tint = [0.50 * stripe, 0.76 * stripe, 0.44 * stripe];
+            } else if (trackDef.id === "yas_marina") {
+            // Satellite-matched Yas Island: Eastern Arabian Desert Island sand across canal, lush Yas Links / Abu Dhabi Hill / Marsa turf, & sandstone plazas
+            const stripe = ((gx + gz) & 1) === 0 ? 1.05 : 0.95;
+            if (xA > yasCanalWestX(zA) + 128.0) {
+              cellTile = [0, 3];
+              tint = ((gx + gz) & 1) === 0 ? [0.84, 0.70, 0.50] : [0.78, 0.64, 0.45];
+            } else if (
+              (xA > -78 && xA < 56 && zA > -315 && zA < -95) ||
+              (xA > 125 && xA < 248 && zA > 482 && zA < 556) ||
+              (xA < -120 && zA < -55)
+            ) {
+              tint = [0.34 * stripe, 0.68 * stripe, 0.40 * stripe];
             } else {
+              cellTile = [0, 3];
+              const pat = ((gx * 5 + gz * 9) & 3);
+              const yasSandTints = [
+                [0.64, 0.57, 0.48],
+                [0.58, 0.52, 0.44],
+                [0.52, 0.58, 0.46],
+                [0.68, 0.60, 0.50],
+              ];
+              tint = yasSandTints[pat];
+            }
+          } else {
               const fx = Math.floor((xA + 900) / 115);
               const fz = Math.floor((zA + 900) / 115);
               const pat = ((fx * 9 + fz * 5) & 5);
@@ -1943,6 +2260,29 @@ export function buildTrackInstance(gl, trackDef) {
               ];
               tint = jpFields[pat];
             }
+          } else if (trackDef.id === "yas_marina") {
+            // Satellite-matched Yas Island: Eastern Arabian Desert Island sand across canal, lush Yas Links / Abu Dhabi Hill / Marsa turf, & sandstone plazas
+            const stripe = ((gx + gz) & 1) === 0 ? 1.05 : 0.95;
+            if (xA > yasCanalWestX(zA) + 128.0) {
+              cellTile = [0, 3];
+              tint = ((gx + gz) & 1) === 0 ? [0.84, 0.70, 0.50] : [0.78, 0.64, 0.45];
+            } else if (
+              (xA > -78 && xA < 56 && zA > -315 && zA < -95) ||
+              (xA > 125 && xA < 248 && zA > 482 && zA < 556) ||
+              (xA < -120 && zA < -55)
+            ) {
+              tint = [0.34 * stripe, 0.68 * stripe, 0.40 * stripe];
+            } else {
+              cellTile = [0, 3];
+              const pat = ((gx * 5 + gz * 9) & 3);
+              const yasSandTints = [
+                [0.64, 0.57, 0.48],
+                [0.58, 0.52, 0.44],
+                [0.52, 0.58, 0.46],
+                [0.68, 0.60, 0.50],
+              ];
+              tint = yasSandTints[pat];
+            }
           } else {
             tint = [
               landTint[0] * (0.94 + ((gx + gz) % 3) * 0.04),
@@ -1951,7 +2291,7 @@ export function buildTrackInstance(gl, trackDef) {
             ];
           }
         }
-        const [u0, v0, u1, v1] = MeshBuilder.tileUV(tile[0], tile[1]);
+        const [u0, v0, u1, v1] = MeshBuilder.tileUV(cellTile[0], cellTile[1]);
         mb.addTri(pAA, pBA, pBB, n1[1] < 0 ? Vec3.scale(n1, -1) : n1, tint, tint, tint, [u0, v0], [u1, v0], [u1, v1]);
         mb.addTri(pAA, pBB, pAB, n2[1] < 0 ? Vec3.scale(n2, -1) : n2, tint, tint, tint, [u0, v0], [u1, v1], [u0, v1]);
       }
@@ -1996,14 +2336,16 @@ export function buildTrackInstance(gl, trackDef) {
     const hx = cx + Math.cos(a) * outerDist * distScale;
     const hz = cz + Math.sin(a) * outerDist * distScale;
     if (!isClearOfTrack([hx, 0, hz], 220)) continue;
-    // Keep Monaco & Macau seaward ocean horizons completely open water!
+    // Keep Monaco, Macau & NW Yas Marina seaward ocean horizons completely open water!
     if (trackDef.id === "monaco" && hx > -80 && hz > -10) continue;
     if (trackDef.id === "macau" && hz > 140) continue;
+    if (trackDef.id === "yas_marina" && isWaterAt(hx, hz)) continue;
     const baseY = getTerrainY(hx, hz) - 3.5;
     const hh =
       trackDef.id === "monaco" ? 28 + (h % 4) * 9
       : trackDef.id === "macau" ? 22 + (h % 4) * 7
       : trackDef.id === "spa" ? 22 + (h % 3) * 7
+      : trackDef.id === "yas_marina" ? 12 + (h % 4) * 4.5
       : trackDef.id === "silverstone" ? 10 + (h % 3) * 3
       : 14 + (h % 3) * 5;
     const hw = 68 + (h % 3) * 18;
@@ -2012,6 +2354,8 @@ export function buildTrackInstance(gl, trackDef) {
         ? [0.46 - (h % 3) * 0.04, 0.56 - (h % 3) * 0.03, 0.42]
         : trackDef.id === "macau"
         ? [0.30, 0.48 - (h % 3) * 0.03, 0.32]
+        : trackDef.id === "yas_marina"
+        ? [0.56 - (h % 3) * 0.04, 0.43 - (h % 3) * 0.03, 0.34]
         : [grassColor[0] * 0.52, grassColor[1] * 0.64, grassColor[2] * 0.52];
     const peakCol = [col[0] * 1.12, col[1] * 1.12, col[2] * 1.08];
     mb.addPrism(
@@ -2129,6 +2473,17 @@ export function buildTrackInstance(gl, trackDef) {
   // Helper: multi-tier organic low-poly tree (NEVER a single green cube!) grounded strictly on land terrain
   const addCircuitTree = (pos, seed, forceStyle = null) => {
     if (isWaterAt(pos[0], pos[2])) return;
+    if (
+      trackDef.id === "yas_marina" &&
+      (isWaterAt(pos[0] + 5.0, pos[2]) ||
+        isWaterAt(pos[0] - 5.0, pos[2]) ||
+        isWaterAt(pos[0], pos[2] + 5.0) ||
+        isWaterAt(pos[0], pos[2] - 5.0) ||
+        isWaterAt(pos[0] + 4.0, pos[2] + 4.0) ||
+        isWaterAt(pos[0] - 4.0, pos[2] - 4.0))
+    ) {
+      return;
+    }
     const ty = getTerrainY(pos[0], pos[2]) - 0.55;
     const style = forceStyle || trackDef.theme.treeStyle;
     const jitter = ((seed * 17) % 10) * 0.018 - 0.08;
@@ -2136,7 +2491,56 @@ export function buildTrackInstance(gl, trackDef) {
     const ox = ((seed % 5) - 2) * 0.22;
     const oz = (((seed * 3) % 5) - 2) * 0.22;
 
-    if (style === "ardennes_pine" || (style === "mixed" && seed % 2 === 0)) {
+    if (style === "yas_palm") {
+      // Arabian Date Palm Tree: slender segmented palm trunk + radiating multi-frond emerald palm crown!
+      const trunkH = (7.2 + (seed % 4) * 1.1) * scaleH;
+      const leanX = ox * 0.45;
+      const leanZ = oz * 0.45;
+      mb.addPrism(
+        pos[0],
+        ty,
+        ty + trunkH * 0.52,
+        -0.42,
+        pos[2] - 0.42,
+        0.42,
+        pos[2] + 0.42,
+        -0.30 + leanX * 0.5,
+        pos[2] - 0.30 + leanZ * 0.5,
+        0.30 + leanX * 0.5,
+        pos[2] + 0.30 + leanZ * 0.5,
+        [0.44, 0.31, 0.20],
+        [0.48, 0.35, 0.23]
+      );
+      mb.addPrism(
+        pos[0],
+        ty + trunkH * 0.50,
+        ty + trunkH,
+        -0.30 + leanX * 0.5,
+        pos[2] - 0.30 + leanZ * 0.5,
+        0.30 + leanX * 0.5,
+        pos[2] + 0.30 + leanZ * 0.5,
+        -0.22 + leanX,
+        pos[2] - 0.22 + leanZ,
+        0.22 + leanX,
+        pos[2] + 0.22 + leanZ,
+        [0.48, 0.35, 0.23],
+        [0.52, 0.38, 0.25]
+      );
+      const cxP = pos[0] + leanX;
+      const czP = pos[2] + leanZ;
+      const cyP = ty + trunkH;
+      const g1 = Math.max(0.32, 0.50 + jitter * 0.7);
+      const frondCol = [0.16, g1, 0.22];
+      const frondTop = [0.22, g1 + 0.10, 0.26];
+      // 4 intersecting arched palm-frond star arms + central date-cluster crown
+      for (let f = 0; f < 4; f++) {
+        const fa = (f * Math.PI) / 4 + (seed % 3) * 0.2;
+        const rgt = [Math.cos(fa), 0, Math.sin(fa)];
+        const fwd = [-Math.sin(fa), 0, Math.cos(fa)];
+        mb.addOrientedBox([cxP, cyP + 0.18, czP], rgt, [0, 1, 0], fwd, 4.8 * scaleH, 0.36, 0.92, frondCol, [1, 2], frondTop);
+      }
+      mb.addPrism(cxP, cyP - 0.15, cyP + 1.15, -1.25, czP - 1.25, 1.25, czP + 1.25, -0.25, czP - 0.25, 0.25, czP + 0.25, frondCol, frondTop, [1, 2]);
+    } else if (style === "ardennes_pine" || (style === "mixed" && seed % 2 === 0)) {
       // 3-tier tapered conifer spruce / pine
       const h = (7.8 + (seed % 5) * 1.4) * scaleH;
       const w1 = 2.4 + (seed % 3) * 0.35;
@@ -2230,13 +2634,16 @@ export function buildTrackInstance(gl, trackDef) {
       g0L[1] -= 0.04; g0R[1] -= 0.04; g1L[1] -= 0.04; g1R[1] -= 0.04;
     }
 
-    const useGravelL = !trackDef.hasHarbor && !s0.bridge && !s0.tunnel && s0.curvature > 0.011;
-    const useGravelR = !trackDef.hasHarbor && !s0.bridge && !s0.tunnel && s0.curvature < -0.011;
+    const isYas = trackDef.id === "yas_marina";
+    const useGravelL = !trackDef.hasHarbor && !isYas && !s0.bridge && !s0.tunnel && s0.curvature > 0.011;
+    const useGravelR = !trackDef.hasHarbor && !isYas && !s0.bridge && !s0.tunnel && s0.curvature < -0.011;
     const suzukaTurf = trackDef.id === "suzuka" && sharp;
-    const tileL = useGravelL ? [0, 3] : [3, 0];
-    const colL = useGravelL ? [0.95, 0.90, 0.80] : suzukaTurf ? [0.35, 0.78, 0.42] : grassColor;
-    const tileR = useGravelR ? [0, 3] : [3, 0];
-    const colR = useGravelR ? [0.95, 0.90, 0.80] : suzukaTurf ? [0.35, 0.78, 0.42] : grassColor;
+    const yasBlueStripe = ((i >> 2) & 1) === 0 ? [0.10, 0.66, 0.90] : [0.08, 0.48, 0.76];
+    const yasApronCol = sharp ? yasBlueStripe : [0.12, 0.56, 0.80];
+    const tileL = isYas ? [2, 2] : useGravelL ? [0, 3] : [3, 0];
+    const colL = isYas ? yasApronCol : useGravelL ? [0.95, 0.90, 0.80] : suzukaTurf ? [0.35, 0.78, 0.42] : grassColor;
+    const tileR = isYas ? [2, 2] : useGravelR ? [0, 3] : [3, 0];
+    const colR = isYas ? yasApronCol : useGravelR ? [0.95, 0.90, 0.80] : suzukaTurf ? [0.35, 0.78, 0.42] : grassColor;
 
     mb.addQuad(g0L, k0L, k1L, g1L, colL, tileL, [0, 0, 1, 1], s0.up);
     mb.addQuad(k0R, g0R, g1R, k1R, colR, tileR, [0, 0, 1, 1], s0.up);
@@ -2392,8 +2799,8 @@ export function buildTrackInstance(gl, trackDef) {
       mb.addOrientedBox(Vec3.add(s0.pos, [0, 5.45, 0]), s0.right, s0.up, s0.tangent, 8.2, 0.95, 0.65, [0.08, 0.09, 0.12]);
     }
 
-    // Mid-circuit Sponsor Overpass Bridge (~54% of lap)
-    if (i === Math.floor(n * 0.54) && !s0.tunnel && !s0.bridge) {
+    // Mid-circuit Sponsor Overpass Bridge (~54% of lap; skipped on Yas Marina which features W Abu Dhabi Hotel overpass)
+    if (i === Math.floor(n * 0.54) && !s0.tunnel && !s0.bridge && trackDef.id !== "yas_marina") {
       const sl = Vec3.sub(s0.pos, Vec3.scale(s0.right, hw0 + 2.2));
       const sr = Vec3.add(s0.pos, Vec3.scale(s0.right, hw0 + 2.2));
       mb.addOrientedBox(Vec3.add(sl, [0, 3.2, 0]), s0.right, s0.up, s0.tangent, 1.0, 6.4, 1.2, [0.9, 0.9, 0.92]);
@@ -2515,6 +2922,29 @@ export function buildTrackInstance(gl, trackDef) {
             // Guia Hill green cliff plinth + subtropical pine/banyan tree
             mb.addOrientedBox([propPos[0], groundY - 0.6 + plinthH * 0.5, propPos[2]], s0.right, [0, 1, 0], s0.tangent, 8.5, plinthH, 8.5, [0.34, 0.46, 0.32], [3, 0]);
             addCircuitTree(propPos, i + (side > 0 ? 17 : 0));
+          } else if (trackDef.id === "yas_marina") {
+            // Satellite-matched Yas Island: Eastern Arabian Desert Island sand across canal, lush Yas Links / Abu Dhabi Hill / Marsa turf, & sandstone plazas
+            const stripe = ((gx + gz) & 1) === 0 ? 1.05 : 0.95;
+            if (xA > yasCanalWestX(zA) + 128.0) {
+              cellTile = [0, 3];
+              tint = ((gx + gz) & 1) === 0 ? [0.84, 0.70, 0.50] : [0.78, 0.64, 0.45];
+            } else if (
+              (xA > -78 && xA < 56 && zA > -315 && zA < -95) ||
+              (xA > 125 && xA < 248 && zA > 482 && zA < 556) ||
+              (xA < -120 && zA < -55)
+            ) {
+              tint = [0.34 * stripe, 0.68 * stripe, 0.40 * stripe];
+            } else {
+              cellTile = [0, 3];
+              const pat = ((gx * 5 + gz * 9) & 3);
+              const yasSandTints = [
+                [0.64, 0.57, 0.48],
+                [0.58, 0.52, 0.44],
+                [0.52, 0.58, 0.46],
+                [0.68, 0.60, 0.50],
+              ];
+              tint = yasSandTints[pat];
+            }
           } else {
             // Mix of Macau Golden Casino High-Rises & Portuguese Colonial yellow/white low-rises
             const isColonial = Math.floor(i / treeStep) % 4 === 1;
@@ -3553,6 +3983,340 @@ export function buildTrackInstance(gl, trackDef) {
       if (Math.abs(bx - (b.minX + b.maxX) * 0.55) < 20) {
         mb.addBox(bx, groundY + 26.0, bridgeZ, 3.2, 32.0, 6.2, [0.88, 0.90, 0.94]);
         unlitMb.addBox(bx, groundY + 42.5, bridgeZ, 1.4, 1.4, 1.4, [1.0, 0.24, 0.24]);
+      }
+    }
+  }
+
+  // (G) YAS MARINA (ABU DHABI): Twilight Floodlights, Dual Yacht Marina Basins (0 Trees in Water!), W Abu Dhabi Glowing Grid-Shell Hotel, Ferrari World & Desert Island!
+  if (trackDef.id === "yas_marina") {
+    // Strict water exclusion check (both marina basins + Yas Canal + NW Gulf + safety margin so ZERO trees/poles/buildings ever enter water!)
+    const isNearYasWater = (x, z, pad = 16.0) => {
+      if (isWaterAt(x, z)) return true;
+      for (const poly of [trackDef.marinaLower, trackDef.marinaUpper]) {
+        if (!Array.isArray(poly)) continue;
+        for (let k = 0; k < poly.length; k++) {
+          const a = poly[k];
+          const bPt = poly[(k + 1) % poly.length];
+          for (let s = 0; s < 4; s++) {
+            const px = a.x + ((bPt.x - a.x) * s) / 4;
+            const pz = a.z + ((bPt.z - a.z) * s) / 4;
+            if (Math.hypot(x - px, z - pz) < pad) return true;
+          }
+        }
+      }
+      const cwx = yasCanalWestX(z);
+      if (x >= cwx - pad && x <= cwx + 128.0 + pad) return true;
+      if (z < -155 + pad && x < -215 - (z + 155) * 0.28 + pad) return true;
+      return false;
+    };
+
+    // 1. Trackside Stadium Night-Race Floodlight Poles along the entire circuit (warm-white & ice-cyan glowing LED arrays!)
+    for (let fi = 10; fi < n - 10; fi += 24) {
+      // Skip directly underneath W Abu Dhabi Hotel canopy span (u ~ 0.785..0.825)
+      const uF = fi / n;
+      if (uF > 0.782 && uF < 0.828) continue;
+      const fs = samples[fi];
+      const side = ((fi / 24) | 0) % 2 === 0 ? 1 : -1;
+      const poleBase = Vec3.add(fs.pos, Vec3.scale(fs.right, side * (fs.w * 0.5 + barrierOffset + 3.2)));
+      if (isNearYasWater(poleBase[0], poleBase[2], 6.0) || !isClearOfTrack(poleBase, fs.w * 0.5 + barrierOffset + 1.4)) continue;
+      const py0 = getTerrainY(poleBase[0], poleBase[2]) - 0.6;
+      const mastTop = fs.pos[1] + 13.8;
+      const mastH = Math.max(8.0, mastTop - py0);
+      // Galvanized tapered steel floodlight column
+      mb.addBox(poleBase[0], py0 + mastH * 0.5, poleBase[2], 0.58, mastH, 0.58, [0.76, 0.80, 0.86]);
+      // Cantilevered upper arm leaning inward toward the circuit
+      const armPos = Vec3.add([poleBase[0], mastTop - 0.35, poleBase[2]], Vec3.scale(fs.right, -side * 2.1));
+      mb.addOrientedBox(armPos, fs.right, [0, 1, 0], fs.tangent, 4.4, 0.38, 0.45, [0.72, 0.76, 0.84]);
+      const headPos = Vec3.add([poleBase[0], mastTop - 0.55, poleBase[2]], Vec3.scale(fs.right, -side * 3.8));
+      mb.addOrientedBox(headPos, fs.right, [0, 1, 0], fs.tangent, 1.5, 0.45, 2.8, [0.20, 0.24, 0.30]);
+      unlitMb.addOrientedBox(Vec3.add(headPos, [0, -0.22, 0]), fs.right, [0, 1, 0], fs.tangent, 1.35, 0.24, 2.6, [1.0, 0.96, 0.86]);
+    }
+
+    // 2. Wide Signature "Yas Blue" & Navy Painted Outer Run-off Aprons outside heavy braking corners
+    [
+      { frac: 0.050, side: 1, w: 26, len: 52 },  // Turn 1
+      { frac: 0.250, side: 1, w: 30, len: 64 },  // Turn 5 North Hairpin
+      { frac: 0.488, side: 1, w: 26, len: 52 },  // Turn 6/7 West Chicane
+      { frac: 0.688, side: 1, w: 32, len: 78 },  // Turn 9 Sweeping Banked Marsa Corner
+      { frac: 0.952, side: 1, w: 24, len: 46 },  // Turn 16 onto Main Pit Straight
+    ].forEach(({ frac, side, w, len }) => {
+      const cs = samples[Math.floor(n * frac)];
+      const runPos = Vec3.add(cs.pos, Vec3.scale(cs.right, side * (cs.w * 0.5 + barrierOffset + w * 0.45)));
+      if (!isNearYasWater(runPos[0], runPos[2], 10.0) && isClearOfTrack(runPos, cs.w * 0.5 + barrierOffset + 2.0)) {
+        const ry = getTerrainY(runPos[0], runPos[2]) + 0.16;
+        mb.addOrientedBox([runPos[0], ry, runPos[2]], cs.right, [0, 1, 0], cs.tangent, w, 0.24, len, [0.10, 0.62, 0.86], [2, 2]);
+        const innerBand = Vec3.add(cs.pos, Vec3.scale(cs.right, side * (cs.w * 0.5 + barrierOffset + 4.8)));
+        mb.addOrientedBox([innerBand[0], ry + 0.04, innerBand[2]], cs.right, [0, 1, 0], cs.tangent, 8.6, 0.24, len * 0.92, [0.08, 0.34, 0.62], [2, 2]);
+      }
+    });
+
+    // 3. Clean Dual Yas Marina Yacht Basins (Lower & Upper) + Stone Quay Seawalls + Pontoons + 16 Luxury Superyachts!
+    const buildMarinaBasin = (poly) => {
+      if (!Array.isArray(poly) || poly.length < 3) return;
+      let mcx = 0, mcz = 0;
+      for (const p of poly) { mcx += p.x; mcz += p.z; }
+      mcx /= poly.length; mcz /= poly.length;
+      const waterY = groundY + 0.62;
+      const [u0, v0, u1, v1] = MeshBuilder.tileUV(0, 2);
+      for (let k = 0; k < poly.length; k++) {
+        const a = poly[k];
+        const bPt = poly[(k + 1) % poly.length];
+        const aPt = [a.x, waterY, a.z];
+        const bPt3 = [bPt.x, waterY, bPt.z];
+        mb.addTri([mcx, waterY, mcz], bPt3, aPt, [0, 1, 0], [0.10, 0.44, 0.74], [0.08, 0.38, 0.68], [0.08, 0.38, 0.68], [u0, v0], [u1, v0], [u1, v1]);
+        const midX = (a.x + bPt.x) * 0.5;
+        const midZ = (a.z + bPt.z) * 0.5;
+        const segLen = Math.hypot(bPt.x - a.x, bPt.z - a.z);
+        // Skip seawall across the eastern canal mouth (x > 220) so Lower Marina opens directly into Yas Canal!
+        if (a.x > 220 && bPt.x > 220) continue;
+        if (segLen > 2.0 && isClearOfTrack([midX, 0, midZ], 14.0)) {
+          const fwd = Vec3.norm([bPt.x - a.x, 0, bPt.z - a.z]);
+          const rgt = Vec3.norm(Vec3.cross(fwd, [0, 1, 0]));
+          mb.addOrientedBox([midX, waterY + 0.65, midZ], rgt, [0, 1, 0], fwd, 2.8, 1.8, segLen + 0.8, [0.72, 0.74, 0.78], [3, 1]);
+          mb.addOrientedBox([midX, waterY + 1.72, midZ], rgt, [0, 1, 0], fwd, 0.42, 0.48, segLen + 0.4, [0.94, 0.96, 0.99]);
+        }
+      }
+    };
+    buildMarinaBasin(trackDef.marinaLower);
+    buildMarinaBasin(trackDef.marinaUpper);
+
+    const addYasYacht = (yx, yz, right, fwd, yw, yl, glowCol = [0.35, 0.88, 1.0]) => {
+      if (!isWaterAt(yx, yz) || !isClearOfTrack([yx, 0, yz], 18.0)) return;
+      const wy = groundY + 0.62;
+      mb.addOrientedBox([yx, wy + 0.85, yz], right, [0, 1, 0], fwd, yw, 1.85, yl * 0.74, [0.96, 0.97, 0.99], [3, 7]);
+      const bow1 = Vec3.add([yx, wy + 0.85, yz], Vec3.scale(fwd, yl * 0.45));
+      mb.addOrientedBox(bow1, right, [0, 1, 0], fwd, yw * 0.60, 1.75, yl * 0.22, [0.96, 0.97, 0.99], [3, 7]);
+      const bow2 = Vec3.add([yx, wy + 0.92, yz], Vec3.scale(fwd, yl * 0.60));
+      mb.addOrientedBox(bow2, right, [0, 1, 0], fwd, yw * 0.26, 1.45, yl * 0.14, [0.16, 0.52, 0.84]);
+      mb.addOrientedBox([yx, wy + 2.40, yz], right, [0, 1, 0], fwd, yw * 0.78, 1.35, yl * 0.52, [0.18, 0.34, 0.58], [1, 5]);
+      // Illuminated twilight yacht salon & underwater transom accent glow!
+      unlitMb.addOrientedBox([yx, wy + 2.42, yz], right, [0, 1, 0], fwd, yw * 0.81, 0.36, yl * 0.44, [1.0, 0.90, 0.64]);
+      const sternGlow = Vec3.add([yx, wy + 0.18, yz], Vec3.scale(fwd, -yl * 0.38));
+      unlitMb.addOrientedBox(sternGlow, right, [0, 1, 0], fwd, yw * 0.84, 0.20, 0.8, glowCol);
+      mb.addOrientedBox([yx, wy + 3.50, yz], right, [0, 1, 0], fwd, yw * 0.54, 0.90, yl * 0.30, [0.97, 0.98, 1.0], [3, 7]);
+      mb.addBox(yx, wy + 6.2, yz, 0.28, 4.6, 0.28, [0.90, 0.92, 0.96]);
+    };
+
+    // Floating white yacht piers & moored superyachts in Lower Marina Basin (x: 108..210, z: 256..412)
+    [276, 336, 394].forEach((pz, pIdx) => {
+      mb.addBox(156, groundY + 0.95, pz, 98.0, 0.85, 4.2, [0.88, 0.90, 0.94], [3, 1]);
+      [122, 156, 192].forEach((yx, yIdx) => {
+        const glow = (pIdx + yIdx) % 2 === 0 ? [0.24, 0.86, 1.0] : [0.84, 0.42, 1.0];
+        addYasYacht(yx, pz - 11.5, [1, 0, 0], [0, 0, 1], 5.2, 17.0 + ((pIdx + yIdx) % 3) * 3.2, glow);
+        if (pz < 390) {
+          addYasYacht(yx + 8, pz + 11.5, [1, 0, 0], [0, 0, -1], 4.8, 15.5 + ((pIdx + yIdx + 1) % 3) * 2.8, glow);
+        }
+      });
+    });
+    // Moored yachts in Upper Infield Marina Basin (x: -82..12, z: 276..302)
+    mb.addBox(-36, groundY + 0.95, 288, 92.0, 0.8, 3.6, [0.88, 0.90, 0.94], [3, 1]);
+    [-72, -42, -12, 12].forEach((yx, idx) => {
+      addYasYacht(yx, 278.5, [0, 0, 1], [1, 0, 0], 4.6, 14.5 + (idx % 2) * 2.5, [0.24, 0.88, 1.0]);
+      addYasYacht(yx - 4, 298.5, [0, 0, 1], [-1, 0, 0], 4.6, 14.0 + ((idx + 1) % 2) * 2.5, [0.88, 0.38, 1.0]);
+    });
+
+    // 4. Iconic W Abu Dhabi — Yas Island Hotel (Twin Curved Glass Wings + High-Clearance Track Overpass + Glowing Purple/Cyan LED Grid-Shell Canopy!)
+    {
+      const hs = samples[Math.floor(n * 0.804)]; // Track passes directly underneath at (-3.5, 355.3)
+      const roadY = hs.pos[1];
+      const bridgeClearY = roadY + 7.8; // Generous 7.8m vertical clearance above asphalt — zero car or [V] HOOD camera clipping!
+      const spanRight = hs.right;
+      const spanFwd = hs.tangent;
+
+      // West Land Hotel Wing & East Marina Peninsula Wing (safely outside barriers by > 18m on each side!)
+      const westWing = Vec3.add(hs.pos, Vec3.scale(spanRight, -(hs.w * 0.5 + barrierOffset + 22.0)));
+      const eastWing = Vec3.add(hs.pos, Vec3.scale(spanRight, hs.w * 0.5 + barrierOffset + 23.0));
+      [westWing, eastWing].forEach((wp, wIdx) => {
+        if (!isClearOfTrack(wp, 18.0)) return;
+        const wy0 = getTerrainY(wp[0], wp[2]) - 0.8;
+        const wingH = 14.2 + wIdx * 1.4;
+        const totalH = (roadY + wingH) - wy0;
+        mb.addOrientedBox([wp[0], wy0 + totalH * 0.5, wp[2]], spanRight, [0, 1, 0], spanFwd, 22.0, totalH, 38.0, [0.78, 0.86, 0.98], [1, 5]);
+        // Glowing hotel balcony horizontal LED light ribbons
+        for (let lv = 0; lv < 3; lv++) {
+          const ly = roadY + 4.2 + lv * 3.4;
+          const ribCol = lv % 2 === 0 ? [0.58, 0.28, 1.0] : [0.18, 0.82, 1.0];
+          unlitMb.addOrientedBox([wp[0], ly, wp[2]], spanRight, [0, 1, 0], spanFwd, 22.5, 0.26, 38.5, ribCol);
+        }
+      });
+
+      // Sleek glazed Hotel Skybridge spanning cleanly OVER the circuit (bottom at roadY + 7.8m -> top at roadY + 11.4m)
+      const spanW = hs.w + (barrierOffset + 12.0) * 2;
+      mb.addOrientedBox([hs.pos[0], bridgeClearY + 1.8, hs.pos[2]], spanRight, [0, 1, 0], spanFwd, spanW, 3.6, 18.0, [0.22, 0.28, 0.42], [1, 5]);
+      // Illuminated soffit light strips underneath the hotel bridge illuminating cars driving through!
+      for (const sz of [-6.0, 0.0, 6.0]) {
+        const sofP = Vec3.add([hs.pos[0], bridgeClearY + 0.06, hs.pos[2]], Vec3.scale(spanFwd, sz));
+        unlitMb.addOrientedBox(sofP, spanRight, [0, 1, 0], spanFwd, hs.w + 8.0, 0.16, 1.2, [0.42, 0.86, 1.0]);
+      }
+
+      // Signature Flowing Double-Lobed Glowing Blue-Purple / Magenta Diamond LED Grid-Shell Canopy!
+      const archRows = 9;
+      const archCols = 11;
+      const canopySpanX = spanW + 34.0;
+      const canopySpanZ = 56.0;
+      const gridPts = [];
+      for (let r = 0; r <= archRows; r++) {
+        const rowArr = [];
+        const vz = (r / archRows - 0.5) * canopySpanZ;
+        const zArch = Math.cos((r / archRows - 0.5) * Math.PI * 0.92);
+        for (let c = 0; c <= archCols; c++) {
+          const ux = (c / archCols - 0.5) * canopySpanX;
+          const xNorm = (c / archCols - 0.5) * 2.0; // -1..1
+          // Whale-back double-lobed shell height profile — always >= roadY + 8.6m over the center roadway!
+          const lobe = 1.8 * Math.cos(xNorm * Math.PI * 1.5) + 4.4 * (1.0 - xNorm * xNorm * 0.55);
+          const py = roadY + 9.2 + lobe * Math.max(0.35, zArch);
+          const wp = Vec3.add(
+            [hs.pos[0], py, hs.pos[2]],
+            Vec3.add(Vec3.scale(spanRight, ux), Vec3.scale(spanFwd, vz))
+          );
+          rowArr.push(wp);
+        }
+        gridPts.push(rowArr);
+      }
+
+      // Translucent dark-violet structural canopy shell + glowing neon blue-purple-magenta diamond lattice ribs!
+      for (let r = 0; r < archRows; r++) {
+        for (let c = 0; c < archCols; c++) {
+          const p00 = gridPts[r][c];
+          const p10 = gridPts[r][c + 1];
+          const p11 = gridPts[r + 1][c + 1];
+          const p01 = gridPts[r + 1][c];
+          const shellTint = (r + c) % 2 === 0 ? [0.24, 0.18, 0.48] : [0.16, 0.28, 0.56];
+          mb.addQuad(p00, p10, p11, p01, shellTint, [1, 5]);
+
+          // Glowing LED diagonal diamond rib + glowing node jewel
+          const tCol = c / archCols;
+          const ledCol =
+            (r + c) % 3 === 0
+              ? [0.64, 0.28, 1.0]   // Electric Violet
+              : (r + c) % 3 === 1
+              ? [0.18, 0.80, 1.0]   // Yas Cyan-Blue
+              : [0.94, 0.26, 0.82]; // Twilight Magenta
+          const diagMid = [(p00[0] + p11[0]) * 0.5, (p00[1] + p11[1]) * 0.5 + 0.12, (p00[2] + p11[2]) * 0.5];
+          const diagVec = Vec3.sub(p11, p00);
+          const diagLen = Math.hypot(diagVec[0], diagVec[1], diagVec[2]);
+          const dFwd = Vec3.norm(diagVec);
+          const dRgt = Vec3.norm(Vec3.cross(dFwd, [0, 1, 0]));
+          const dUp = Vec3.norm(Vec3.cross(dRgt, dFwd));
+          unlitMb.addOrientedBox(diagMid, dRgt, dUp, dFwd, 0.34, 0.22, diagLen, ledCol);
+          if ((r + c) % 2 === 0) {
+            unlitMb.addBox(p00[0], p00[1] + 0.16, p00[2], 0.65, 0.36, 0.65, tCol > 0.3 && tCol < 0.7 ? [0.32, 0.90, 1.0] : [0.82, 0.34, 1.0]);
+          }
+        }
+      }
+    }
+
+    // 5. Iconic Grandstands: North Hairpin Wrap-Around Amphitheater, West Grandstand, South & Marina White-Canopy Grandstands
+    [
+      { frac: 0.236, side: 1, col: [0.96, 0.97, 1.0], len: 18.0 }, // North Hairpin Amphitheater A
+      { frac: 0.250, side: 1, col: [0.96, 0.97, 1.0], len: 18.0 }, // North Hairpin Amphitheater B
+      { frac: 0.264, side: 1, col: [0.96, 0.97, 1.0], len: 18.0 }, // North Hairpin Amphitheater C
+      { frac: 0.482, side: 1, col: [0.95, 0.96, 1.0], len: 18.0 }, // West Grandstand A
+      { frac: 0.498, side: 1, col: [0.95, 0.96, 1.0], len: 18.0 }, // West Grandstand B
+      { frac: 0.742, side: -1, col: [0.95, 0.96, 1.0], len: 17.5 }, // South Grandstand
+      { frac: 0.870, side: 1, col: [0.96, 0.97, 1.0], len: 18.5 }, // Marina North Grandstand A
+      { frac: 0.888, side: 1, col: [0.96, 0.97, 1.0], len: 18.5 }, // Marina North Grandstand B
+      { frac: 0.905, side: 1, col: [0.96, 0.97, 1.0], len: 18.5 }, // Marina North Grandstand C
+    ].forEach(({ frac, side, col, len }) => {
+      const gs = samples[Math.floor(n * frac)];
+      const gp = Vec3.add(gs.pos, Vec3.scale(gs.right, side * (gs.w * 0.5 + barrierOffset + 11.2)));
+      if (!isNearYasWater(gp[0], gp[2], 12.0) && isClearOfTrack(gp, 16.0)) {
+        addGrandstand(gp, gs.right, gs.up, gs.tangent, 10.0, len, -side, col);
+      }
+    });
+
+    // 6. Sculpted Emerald "Abu Dhabi Hill" Spectator Berm facing Turn 2–3 Esses + Central Yas Drag Strip & Paddock Complex!
+    const hillX = -26.0, hillZ = -195.0;
+    if (!isNearYasWater(hillX, hillZ, 20.0) && isClearOfTrack([hillX, 0, hillZ], 34.0)) {
+      const hy = getTerrainY(hillX, hillZ) - 0.6;
+      mb.addPrism(hillX, hy, hy + 8.5, -42, hillZ - 64, 42, hillZ + 64, -20, hillZ - 36, 20, hillZ + 36, [0.22, 0.56, 0.30], [0.30, 0.68, 0.38], [3, 0]);
+      mb.addPrism(hillX + 4, hy + 8.0, hy + 13.2, -18, hillZ - 32, 18, hillZ + 32, -7, hillZ - 14, 7, hillZ + 14, [0.28, 0.64, 0.36], [0.36, 0.74, 0.42], [3, 0]);
+    }
+
+    // Central Yas Drag Strip & Paddock Support Complex (north of Main Pit Straight, matching satellite center rectangle!)
+    addPaddockComplex(6, -1, 34.0);
+    for (let dx = -150; dx <= 60; dx += 30) {
+      if (!isNearYasWater(dx, 14, 18.0) && isClearOfTrack([dx, 0, 14], 24.0)) {
+        const py = getTerrainY(dx, 14) + 0.16;
+        mb.addBox(dx, py, 14, 30.4, 0.24, 36.0, [0.68, 0.70, 0.74], [0, 7]);
+        if (dx % 60 === 0) {
+          mb.addBox(dx, py + 3.2, 2, 18.0, 6.2, 12.0, [0.90, 0.93, 0.98], [1, 5]);
+          mb.addBox(dx, py + 6.5, 2, 19.0, 0.6, 12.8, [0.14, 0.58, 0.84]);
+        }
+      }
+    }
+
+    // 7. Ferrari World Abu Dhabi Iconic Giant Red Tri-Form Space-Frame Dome on the Northern Yas Island Skyline!
+    const fwX = 122.0, fwZ = -415.0;
+    if (!isNearYasWater(fwX, fwZ, 26.0) && isClearOfTrack([fwX, 0, fwZ], 54.0)) {
+      const fwy = getTerrainY(fwX, fwZ) - 0.6;
+      // Central glass funnel core + wide sweeping crimson Ferrari Red tri-star canopy arms!
+      mb.addBox(fwX, fwy + 5.5, fwZ, 54.0, 11.0, 54.0, [0.22, 0.26, 0.34], [1, 5]);
+      mb.addPrism(fwX, fwy + 10.5, fwy + 17.5, -62, fwZ - 62, 62, fwZ + 62, -26, fwZ - 26, 26, fwZ + 26, [0.84, 0.12, 0.16], [0.94, 0.18, 0.20], [2, 2]);
+      for (let arm = 0; arm < 3; arm++) {
+        const aa = (arm * Math.PI * 2) / 3 - 0.35;
+        const rgt = [Math.cos(aa), 0, Math.sin(aa)];
+        const fwd = [-Math.sin(aa), 0, Math.cos(aa)];
+        const armP = [fwX + fwd[0] * 38, fwy + 12.6, fwZ + fwd[2] * 38];
+        mb.addOrientedBox(armP, rgt, [0, 1, 0], fwd, 34.0, 2.6, 68.0, [0.88, 0.14, 0.18], [2, 2], [0.95, 0.20, 0.22]);
+        unlitMb.addOrientedBox([armP[0], fwy + 14.1, armP[2]], rgt, [0, 1, 0], fwd, 8.0, 0.35, 58.0, [1.0, 0.86, 0.32]);
+      }
+      unlitMb.addBox(fwX, fwy + 17.8, fwZ, 18.0, 0.55, 18.0, [1.0, 0.92, 0.72]);
+    }
+
+    // 8. Dense Yas Island Resort Buildings, Yas Plaza Hotels (West/SW), Date Palm Groves & Eastern Desert Sand Dunes (ZERO in water!)
+    // Infield & outer Yas Island resort/commercial blocks + palms
+    let yasIdx = 0;
+    for (let gx = b.minX - 165; gx <= b.maxX + 60; gx += 34) {
+      for (let gz = b.minZ - 120; gz <= b.maxZ + 120; gz += 34) {
+        const jx = gx + (rand() - 0.5) * 11;
+        const jz = gz + (rand() - 0.5) * 11;
+        if (isNearYasWater(jx, jz, 19.0)) continue;
+        if (jx > yasCanalWestX(jz) - 18.0) continue; // Keep eastern desert side purely dunes!
+        if (!isClearOfTrack([jx, 0, jz], 25.0)) continue;
+        // Keep Abu Dhabi Hill & Ferrari World footprints unobstructed
+        if (Math.hypot(jx - hillX, jz - hillZ) < 68.0) continue;
+        if (Math.hypot(jx - fwX, jz - fwZ) < 84.0) continue;
+        const inside = isInsideLoopXZ(jx, jz);
+        const ty = getTerrainY(jx, jz) - 0.6;
+        if (inside) {
+          // Inside circuit loop: palm groves, oasis plazas & low-rise motorsport hospitality pavilions
+          if (yasIdx % 4 === 0) {
+            const pw = 13.0 + (yasIdx % 3) * 2.5;
+            const pd = 12.0 + ((yasIdx + 1) % 3) * 2.5;
+            const ph = 5.5 + (yasIdx % 3) * 2.2;
+            mb.addBox(jx, ty + ph * 0.5, jz, pw, ph, pd, [0.92, 0.89, 0.82], [0, 5], [0.76, 0.72, 0.64]);
+          } else {
+            addCircuitTree([jx, 0, jz], yasIdx * 17 + 5, "yas_palm");
+          }
+        } else {
+          // Outside circuit loop (Yas Plaza Hotels SW, Yas Leisure Drive West, North Yas Island): modern Arabian resort hotels & palms!
+          if (yasIdx % 3 !== 0) {
+            addCircuitTree([jx, 0, jz], yasIdx * 19 + 3, "yas_palm");
+          } else {
+            const bw = 15.5 + (yasIdx % 3) * 3.5;
+            const bd = 15.0 + ((yasIdx + 1) % 3) * 3.5;
+            const bh = 12.0 + (yasIdx % 4) * 5.5;
+            const isGlass = yasIdx % 2 === 0;
+            const col = isGlass ? [0.84, 0.90, 0.98] : [0.95, 0.88, 0.76];
+            mb.addBox(jx, ty + bh * 0.5, jz, bw, bh, bd, col, isGlass ? [1, 5] : [0, 5]);
+            unlitMb.addBox(jx, ty + bh + 0.22, jz, bw * 0.88, 0.30, bd * 0.88, isGlass ? [0.24, 0.82, 1.0] : [1.0, 0.84, 0.48]);
+          }
+        }
+        yasIdx++;
+      }
+    }
+
+    // Sculpted Arabian Desert Sand Dunes across the Eastern Yas Canal (matching the right side of the satellite image!)
+    for (let dz = b.minZ - 120; dz <= b.maxZ + 140; dz += 76) {
+      const eastBank = yasCanalWestX(dz) + 146.0;
+      for (let tier = 0; tier < 2; tier++) {
+        const dx = eastBank + 36.0 + tier * 68.0 + ((dz * 7) % 19);
+        if (isNearYasWater(dx, dz, 16.0) || !isClearOfTrack([dx, 0, dz], 45.0)) continue;
+        const dy0 = getTerrainY(dx, dz) - 1.2;
+        const dw = 54.0 + tier * 18.0;
+        const dh = 7.5 + tier * 5.5 + (Math.abs(dz) % 4);
+        mb.addPrism(dx, dy0, dy0 + dh, -dw * 0.55, dz - dw * 0.6, dw * 0.55, dz + dw * 0.6, -dw * 0.16, dz - dw * 0.22, dw * 0.16, dz + dw * 0.22, [0.78, 0.64, 0.45], [0.88, 0.74, 0.54], [0, 3]);
       }
     }
   }

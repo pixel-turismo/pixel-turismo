@@ -1,5 +1,5 @@
 /**
- * Pixel Turismo — 30 Legendary Cars Encyclopedia (Story, Full Specs & Verified Honors)
+ * Pixel Turismo — 40 Legendary Cars Encyclopedia (Story, Full Specs & Verified Honors)
  * Keyed strictly by CAR_DEFS[i].id.
  * Honors arrays contain only real titles, race wins, or notable records (empty array hides section).
  */
@@ -538,6 +538,186 @@ export const CAR_STORIES = {
       "2007 年 F1 世界車手總冠軍（Kimi Räikkönen，季末僅以 1 分絕殺奪冠）",
       "2007 年 F1 世界車隊總冠軍（Scuderia Ferrari）",
       "全季 17 戰奪得 9 場分站勝利與 9 個竿位（暫為躍馬最後一座車手冠軍車款）",
+    ],
+  },
+
+  porsche_carrera_gt: {
+    chassis: "Type 980 · V10 Monocoque",
+    tags: ["純粹手排超跑", "利曼血統 V10", "陶瓷離合器"],
+    story:
+      "Carrera GT 的靈魂源自保時捷原定為利曼原型賽車研發的 5.7 公升自然吸氣 V10 引擎。它率先採用碳纖維強化單體車殼與副車架，並配備直徑極小的 PCCC 碳陶複合離合器與山毛櫸木排檔頭，在毫無現代電子循跡穩定系統介入的年代，把 612 匹純機械狂野反應與高亢交響樂毫無保留地交到駕駛者雙手。",
+    fullSpecs: {
+      engine: "5.7L 68° V10 自然吸氣 DOHC（5,733 cc，乾式油底殼＋鈦合金連桿）",
+      output: "612 PS / 8,000 rpm（紅線 8,400 rpm）· 590 N·m / 5,750 rpm",
+      transmission: "6 前速傳統手排（PCCC 碳陶雙片離合器）· 中置後驅（MR）",
+      body: "1,380 kg · 長 4,613 × 寬 1,921 × 高 1,166 mm · 軸距 2,730 mm（全碳纖維單體車殼＋可拆式硬頂）",
+      perf: "0–100 km/h 3.9 秒（0–200 km/h 9.9 秒）· 極速 330 km/h · 2004–2006 年全球生產 1,270 輛",
+    },
+    honors: [
+      "2004 年由 Walter Röhrl 於紐柏林北環創下 7 分 28 秒量產車最快紀錄之一",
+      "公認類比手排時代最具代表性的中置自然吸氣終極超跑",
+    ],
+  },
+
+  lexus_lfa: {
+    chassis: "LFA10 · 1LR-GUE V10",
+    tags: ["天使之吼", "Yamaha 調音", "9,000 rpm"],
+    story:
+      "歷時近十年不計成本研發，LFA 從鋁合金推倒重練改用自家織機編織的 CFRP 碳纖維車體。那具與 Yamaha 共同打造的 4.8L 72° V10 引擎體積比一般 V8 更小、重量比 V6 更輕，從怠速直衝 9,000 rpm 僅需 0.6 秒，迫使廠方改用數位液晶轉速錶才追得上指針速度；由 Yamaha 音響部門調校的排氣共鳴更被車迷奉為「天使之吼」。",
+    fullSpecs: {
+      engine: "1LR-GUE · 4.8L 72° V10 自然吸氣（4,805 cc，獨立十喉直噴＋鈦合金氣門）",
+      output: "560 PS / 8,700 rpm（紅線 9,000 rpm）· 480 N·m / 6,800 rpm",
+      transmission: "ASG 6 前速單離合序列式自手排（後置 Transaxle）· 前中置後驅（FMR）",
+      body: "1,480 kg · 長 4,505 × 寬 1,895 × 高 1,220 mm · 軸距 2,605 mm（65% 碳纖維複合單體結構）",
+      perf: "0–100 km/h 3.7 秒 · 極速 325 km/h · 2010–2012 年全球限量 500 輛",
+    },
+    honors: [
+      "2011 年 LFA Nürburgring Package 於紐柏林北環創下 7 分 14.64 秒無改裝量產車紀錄",
+      "連續多年征戰紐柏林 24 小時耐力賽並奪得 SP8 組別冠軍",
+    ],
+  },
+
+  honda_s2000_ap1: {
+    chassis: "AP1 · High X-Bone Frame",
+    tags: ["9,000 轉神話", "升功率之王", "本田 50 週年"],
+    story:
+      "作為本田技研創立 50 週年的純種跑車獻禮，初代 S2000（AP1）將 F20C 直列四缸引擎完全退縮至前軸之後，配合獨家「高剛性 X 型骨幹車架」達成完美 50:50 前後配重。無須任何渦輪增壓，每公升排氣量壓榨出驚人的 125 匹馬力，當數位條狀轉速錶越過 6,000 rpm 切入高角度 VTEC 凸輪直奔 9,000 轉紅線時，開篷座艙盡是純粹高轉激情。",
+    fullSpecs: {
+      engine: "F20C · 2.0L 直列四缸自然吸氣 DOHC VTEC（1,997 cc，鍛造活塞）",
+      output: "250 PS / 8,300 rpm（紅線 9,000 rpm，日規）· 218 N·m / 7,500 rpm",
+      transmission: "6 前速密齒比手排 · 前中置後驅（FMR）+ Torsen 限滑差速器",
+      body: "1,240 kg · 長 4,135 × 寬 1,750 × 高 1,285 mm · 軸距 2,400 mm（雙搖臂四輪獨立懸掛）",
+      perf: "0–100 km/h 約 5.8–6.2 秒 · 極速 248 km/h · 1999 年發表初代 AP1",
+    },
+    honors: [
+      "F20C 引擎連續五年榮獲國際年度引擎大獎（1.8L–2.0L 組別，2000–2004 年）",
+      "曾長期保持量產自然吸氣引擎最高每公升馬力（125 PS/L）世界紀錄",
+    ],
+  },
+
+  evo9_gsr: {
+    chassis: "CT9A · Evolution IX GSR",
+    tags: ["4G63T 最終章", "MIVEC 渦輪", "Super AYC"],
+    story:
+      "在無數日系街車與拉力迷心中，第九代 Lancer Evolution IX 是鑄鐵名機 4G63T 謝幕前最成熟、最完美的終極形態。三菱首次為這具兩公升渦輪心臟導入 MIVEC 可變氣門正時技術並改良渦輪葉片，大幅消除了低轉遲滯；配合 ACD 主動中央差速器與 Super AYC 主動偏航控制系統，讓它在急彎中擁有違反物理直覺的車頭指向與出彎抓地力。",
+    fullSpecs: {
+      engine: "4G63T MIVEC · 2.0L 直列四缸渦輪增壓（1,997 cc，鋁鎂合金渦輪版本可選）",
+      output: "280 PS / 6,500 rpm（實測逾 305 PS）· 400 N·m / 3,000 rpm",
+      transmission: "6 前速手排 · 全時四驅（ACD + Super AYC + 運動化 ABS）",
+      body: "1,410 kg · 長 4,490 × 寬 1,770 × 高 1,450 mm · 軸距 2,625 mm（鋁合金車頂／前引擎蓋／沙板）",
+      perf: "0–100 km/h 約 4.5–4.8 秒 · 極速 250+ km/h · 2005–2007 年生產",
+    },
+    honors: [
+      "多次稱霸 FIA PWRC 世界量產車拉力錦標賽年度組別冠軍",
+      "公認歷代搭載 4G63T 鑄鐵引擎的 Evolution 車系巔峰代表作",
+    ],
+  },
+
+  fairlady_240z: {
+    chassis: "HLS30 / HS30 · Fairlady 240Z",
+    tags: ["窈窕淑女", "L24 直六", "日系經典始祖"],
+    story:
+      "1969 年末問世的初代 S30 Fairlady Z（外銷名 Datsun 240Z），以媲美歐洲跑車的修長車頭、凹陷圓燈與俐落斜背線條，加上親民售價與高度可靠性，徹底改寫了全球對日本跑車的印象。僅重一噸出頭的單體車身配搭四輪獨立麥花臣懸掛與順暢的 2.4L L24 直列六缸雙化油器引擎，無論在美國賽場還是東非拉力荒野都寫下不朽傳奇。",
+    fullSpecs: {
+      engine: "L24 · 2.4L 直列六缸自然吸氣 SOHC（2,393 cc，雙 SU 側吸式化油器）",
+      output: "151 PS / 5,600 rpm · 206 N·m / 4,800 rpm",
+      transmission: "5 前速手排 · 前置後驅（FR）· 四輪獨立懸掛",
+      body: "1,040 kg · 長 4,115 × 寬 1,630 × 高 1,285 mm · 軸距 2,305 mm",
+      perf: "0–100 km/h 約 8.0 秒 · 極速 205–212 km/h · S30 車系全球累計銷量逾 52 萬輛",
+    },
+    honors: [
+      "1971 及 1973 年東非 Safari Rally 越野拉力賽全場總冠軍（Datsun 240Z）",
+      "連續十屆稱霸美國 SCCA C-Production 組別全國錦標賽（1970–1979 年）",
+    ],
+  },
+
+  audi_sport_quattro: {
+    chassis: "Typ 85Q · Group B Homologation",
+    tags: ["Group B 猛獸", "五缸渦輪", "短軸距四驅"],
+    story:
+      "為了在瘋狂的 WRC Group B 時代對抗中置四驅對手，奧迪直接將原本 quattro 的車身從 B 柱後方截短足足 320 毫米，打造出比例極具侵略性的短軸距認證車 Sport quattro。車殼採用杜邦芳綸克維拉複合纖維減重，引擎蓋下則是換上全鋁缸體與 20 氣門雙凸輪軸的 2.1L 直列五缸渦輪引擎，獨特的五缸點火韻律伴隨高增壓咆哮震撼車壇。",
+    fullSpecs: {
+      engine: "KW · 2.1L 直列五缸 DOHC 20V KKK K27 渦輪增壓（2,133 cc，全鋁合金缸體）",
+      output: "306 PS / 6,700 rpm · 350 N·m / 3,700 rpm",
+      transmission: "5 前速手排 · quattro 恆時四輪驅動（可鎖定中央及後差速器）",
+      body: "1,300 kg · 長 4,164 × 寬 1,790 × 高 1,345 mm · 軸距 2,204 mm（碳纖克維拉複合寬體車殼）",
+      perf: "0–100 km/h 4.8 秒 · 極速 250 km/h · 1984–1985 年 Group B 認證限量生產 214 輛",
+    },
+    honors: [
+      "奠定 Audi quattro 1984 年 WRC 世界拉力錦標賽車手與車廠雙料世界冠軍基石",
+      "演進型 Sport quattro S1 E2 於 1985–1987 年三度刷新美國派克峰爬山賽全場紀錄",
+    ],
+  },
+
+  ferrari_enzo: {
+    chassis: "Type F140 · Pininfarina",
+    tags: ["馬王傳奇", "F1 車鼻", "6.0L V12"],
+    story:
+      "千禧年初法拉利正值 F1 五連霸王朝巔峰，廠方決定以創辦人 Enzo Ferrari 本名命名這台終極旗艦超跑。由奧山清行主導的造型直接把 F1 賽車高聳錐形車鼻與底盤文氏管地面效應搬上公路，為保持車尾線條純淨甚至取消傳統大尾翼，改以車底擴散器與主動小鴨尾在時速 300 公里產生高達 775 公斤下壓力，搭配全新 F140B V12 引擎震撼問世。",
+    fullSpecs: {
+      engine: "Tipo F140B · 6.0L 65° V12 自然吸氣 DOHC（5,998 cc，連續可變氣門正時）",
+      output: "660 PS / 7,800 rpm（紅線 8,200 rpm）· 657 N·m / 5,500 rpm",
+      transmission: "F1 6 前速電液單離合撥片波箱（150 毫秒換檔）· 中置後驅（MR）",
+      body: "1,365 kg · 長 4,702 × 寬 2,035 × 高 1,147 mm · 軸距 2,650 mm（碳纖與蜂巢鋁單體車殼＋Brembo 碳陶煞車）",
+      perf: "0–100 km/h 3.65 秒 · 極速逾 350–355 km/h · 2002–2004 年限量生產 400 輛",
+    },
+    honors: [
+      "法拉利創廠 55 週年紀念馬王，開創 F140 V12 引擎世代（其後衍生 FXX 與 LaFerrari）",
+    ],
+  },
+
+  mclaren_p1: {
+    chassis: "P1 · MonoCage Hybrid",
+    tags: ["混能三神車", "916 匹爆發", "主動空力 DRS"],
+    story:
+      "繼承傳奇 McLaren F1 二十年後的精神王座，P1 與 LaFerrari、918 Spyder 並列車壇「混能三神車（Holy Trinity）」。僅重 90 公斤的 MonoCage 一體式碳纖維座艙內，3.8L 雙渦輪 V8 與高扭力 IPAS 電機無縫疊加出 916 匹狂暴輸出；按下 Race 模式後車身會自動降低 50 毫米、巨型雙層尾翼升起並支援 F1 式 DRS 減阻，在賽道上展現恐怖貼地極限。",
+    fullSpecs: {
+      engine: "M838TQ · 3.8L V8 雙渦輪增壓 + IPAS 永磁同步馬達（3,799 cc）",
+      output: "綜效 916 PS（引擎 737 PS + 電機 179 PS）· 900 N·m",
+      transmission: " Graziano 7 前速雙離合自手排 · 中置後驅（MR）+ 煞車轉向輔助",
+      body: "1,490 kg（乾重 1,395 kg）· 長 4,588 × 寬 1,946 × 高 1,188 mm · 軸距 2,670 mm（RCC 主動液壓互聯懸掛）",
+      perf: "0–100 km/h 2.8 秒（0–300 km/h 僅 16.5 秒）· 電子限速 350 km/h · 全球限量 375 輛",
+    },
+    honors: [
+      "廠方宣布成功於紐柏林北環突破 7 分鐘大關（Sub-7-minute 測試認證）",
+      "與 LaFerrari 及 Porsche 918 Spyder 共同定義 2010 年代三大終極混能超跑世代",
+    ],
+  },
+
+  redbull_rb9: {
+    chassis: "RB9 · Adrian Newey V8 Finale",
+    tags: ["F1 九連勝", "吹氣擴散器", "V8 終極王朝"],
+    story:
+      "RB9 是 F1 2.4 公升自然吸氣 V8 時代謝幕前的最高藝術結晶。空力大師 Adrian Newey 將康達效應（Coanda）排氣吹氣擴散器與高前傾角（High-Rake）底盤發揮得淋漓盡致，令車尾在彎中宛如吸附在柏油路上。2013 下半季塞巴斯蒂安·維特爾人車合一，從比利時斯帕一路橫掃至巴西收官戰豪取單季九連勝，完成紅牛王朝輝煌四連霸。",
+    fullSpecs: {
+      engine: "Renault RS27-2013 · 2.4L 90° V8 自然吸氣（2,398 cc，紅線 18,000 rpm）+ KERS 動能回收",
+      output: "約 750 PS + KERS 80 PS 額外推進 · 後驅（RWD）",
+      transmission: "Red Bull 7 前速縱置無縫換檔半自動波箱",
+      body: "642 kg（含車手最低重量）· 寬 1,800 mm · 碳纖維蜂巢複合單體車殼 + 階梯美化鼻翼與拉桿後懸掛",
+      perf: "0–100 km/h 約 2.3 秒 · 極速逾 340–346 km/h · 2013 年 F1 雙料世界冠軍戰車",
+    },
+    honors: [
+      "2013 年 F1 世界車手總冠軍（Sebastian Vettel）與車隊總冠軍（達成四連霸王朝）",
+      "Vettel 駕駛 RB9 創下單季跨分站連續 9 場奪冠傳奇紀錄（全季 19 戰 13 勝）",
+    ],
+  },
+
+  mercedes_w11: {
+    chassis: "F1 W11 EQ Performance (2020)",
+    tags: ["F1 史上最快圈速", "黑箭七冠王", "DAS 黑科技"],
+    story:
+      "披上全黑反種族歧視戰袍的 W11，被眾多工程師與車手公認為 F1 史上單圈速度最恐怖的終極機器。在 2020 高下壓力寬體規則巔峰期，平治不僅壓榨出破千匹熱效率逾 50% 的混能動力，更研發出震驚圍場的 DAS 雙軸轉向系統（推拉方向盤即可動態改變前輪束角）。劉易斯·咸美頓駕駛它在蒙札跑出均速 264.36 km/h 的史上最快排位單圈，強勢追平七冠王神話。",
+    fullSpecs: {
+      engine: "Mercedes-AMG F1 M11 EQ Performance · 1.6L 90° V6 渦輪增壓 + MGU-K / MGU-H 混能系統",
+      output: "綜效逾 1,025 PS（紅線約 13,000+ rpm，熱效率突破 50%）",
+      transmission: "8 前速碳纖維殼體無縫換檔半自動撥片波箱 · 後驅（RWD）",
+      body: "746 kg（含車手）· 長逾 5,000 × 寬 2,000 mm · 配備鈦合金 Halo、DAS 雙軸轉向與極致複雜破風板",
+      perf: "0–100 km/h 約 2.2 秒 · 極速逾 355–360 km/h · 2020 年 F1 統治級黑箭",
+    },
+    honors: [
+      "2020 年 F1 世界車手總冠軍（Lewis Hamilton，追平七屆世界冠軍紀錄）與車隊七連霸",
+      "全季 17 戰豪取 13 勝與 15 個竿位，刷新多條賽道歷史最快單圈紀錄",
+      "2020 蒙札排位賽創下 F1 歷史最高平均單圈時速紀錄（264.362 km/h）",
     ],
   },
 };
