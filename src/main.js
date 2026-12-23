@@ -1,6 +1,6 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js";
 import { MeshBuilder, RetroRenderer } from "./renderer.js?v=24";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=28";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=29";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,

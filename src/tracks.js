@@ -1661,12 +1661,12 @@ export const TRACK_DEFS = [
     theme: {
       skyTop: [0.06, 0.09, 0.23],
       skyHorizon: [0.54, 0.27, 0.40],
-      groundColor: [0.16, 0.14, 0.20],
+      groundColor: [0.28, 0.22, 0.17],
       fogColor: [0.24, 0.18, 0.32],
       fogStart: 300,
       fogEnd: 940,
       sunDir: [-0.52, 0.66, 0.54],
-      grassTint: [0.46, 0.68, 0.48],
+      grassTint: [0.80, 0.69, 0.52],
       treeStyle: "yas_palm",
     },
     marinaLower: [
@@ -2028,10 +2028,13 @@ export function buildTrackInstance(gl, trackDef) {
       : trackDef.id === "monaco" ? 6.5
       : trackDef.id === "suzuka" ? 4.8
       : trackDef.id === "monza" ? 2.6
+      : trackDef.id === "yas_marina" ? 0.0
       : 1.8;
     const outerRoll =
-      Math.sin(x * 0.0085) * Math.cos(z * 0.0075) * hillAmp +
-      Math.cos(x * 0.004 - z * 0.005) * (hillAmp * 0.6);
+      hillAmp === 0.0
+        ? 0.0
+        : Math.sin(x * 0.0085) * Math.cos(z * 0.0075) * hillAmp +
+          Math.cos(x * 0.004 - z * 0.005) * (hillAmp * 0.6);
     const farBlend = Math.min(1.0, Math.max(0.0, (dMin - 18.0) / 85.0));
     let baseOuterY = Math.max(groundY + 0.6, avgTrackY * 0.55) + outerRoll;
     // Rise hillside naturally behind Monaco (North/West) and Macau Guia Hill (North/West inland)
@@ -2039,10 +2042,10 @@ export function buildTrackInstance(gl, trackDef) {
       baseOuterY += Math.min(28, Math.max(0, (-z - 55) * 0.12 + Math.max(0, -x - 210) * 0.08));
     } else if (trackDef.id === "macau" && z < -40 && x < 240) {
       baseOuterY += Math.min(24, Math.max(0, (-z - 40) * 0.08 + 6.5));
-    } else if (trackDef.id === "yas_marina" && x > yasCanalWestX(z) + 128.0) {
-      // Rolling Arabian desert sand dunes across the eastern Yas Canal
-      const dxDune = x - (yasCanalWestX(z) + 128.0);
-      baseOuterY = groundY + 1.4 + Math.min(11.0, dxDune * 0.045) + Math.sin(x * 0.022 + z * 0.016) * 2.4;
+    } else if (trackDef.id === "yas_marina") {
+      // Flat artificial island & Arabian desert plane — zero hills or steep mounds!
+      const microRipple = Math.sin(x * 0.014 + z * 0.011) * 0.18;
+      baseOuterY = Math.max(groundY + 0.52, avgTrackY * 0.25) + microRipple;
     }
     let y = smoothRoadY * (1.0 - farBlend * 0.72) + baseOuterY * (farBlend * 0.72) - 0.50;
     if (minNearbyEdgeY < Infinity) {
@@ -2055,11 +2058,13 @@ export function buildTrackInstance(gl, trackDef) {
 
   const getTerrainY = (x, z) => getTerrainInfo(x, z).y;
 
-  const landTile = trackDef.id === "monaco" ? [3, 0] : [3, 0];
+  const landTile = trackDef.id === "yas_marina" ? [0, 3] : [3, 0];
   const landTint = trackDef.id === "monaco"
     ? [0.64, 0.70, 0.56]
     : trackDef.id === "macau"
     ? [0.46, 0.62, 0.44]
+    : trackDef.id === "yas_marina"
+    ? [0.84, 0.72, 0.54]
     : [grassColor[0] * 0.86, grassColor[1] * 0.88, grassColor[2] * 0.84];
   const waterTint = [0.95, 0.98, 1.0];
 
@@ -2138,30 +2143,7 @@ export function buildTrackInstance(gl, trackDef) {
             const stripe = ((gx + gz) & 1) === 0 ? 1.04 : 0.96;
             if (isInsideLoopXZ(xA, zA)) {
               tint = [0.58 * stripe, 0.78 * stripe, 0.50 * stripe];
-            } else if (trackDef.id === "yas_marina") {
-            // Satellite-matched Yas Island: Eastern Arabian Desert Island sand across canal, lush Yas Links / Abu Dhabi Hill / Marsa turf, & sandstone plazas
-            const stripe = ((gx + gz) & 1) === 0 ? 1.05 : 0.95;
-            if (xA > yasCanalWestX(zA) + 128.0) {
-              cellTile = [0, 3];
-              tint = ((gx + gz) & 1) === 0 ? [0.84, 0.70, 0.50] : [0.78, 0.64, 0.45];
-            } else if (
-              (xA > -78 && xA < 56 && zA > -315 && zA < -95) ||
-              (xA > 125 && xA < 248 && zA > 482 && zA < 556) ||
-              (xA < -120 && zA < -55)
-            ) {
-              tint = [0.34 * stripe, 0.68 * stripe, 0.40 * stripe];
             } else {
-              cellTile = [0, 3];
-              const pat = ((gx * 5 + gz * 9) & 3);
-              const yasSandTints = [
-                [0.64, 0.57, 0.48],
-                [0.58, 0.52, 0.44],
-                [0.52, 0.58, 0.46],
-                [0.68, 0.60, 0.50],
-              ];
-              tint = yasSandTints[pat];
-            }
-          } else {
               const fx = Math.floor((xA + 900) / 130);
               const fz = Math.floor((zA + 900) / 130);
               const pat = ((fx * 5 + fz * 11) & 5);
@@ -2181,30 +2163,7 @@ export function buildTrackInstance(gl, trackDef) {
             if (zA < 105 && xA > -260 && xA < 420) {
               // Golf Club Milano manicured fairways & greens
               tint = [0.54 * stripe, 0.78 * stripe, 0.44 * stripe];
-            } else if (trackDef.id === "yas_marina") {
-            // Satellite-matched Yas Island: Eastern Arabian Desert Island sand across canal, lush Yas Links / Abu Dhabi Hill / Marsa turf, & sandstone plazas
-            const stripe = ((gx + gz) & 1) === 0 ? 1.05 : 0.95;
-            if (xA > yasCanalWestX(zA) + 128.0) {
-              cellTile = [0, 3];
-              tint = ((gx + gz) & 1) === 0 ? [0.84, 0.70, 0.50] : [0.78, 0.64, 0.45];
-            } else if (
-              (xA > -78 && xA < 56 && zA > -315 && zA < -95) ||
-              (xA > 125 && xA < 248 && zA > 482 && zA < 556) ||
-              (xA < -120 && zA < -55)
-            ) {
-              tint = [0.34 * stripe, 0.68 * stripe, 0.40 * stripe];
             } else {
-              cellTile = [0, 3];
-              const pat = ((gx * 5 + gz * 9) & 3);
-              const yasSandTints = [
-                [0.64, 0.57, 0.48],
-                [0.58, 0.52, 0.44],
-                [0.52, 0.58, 0.46],
-                [0.68, 0.60, 0.50],
-              ];
-              tint = yasSandTints[pat];
-            }
-          } else {
               const fx = Math.floor((xA + 900) / 110);
               const fz = Math.floor((zA + 900) / 110);
               const pat = ((fx * 7 + fz * 11) & 5);
@@ -2223,30 +2182,7 @@ export function buildTrackInstance(gl, trackDef) {
             const stripe = ((gx + gz) & 1) === 0 ? 1.04 : 0.96;
             if (isInsideLoopXZ(xA, zA)) {
               tint = [0.50 * stripe, 0.76 * stripe, 0.44 * stripe];
-            } else if (trackDef.id === "yas_marina") {
-            // Satellite-matched Yas Island: Eastern Arabian Desert Island sand across canal, lush Yas Links / Abu Dhabi Hill / Marsa turf, & sandstone plazas
-            const stripe = ((gx + gz) & 1) === 0 ? 1.05 : 0.95;
-            if (xA > yasCanalWestX(zA) + 128.0) {
-              cellTile = [0, 3];
-              tint = ((gx + gz) & 1) === 0 ? [0.84, 0.70, 0.50] : [0.78, 0.64, 0.45];
-            } else if (
-              (xA > -78 && xA < 56 && zA > -315 && zA < -95) ||
-              (xA > 125 && xA < 248 && zA > 482 && zA < 556) ||
-              (xA < -120 && zA < -55)
-            ) {
-              tint = [0.34 * stripe, 0.68 * stripe, 0.40 * stripe];
             } else {
-              cellTile = [0, 3];
-              const pat = ((gx * 5 + gz * 9) & 3);
-              const yasSandTints = [
-                [0.64, 0.57, 0.48],
-                [0.58, 0.52, 0.44],
-                [0.52, 0.58, 0.46],
-                [0.68, 0.60, 0.50],
-              ];
-              tint = yasSandTints[pat];
-            }
-          } else {
               const fx = Math.floor((xA + 900) / 115);
               const fz = Math.floor((zA + 900) / 115);
               const pat = ((fx * 9 + fz * 5) & 5);
@@ -2261,25 +2197,18 @@ export function buildTrackInstance(gl, trackDef) {
               tint = jpFields[pat];
             }
           } else if (trackDef.id === "yas_marina") {
-            // Satellite-matched Yas Island: Eastern Arabian Desert Island sand across canal, lush Yas Links / Abu Dhabi Hill / Marsa turf, & sandstone plazas
-            const stripe = ((gx + gz) & 1) === 0 ? 1.05 : 0.95;
+            // Flat artificial Yas Island & Arabian desert ground — warm yellow-brown sand with subtle wind-swept dune banding!
+            cellTile = [0, 3];
+            const ripple = Math.sin(xA * 0.018 + zA * 0.012) * 0.035;
             if (xA > yasCanalWestX(zA) + 128.0) {
-              cellTile = [0, 3];
-              tint = ((gx + gz) & 1) === 0 ? [0.84, 0.70, 0.50] : [0.78, 0.64, 0.45];
-            } else if (
-              (xA > -78 && xA < 56 && zA > -315 && zA < -95) ||
-              (xA > 125 && xA < 248 && zA > 482 && zA < 556) ||
-              (xA < -120 && zA < -55)
-            ) {
-              tint = [0.34 * stripe, 0.68 * stripe, 0.40 * stripe];
+              tint = [0.88 + ripple, 0.74 + ripple, 0.52 + ripple];
             } else {
-              cellTile = [0, 3];
               const pat = ((gx * 5 + gz * 9) & 3);
               const yasSandTints = [
-                [0.64, 0.57, 0.48],
-                [0.58, 0.52, 0.44],
-                [0.52, 0.58, 0.46],
-                [0.68, 0.60, 0.50],
+                [0.80 + ripple, 0.69 + ripple, 0.50 + ripple],
+                [0.75 + ripple, 0.64 + ripple, 0.47 + ripple],
+                [0.72 + ripple, 0.63 + ripple, 0.48 + ripple],
+                [0.83 + ripple, 0.72 + ripple, 0.53 + ripple],
               ];
               tint = yasSandTints[pat];
             }
@@ -2325,27 +2254,25 @@ export function buildTrackInstance(gl, trackDef) {
     return true;
   };
 
-  // Distant Rolling Horizon Mountain Ridges (ALWAYS grounded tapered green/coastal hills — ZERO floating grey boxes!)
+  // Distant Rolling Horizon Mountain Ridges (disabled on flat artificial island Yas Marina!)
   const cx = (b.minX + b.maxX) * 0.5;
   const cz = (b.minZ + b.maxZ) * 0.5;
   const outerDist = Math.hypot((b.maxX - b.minX) * 0.5, (b.maxZ - b.minZ) * 0.5) + 205;
-  const hillCount = 28;
+  const hillCount = trackDef.id === "yas_marina" ? 0 : 28;
   for (let h = 0; h < hillCount; h++) {
     const a = (h / hillCount) * Math.PI * 2;
     const distScale = h % 2 === 0 ? 1.0 : 1.12;
     const hx = cx + Math.cos(a) * outerDist * distScale;
     const hz = cz + Math.sin(a) * outerDist * distScale;
     if (!isClearOfTrack([hx, 0, hz], 220)) continue;
-    // Keep Monaco, Macau & NW Yas Marina seaward ocean horizons completely open water!
+    // Keep Monaco & Macau seaward ocean horizons completely open water!
     if (trackDef.id === "monaco" && hx > -80 && hz > -10) continue;
     if (trackDef.id === "macau" && hz > 140) continue;
-    if (trackDef.id === "yas_marina" && isWaterAt(hx, hz)) continue;
     const baseY = getTerrainY(hx, hz) - 3.5;
     const hh =
       trackDef.id === "monaco" ? 28 + (h % 4) * 9
       : trackDef.id === "macau" ? 22 + (h % 4) * 7
       : trackDef.id === "spa" ? 22 + (h % 3) * 7
-      : trackDef.id === "yas_marina" ? 12 + (h % 4) * 4.5
       : trackDef.id === "silverstone" ? 10 + (h % 3) * 3
       : 14 + (h % 3) * 5;
     const hw = 68 + (h % 3) * 18;
@@ -2354,8 +2281,6 @@ export function buildTrackInstance(gl, trackDef) {
         ? [0.46 - (h % 3) * 0.04, 0.56 - (h % 3) * 0.03, 0.42]
         : trackDef.id === "macau"
         ? [0.30, 0.48 - (h % 3) * 0.03, 0.32]
-        : trackDef.id === "yas_marina"
-        ? [0.56 - (h % 3) * 0.04, 0.43 - (h % 3) * 0.03, 0.34]
         : [grassColor[0] * 0.52, grassColor[1] * 0.64, grassColor[2] * 0.52];
     const peakCol = [col[0] * 1.12, col[1] * 1.12, col[2] * 1.08];
     mb.addPrism(
@@ -2610,8 +2535,9 @@ export function buildTrackInstance(gl, trackDef) {
     const k1R = Vec3.add(Vec3.add(s1.pos, Vec3.scale(s1.right, hw1 + kw)), Vec3.scale(s1.up, kerbRaise));
 
     const isEauRouge = trackDef.id === "spa" && i >= Math.floor(n * 0.095) && i <= Math.floor(n * 0.158);
-    const kTile = sharp ? (isEauRouge ? [1, 0] : kerbTile) : trackDef.hasHarbor ? [0, 0] : [3, 0];
-    const kCol = sharp ? (s0.tunnel ? [0.65, 0.68, 0.74] : [1, 1, 1]) : grassColor;
+    const isYasStraightEdge = trackDef.id === "yas_marina" && !sharp;
+    const kTile = sharp ? (isEauRouge ? [1, 0] : kerbTile) : isYasStraightEdge ? [2, 2] : trackDef.hasHarbor ? [0, 0] : [3, 0];
+    const kCol = sharp ? (s0.tunnel ? [0.65, 0.68, 0.74] : [1, 1, 1]) : isYasStraightEdge ? [0.12, 0.56, 0.80] : grassColor;
     mb.addQuad(k0L, p0L, p1L, k1L, kCol, kTile, [0, 0, 1, 1], s0.up);
     mb.addQuad(p0R, k0R, k1R, p1R, kCol, kTile, [0, 0, 1, 1], s0.up);
     if (sharp) {
@@ -2670,9 +2596,10 @@ export function buildTrackInstance(gl, trackDef) {
         const e1L = [b1Lx, Math.min(g1L[1] - 0.22, getTerrainY(b1Lx, b1Lz) - 0.35), b1Lz];
         const e0R = [b0Rx, Math.min(g0R[1] - 0.22, getTerrainY(b0Rx, b0Rz) - 0.35), b0Rz];
         const e1R = [b1Rx, Math.min(g1R[1] - 0.22, getTerrainY(b1Rx, b1Rz) - 0.35), b1Rz];
-        const embCol = [grassColor[0] * 0.80, grassColor[1] * 0.84, grassColor[2] * 0.78];
-        mb.addQuad(e0L, g0L, g1L, e1L, embCol, [3, 0]);
-        mb.addQuad(g0R, e0R, e1R, g1R, embCol, [3, 0]);
+        const embCol = isYas ? [0.76, 0.65, 0.49] : [grassColor[0] * 0.80, grassColor[1] * 0.84, grassColor[2] * 0.78];
+        const embTile = isYas ? [0, 3] : [3, 0];
+        mb.addQuad(e0L, g0L, g1L, e1L, embCol, embTile);
+        mb.addQuad(g0R, e0R, e1R, g1R, embCol, embTile);
       }
     }
 
@@ -2922,29 +2849,6 @@ export function buildTrackInstance(gl, trackDef) {
             // Guia Hill green cliff plinth + subtropical pine/banyan tree
             mb.addOrientedBox([propPos[0], groundY - 0.6 + plinthH * 0.5, propPos[2]], s0.right, [0, 1, 0], s0.tangent, 8.5, plinthH, 8.5, [0.34, 0.46, 0.32], [3, 0]);
             addCircuitTree(propPos, i + (side > 0 ? 17 : 0));
-          } else if (trackDef.id === "yas_marina") {
-            // Satellite-matched Yas Island: Eastern Arabian Desert Island sand across canal, lush Yas Links / Abu Dhabi Hill / Marsa turf, & sandstone plazas
-            const stripe = ((gx + gz) & 1) === 0 ? 1.05 : 0.95;
-            if (xA > yasCanalWestX(zA) + 128.0) {
-              cellTile = [0, 3];
-              tint = ((gx + gz) & 1) === 0 ? [0.84, 0.70, 0.50] : [0.78, 0.64, 0.45];
-            } else if (
-              (xA > -78 && xA < 56 && zA > -315 && zA < -95) ||
-              (xA > 125 && xA < 248 && zA > 482 && zA < 556) ||
-              (xA < -120 && zA < -55)
-            ) {
-              tint = [0.34 * stripe, 0.68 * stripe, 0.40 * stripe];
-            } else {
-              cellTile = [0, 3];
-              const pat = ((gx * 5 + gz * 9) & 3);
-              const yasSandTints = [
-                [0.64, 0.57, 0.48],
-                [0.58, 0.52, 0.44],
-                [0.52, 0.58, 0.46],
-                [0.68, 0.60, 0.50],
-              ];
-              tint = yasSandTints[pat];
-            }
           } else {
             // Mix of Macau Golden Casino High-Rises & Portuguese Colonial yellow/white low-rises
             const isColonial = Math.floor(i / treeStep) % 4 === 1;
@@ -4225,12 +4129,14 @@ export function buildTrackInstance(gl, trackDef) {
       }
     });
 
-    // 6. Sculpted Emerald "Abu Dhabi Hill" Spectator Berm facing Turn 2–3 Esses + Central Yas Drag Strip & Paddock Complex!
+    // 6. Flat Paved Desert Viewing Terrace & Shaded Canopy Plaza (no giant green hill!) + Central Yas Drag Strip & Paddock Complex!
     const hillX = -26.0, hillZ = -195.0;
     if (!isNearYasWater(hillX, hillZ, 20.0) && isClearOfTrack([hillX, 0, hillZ], 34.0)) {
-      const hy = getTerrainY(hillX, hillZ) - 0.6;
-      mb.addPrism(hillX, hy, hy + 8.5, -42, hillZ - 64, 42, hillZ + 64, -20, hillZ - 36, 20, hillZ + 36, [0.22, 0.56, 0.30], [0.30, 0.68, 0.38], [3, 0]);
-      mb.addPrism(hillX + 4, hy + 8.0, hy + 13.2, -18, hillZ - 32, 18, hillZ + 32, -7, hillZ - 14, 7, hillZ + 14, [0.28, 0.64, 0.36], [0.36, 0.74, 0.42], [3, 0]);
+      const hy = getTerrainY(hillX, hillZ);
+      mb.addBox(hillX, hy + 0.16, hillZ, 54.0, 0.36, 76.0, [0.78, 0.72, 0.60], [0, 7]);
+      mb.addBox(hillX, hy + 2.1, hillZ - 14.0, 22.0, 3.6, 26.0, [0.92, 0.90, 0.85], [3, 7]);
+      mb.addBox(hillX, hy + 4.1, hillZ - 14.0, 25.0, 0.45, 29.0, [0.96, 0.97, 0.99]);
+      mb.addBox(hillX + 6.0, hy + 1.9, hillZ + 18.0, 16.0, 3.2, 18.0, [0.88, 0.85, 0.78], [0, 5]);
     }
 
     // Central Yas Drag Strip & Paddock Support Complex (north of Main Pit Straight, matching satellite center rectangle!)
@@ -4307,17 +4213,15 @@ export function buildTrackInstance(gl, trackDef) {
       }
     }
 
-    // Sculpted Arabian Desert Sand Dunes across the Eastern Yas Canal (matching the right side of the satellite image!)
-    for (let dz = b.minZ - 120; dz <= b.maxZ + 140; dz += 76) {
-      const eastBank = yasCanalWestX(dz) + 146.0;
-      for (let tier = 0; tier < 2; tier++) {
-        const dx = eastBank + 36.0 + tier * 68.0 + ((dz * 7) % 19);
-        if (isNearYasWater(dx, dz, 16.0) || !isClearOfTrack([dx, 0, dz], 45.0)) continue;
-        const dy0 = getTerrainY(dx, dz) - 1.2;
-        const dw = 54.0 + tier * 18.0;
-        const dh = 7.5 + tier * 5.5 + (Math.abs(dz) % 4);
-        mb.addPrism(dx, dy0, dy0 + dh, -dw * 0.55, dz - dw * 0.6, dw * 0.55, dz + dw * 0.6, -dw * 0.16, dz - dw * 0.22, dw * 0.16, dz + dw * 0.22, [0.78, 0.64, 0.45], [0.88, 0.74, 0.54], [0, 3]);
-      }
+    // Subtle flat Arabian desert sandbar ripples across the Eastern Yas Canal (no tall hills blocking twilight skyline!)
+    for (let dz = b.minZ - 120; dz <= b.maxZ + 140; dz += 92) {
+      const eastBank = yasCanalWestX(dz) + 150.0;
+      const dx = eastBank + 56.0 + ((dz * 7) % 19);
+      if (isNearYasWater(dx, dz, 16.0) || !isClearOfTrack([dx, 0, dz], 55.0)) continue;
+      const dy0 = getTerrainY(dx, dz) - 0.25;
+      const dw = 68.0;
+      const dh = 0.8 + (Math.abs(dz) % 3) * 0.25;
+      mb.addPrism(dx, dy0, dy0 + dh, -dw * 0.55, dz - dw * 0.6, dw * 0.55, dz + dw * 0.6, -dw * 0.26, dz - dw * 0.3, dw * 0.26, dz + dw * 0.3, [0.82, 0.70, 0.51], [0.88, 0.76, 0.56], [0, 3]);
     }
   }
 
