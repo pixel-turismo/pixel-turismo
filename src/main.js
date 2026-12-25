@@ -1,5 +1,5 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=2";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=27";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=28";
 import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=30";
 import {
   CAR_DEFS,
@@ -25,7 +25,7 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=35";
+} from "./physics.js?v=36";
 import { RetroAudio } from "./audio.js?v=28";
 import { DualSenseController } from "./dualsense.js?v=25";
 import { IdleGuard } from "./idleGuard.js";
@@ -4929,6 +4929,24 @@ class PixelTurismoApp {
       !!(this.keys["KeyQ"] || this.touchState.lookBack || this.gamepadState?.lookBack);
     const hoodMount = this._getHoodCamMount(p.def);
 
+    // Smooth camera heading & vertical slope with dt-independent exponential damping,
+    // then place chase camera at a RIGID offset from interpolated pPose.pos so distance NEVER jitters!
+    const camDt = Math.min(0.05, Math.max(0.001, this._lastFrameDt || FIXED_DT));
+    const snapCam = lookingBack || this._wasLookingBack || this.camMode >= 2 || this.camHeading === undefined || !isFinite(this.camHeading);
+    if (snapCam) {
+      this.camHeading = pPose.heading;
+      this.camSlopeY = sSample.tangent[1] || 0;
+    } else {
+      let hErr = pPose.heading - this.camHeading;
+      while (hErr > Math.PI) hErr -= Math.PI * 2;
+      while (hErr < -Math.PI) hErr += Math.PI * 2;
+      const headBlend = 1 - Math.exp(-9.0 * camDt);
+      const slopeBlend = 1 - Math.exp(-5.5 * camDt);
+      this.camHeading += hErr * headBlend;
+      this.camSlopeY = (this.camSlopeY || 0) + ((sSample.tangent[1] || 0) - (this.camSlopeY || 0)) * slopeBlend;
+    }
+    const camFwd = Vec3.norm([Math.sin(this.camHeading), (this.camSlopeY || 0) * 0.72, Math.cos(this.camHeading)]);
+
     let desiredEye, desiredTarget, fov = 62;
     if (isFinishCinema) {
       // Modern GT-style post-race hero shot: sweeping from front-three-quarter looking at the player's car!
@@ -4964,14 +4982,14 @@ class PixelTurismoApp {
         fov = 66;
       }
     } else if (this.camMode === 0) {
-      // Chase Near (Classic GT!)
-      desiredEye = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, -6.6), [0, 2.35, 0]));
-      desiredTarget = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, 5.5), [0, 0.9, 0]));
+      // Chase Near (Classic GT — rigid slope-aligned distance, smooth trailing heading!)
+      desiredEye = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(camFwd, -6.6), [0, 2.28, 0]));
+      desiredTarget = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(camFwd, 6.0), [0, 0.95, 0]));
       fov = 64 + Math.min(12, Math.abs(pPose.speed) * 0.12);
     } else if (this.camMode === 1) {
-      // Chase Far
-      desiredEye = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, -9.8), [0, 3.6, 0]));
-      desiredTarget = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, 7.0), [0, 1.0, 0]));
+      // Chase Far (rigid slope-aligned distance so uphills never detach the car visually!)
+      desiredEye = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(camFwd, -9.4), [0, 3.15, 0]));
+      desiredTarget = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(camFwd, 7.5), [0, 1.05, 0]));
       fov = 66;
     } else if (this.camMode === 2) {
       // Hood Cam: per-car cowl height & hard lock so high speed never lags into cabin/windshield/headlights
@@ -4990,18 +5008,8 @@ class PixelTurismoApp {
     }
 
     if (!isFinishCinema) {
-      const snapCam = lookingBack || this._wasLookingBack || this.camMode >= 2;
-      if (snapCam) {
-        this.camPos = desiredEye;
-        this.camTarget = desiredTarget;
-      } else {
-        // Frame-rate-independent exponential smoothing chasing the interpolated player car pose
-        const camDt = Math.min(0.05, Math.max(0.001, this._lastFrameDt || FIXED_DT));
-        const posBlend = 1 - Math.exp(-12.5 * camDt);
-        const tgtBlend = 1 - Math.exp(-26.0 * camDt);
-        this.camPos = Vec3.lerp(this.camPos, desiredEye, posBlend);
-        this.camTarget = Vec3.lerp(this.camTarget, desiredTarget, tgtBlend);
-      }
+      this.camPos = desiredEye;
+      this.camTarget = desiredTarget;
     }
     this._wasLookingBack = lookingBack;
 
@@ -5044,7 +5052,17 @@ class PixelTurismoApp {
       const lightVP0 = this.renderer.computeCascadeLightVP(sunDir, c0Center, 24.0, 170.0);
       this.renderer.beginShadowPass(0, lightVP0);
       this.renderer.drawShadowMesh(this.trackInstance.mesh, Mat4.identity());
-      for (const item of carRenderItems) {
+      // Grounded soft contact shadows directly beneath every car's tires & floor (eliminates floating illusion on uphills/shadows!)
+    this.renderer.drawContactShadows(
+      carRenderItems.map((item) => ({
+        baseMat: item.baseMat,
+        halfW: item.car.def.isOpenWheel ? 1.18 : 1.12,
+        halfL: item.car.def.isOpenWheel ? 2.55 : 2.35,
+        alpha: 0.62,
+      }))
+    );
+
+    for (const item of carRenderItems) {
         const dx = item.pose.pos[0] - c0Center[0];
         const dz = item.pose.pos[2] - c0Center[2];
         if (dx * dx + dz * dz < 34 * 34) {
@@ -5055,7 +5073,17 @@ class PixelTurismoApp {
       const lightVP1 = this.renderer.computeCascadeLightVP(sunDir, c1Center, 115.0, 260.0);
       this.renderer.beginShadowPass(1, lightVP1);
       this.renderer.drawShadowMesh(this.trackInstance.mesh, Mat4.identity());
-      for (const item of carRenderItems) {
+      // Grounded soft contact shadows directly beneath every car's tires & floor (eliminates floating illusion on uphills/shadows!)
+    this.renderer.drawContactShadows(
+      carRenderItems.map((item) => ({
+        baseMat: item.baseMat,
+        halfW: item.car.def.isOpenWheel ? 1.18 : 1.12,
+        halfL: item.car.def.isOpenWheel ? 2.55 : 2.35,
+        alpha: 0.62,
+      }))
+    );
+
+    for (const item of carRenderItems) {
         const dx = item.pose.pos[0] - c1Center[0];
         const dz = item.pose.pos[2] - c1Center[2];
         if (dx * dx + dz * dz < 145 * 145) {
@@ -5103,6 +5131,16 @@ class PixelTurismoApp {
     } else if (this.raceMode === "MISSION" && this.missionGateMesh) {
       this.renderer.drawMesh(this.missionGateMesh, Mat4.identity());
     }
+
+    // Grounded soft contact shadows directly beneath every car's tires & floor (eliminates floating illusion on uphills/shadows!)
+    this.renderer.drawContactShadows(
+      carRenderItems.map((item) => ({
+        baseMat: item.baseMat,
+        halfW: item.car.def.isOpenWheel ? 1.18 : 1.12,
+        halfL: item.car.def.isOpenWheel ? 2.55 : 2.35,
+        alpha: 0.62,
+      }))
+    );
 
     for (const item of carRenderItems) {
       const { car, pose, baseMat, bodyMat, meshes } = item;

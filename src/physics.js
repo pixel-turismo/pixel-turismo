@@ -690,8 +690,8 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
     }
   }
 
-  const kerbBump = car.onKerb && Math.abs(car.speed) > 8 ? Math.abs(Math.sin(raceTime * 55)) * 0.025 : 0;
-  car.pos[1] = getRoadSurfaceY(sSample, proj.lateral, track.def) + kerbBump + 0.015;
+  const kerbBump = car.onKerb && Math.abs(car.speed) > 8 ? Math.abs(Math.sin(raceTime * 55)) * 0.008 : 0;
+  car.pos[1] = getRoadSurfaceY(sSample, proj.lateral, track.def) + kerbBump + 0.002;
 
   if (particles) {
     if ((car.slipRatio > 0.28 || (handbrake && Math.abs(car.speed) > 8)) && Math.random() < 0.45) {
@@ -1417,7 +1417,7 @@ export function enforceTrackBounds(car, track) {
       car.wallScrapeTimer = Math.max(car.wallScrapeTimer, Math.min(0.38, 0.20 + normalImpact * 0.022));
     }
   }
-  car.pos[1] = getRoadSurfaceY(sSample, proj.lateral, track.def) + 0.015;
+  car.pos[1] = getRoadSurfaceY(sSample, proj.lateral, track.def) + 0.002;
 }
 
 export function resolveCarCollisions(cars) {

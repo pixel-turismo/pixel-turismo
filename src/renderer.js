@@ -1448,6 +1448,74 @@ export class RetroRenderer {
     gl.useProgram(this.sceneProg);
   }
 
+  drawContactShadows(shadowItems) {
+    if (!shadowItems || shadowItems.length === 0 || !this.view || !this.proj) return;
+    const gl = this.gl;
+
+    const posArr = [];
+    const colArr = [];
+    const uvArr = [];
+    const alphaArr = [];
+
+    for (const item of shadowItems) {
+      const m = item.baseMat;
+      const hw = item.halfW || 1.05;
+      const hl = item.halfL || 2.35;
+      const y = 0.025;
+      const a = item.alpha ?? 0.56;
+
+      // Transform 4 local corners (-hw, y, -hl) .. (+hw, y, +hl) by car's road-aligned baseMat
+      const xform = (lx, ly, lz) => [
+        m[0] * lx + m[4] * ly + m[8] * lz + m[12],
+        m[1] * lx + m[5] * ly + m[9] * lz + m[13],
+        m[2] * lx + m[6] * ly + m[10] * lz + m[14],
+      ];
+      const p0 = xform(-hw, y, -hl);
+      const p1 = xform(hw, y, -hl);
+      const p2 = xform(hw, y, hl);
+      const p3 = xform(-hw, y, hl);
+
+      posArr.push(
+        p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2],
+        p0[0], p0[1], p0[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2]
+      );
+      for (let k = 0; k < 6; k++) {
+        colArr.push(0.02, 0.02, 0.03);
+        alphaArr.push(a);
+      }
+      uvArr.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+    }
+
+    if (posArr.length === 0) return;
+
+    gl.useProgram(this.particleProg);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.particleProg, "uProj"), false, this.proj);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.particleProg, "uView"), false, this.view);
+
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    if (gl.blendFuncSeparate) {
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    } else {
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    }
+    gl.depthMask(false);
+
+    gl.bindVertexArray(this.particleVAO);
+    const arrays = [posArr, colArr, uvArr, alphaArr];
+    arrays.forEach((arr, i) => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.particleBufs[i]);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW);
+    });
+
+    gl.drawArrays(gl.TRIANGLES, 0, posArr.length / 3);
+
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.enable(gl.CULL_FACE);
+    gl.useProgram(this.sceneProg);
+  }
+
   endFrame(postFx = null) {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
