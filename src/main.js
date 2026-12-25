@@ -1060,27 +1060,37 @@ class PixelTurismoApp {
       this._showScreen("TITLE");
     };
 
-    document.querySelectorAll("#gpw-diff-btns .pill").forEach((btn) => {
-      btn.onclick = () => {
-        document.querySelectorAll("#gpw-diff-btns .pill").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
+    const gpwDiffGroup = document.getElementById("gpw-diff-btns");
+    if (gpwDiffGroup) {
+      gpwDiffGroup.onclick = (e) => {
+        const btn = e.target.closest("[data-gpw-diff]");
+        if (!btn) return;
         this.gpwSelectedDiff = btn.dataset.gpwDiff || "PRO";
+        gpwDiffGroup.querySelectorAll("[data-gpw-diff]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.gpwDiff === this.gpwSelectedDiff);
+        });
         this._syncGPWeekendEconomics();
+        this.audio?.playBeep?.(640, 0.05, "triangle");
       };
-    });
+    }
 
     document.getElementById("btn-gpw-enter").onclick = () => {
       unlockAudio();
       this._enterGPWeekend();
     };
 
-    document.querySelectorAll("#rol-diff-btns .pill").forEach((btn) => {
-      btn.onclick = () => {
-        document.querySelectorAll("#rol-diff-btns .pill").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
+    const rolDiffGroup = document.getElementById("rol-diff-btns");
+    if (rolDiffGroup) {
+      rolDiffGroup.onclick = (e) => {
+        const btn = e.target.closest("[data-rol-diff]");
+        if (!btn) return;
         this.rolSelectedDiff = btn.dataset.rolDiff || "PRO";
+        rolDiffGroup.querySelectorAll("[data-rol-diff]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.rolDiff === this.rolSelectedDiff);
+        });
+        this.audio?.playBeep?.(640, 0.05, "triangle");
       };
-    });
+    }
 
     document.getElementById("btn-rol-enter").onclick = () => {
       unlockAudio();

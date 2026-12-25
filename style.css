@@ -3218,20 +3218,76 @@ body {
 .wh-diff-group {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   align-items: flex-end;
+  position: relative;
+  z-index: 3;
+  pointer-events: auto;
 }
 .wh-diff-group label {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   color: #9bb3db;
   letter-spacing: 0.7px;
 }
+.wh-diff-group .pill-group {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  position: relative;
+  z-index: 3;
+}
+.wh-diff-group .pill {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 96px;
+  padding: 7px 14px;
+  background: #141f36;
+  border: 1px solid #3f5888;
+  border-radius: 2px;
+  color: #d8e5fb;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  line-height: 1.2;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, transform 0.08s ease;
+}
+.wh-diff-group .pill:hover {
+  background: #1f3258;
+  border-color: #7eb0ff;
+  color: #ffffff;
+}
+.wh-diff-group .pill.active {
+  background: linear-gradient(180deg, #2d6ce6, #1b4aa8);
+  border-color: #6ce5ff;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(72, 168, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.wh-diff-group .pill[data-gpw-diff="GT_LEGEND"].active,
+.wh-diff-group .pill[data-rol-diff="GT_LEGEND"].active {
+  background: linear-gradient(180deg, #d93844, #961c26);
+  border-color: #ffd15c;
+  box-shadow: 0 0 12px rgba(255, 71, 82, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
 .wh-diff-group .pill small {
   display: block;
-  font-size: 9px;
-  font-weight: 700;
-  color: #ffd15c;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffd86b;
+  letter-spacing: 0.3px;
+  line-height: 1.1;
+  pointer-events: none;
+}
+.wh-diff-group .pill.active small {
+  color: #fff2b8;
 }
 
 .weekend-track-grid {
