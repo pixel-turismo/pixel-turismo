@@ -1,5 +1,5 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=2";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=26";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=27";
 import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=30";
 import {
   CAR_DEFS,
@@ -3493,12 +3493,13 @@ class PixelTurismoApp {
     }
 
     // Target FPS pacing (default 120 FPS; 0 = unlimited).
-    // Uses 0.5ms jitter tolerance so native 60Hz/120Hz displays run straight through with zero skipped frames,
+    // Uses 1.25–1.5ms jitter tolerance so native 60Hz/120Hz ProMotion displays never accidentally drop frames,
     // while 144Hz/240Hz displays throttle cleanly to the selected target FPS.
     if (this.targetFps > 0 && this._lastRenderTime > 0) {
       const minIntervalMs = 1000 / this.targetFps;
+      const tolMs = this.targetFps >= 100 ? 1.25 : 1.5;
       const elapsedMs = now - this._lastRenderTime;
-      if (elapsedMs < minIntervalMs - 0.5) {
+      if (elapsedMs < minIntervalMs - tolMs) {
         requestAnimationFrame((t) => this._loop(t));
         return;
       }
@@ -3510,6 +3511,7 @@ class PixelTurismoApp {
     const rawFrameSec = Math.max(0.0001, (now - this.lastFrameTime) / 1000);
     const dt = Math.min(MAX_FRAME_DT, Math.max(0.001, rawFrameSec));
     this.lastFrameTime = now;
+    this._lastFrameDt = dt;
 
     if (this.showFps) {
       this._fpsFrames = (this._fpsFrames || 0) + 1;
@@ -3649,12 +3651,69 @@ class PixelTurismoApp {
     }
   }
 
+  _snapshotCarPrevStates() {
+    for (const car of this.cars) {
+      car.prevPos = [car.pos[0], car.pos[1], car.pos[2]];
+      car.prevHeading = car.heading;
+      car.prevBodyRoll = car.bodyRoll;
+      car.prevBodyPitch = car.bodyPitch;
+      car.prevWheelSpin = car.wheelSpin;
+      car.prevSteerAngle = car.steerAngle;
+      car.prevSpeed = car.speed;
+      car.prevRenderTrackS = car.trackS;
+    }
+  }
+
+  _getInterpolatedCarPose(car, alpha) {
+    if (!car.prevPos || alpha >= 0.999) {
+      return {
+        pos: car.pos,
+        heading: car.heading,
+        bodyRoll: car.bodyRoll,
+        bodyPitch: car.bodyPitch,
+        wheelSpin: car.wheelSpin,
+        steerAngle: car.steerAngle,
+        speed: car.speed,
+        trackS: car.trackS,
+      };
+    }
+    const a = Math.max(0, Math.min(1, alpha));
+    const pos = [
+      car.prevPos[0] + (car.pos[0] - car.prevPos[0]) * a,
+      car.prevPos[1] + (car.pos[1] - car.prevPos[1]) * a,
+      car.prevPos[2] + (car.pos[2] - car.prevPos[2]) * a,
+    ];
+    let hDiff = car.heading - (car.prevHeading ?? car.heading);
+    while (hDiff > Math.PI) hDiff -= Math.PI * 2;
+    while (hDiff < -Math.PI) hDiff += Math.PI * 2;
+    const heading = (car.prevHeading ?? car.heading) + hDiff * a;
+
+    const totalLen = this.trackInstance?.spline?.totalLength || 1000;
+    const ps = car.prevRenderTrackS ?? car.trackS;
+    let sDiff = car.trackS - ps;
+    if (sDiff > totalLen * 0.5) sDiff -= totalLen;
+    if (sDiff < -totalLen * 0.5) sDiff += totalLen;
+    const trackS = ((ps + sDiff * a) % totalLen + totalLen) % totalLen;
+
+    return {
+      pos,
+      heading,
+      bodyRoll: (car.prevBodyRoll ?? car.bodyRoll) + (car.bodyRoll - (car.prevBodyRoll ?? car.bodyRoll)) * a,
+      bodyPitch: (car.prevBodyPitch ?? car.bodyPitch) + (car.bodyPitch - (car.prevBodyPitch ?? car.bodyPitch)) * a,
+      wheelSpin: (car.prevWheelSpin ?? car.wheelSpin) + (car.wheelSpin - (car.prevWheelSpin ?? car.wheelSpin)) * a,
+      steerAngle: (car.prevSteerAngle ?? car.steerAngle) + (car.steerAngle - (car.prevSteerAngle ?? car.steerAngle)) * a,
+      speed: (car.prevSpeed ?? car.speed) + (car.speed - (car.prevSpeed ?? car.speed)) * a,
+      trackS,
+    };
+  }
+
   _updateRace(dt) {
-    // Fixed 120Hz physics timestep accumulator (identical handling, AI & lap times across 60Hz/120Hz/240Hz)
+    // Fixed 120Hz physics timestep accumulator with prev->curr render interpolation (alpha = accum / FIXED_DT)
     const clampedDt = Math.min(MAX_FRAME_DT, Math.max(0, dt));
     this._physicsAccum = (this._physicsAccum || 0) + clampedDt;
     let steps = 0;
     while (this._physicsAccum >= FIXED_DT && steps < MAX_PHYSICS_STEPS) {
+      this._snapshotCarPrevStates();
       this._stepRacePhysics(FIXED_DT);
       this._physicsAccum -= FIXED_DT;
       steps++;
@@ -3666,6 +3725,7 @@ class PixelTurismoApp {
     if (steps === MAX_PHYSICS_STEPS && this._physicsAccum > FIXED_DT) {
       this._physicsAccum = FIXED_DT;
     }
+    this._renderAlpha = this.state === "RACING" ? Math.max(0, Math.min(1, this._physicsAccum / FIXED_DT)) : 1.0;
 
     const nowMs = performance.now();
     this._updateGamepadRumble(this.playerCar, nowMs);
@@ -4859,8 +4919,10 @@ class PixelTurismoApp {
   _renderRace(isFinishCinema = false) {
     if (!this.trackInstance || !this.playerCar) return;
     const p = this.playerCar;
-    const fwd = [Math.sin(p.heading), 0, Math.cos(p.heading)];
-    const sSample = this.trackInstance.spline.sampleAtS(p.trackS);
+    const renderAlpha = !isFinishCinema && this.state === "RACING" ? (this._renderAlpha ?? 1.0) : 1.0;
+    const pPose = this._getInterpolatedCarPose(p, renderAlpha);
+    const fwd = [Math.sin(pPose.heading), 0, Math.cos(pPose.heading)];
+    const sSample = this.trackInstance.spline.sampleAtS(pPose.trackS);
     const lookingBack =
       !isFinishCinema &&
       this.state === "RACING" &&
@@ -4872,7 +4934,7 @@ class PixelTurismoApp {
       // Modern GT-style post-race hero shot: sweeping from front-three-quarter looking at the player's car!
       const t = this.finishCinemaTimer;
       const orbitAngle =
-        p.heading +
+        pPose.heading +
         0.42 -
         (this.state === "RESULTS"
           ? 1.52 + (t - this.finishCinemaDuration) * 0.18
@@ -4880,11 +4942,11 @@ class PixelTurismoApp {
       const camDist = this.trackInstance.def.hasHarbor ? 4.8 : Math.max(5.1, 7.2 - Math.min(2.0, t * 0.36));
       const camHeight = 1.05 + Math.min(0.85, t * 0.14);
       desiredEye = [
-        p.pos[0] + Math.sin(orbitAngle) * camDist,
-        p.pos[1] + camHeight,
-        p.pos[2] + Math.cos(orbitAngle) * camDist,
+        pPose.pos[0] + Math.sin(orbitAngle) * camDist,
+        pPose.pos[1] + camHeight,
+        pPose.pos[2] + Math.cos(orbitAngle) * camDist,
       ];
-      desiredTarget = [p.pos[0], p.pos[1] + 0.68, p.pos[2]];
+      desiredTarget = [pPose.pos[0], pPose.pos[1] + 0.68, pPose.pos[2]];
       fov = 48;
       // Lock directly to the smooth orbiting offset around the moving car so high speed never causes lag behind the car
       this.camPos = desiredEye;
@@ -4893,37 +4955,37 @@ class PixelTurismoApp {
       // Rearview / Look Back camera (instant snap, clear of car roof/wing)
       if (this.camMode >= 2) {
         const ry = hoodMount.roofY + 0.34;
-        desiredEye = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, -0.35), [0, ry, 0]));
-        desiredTarget = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, -26), [0, ry - 0.25 - sSample.tangent[1] * 8, 0]));
+        desiredEye = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, -0.35), [0, ry, 0]));
+        desiredTarget = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, -26), [0, ry - 0.25 - sSample.tangent[1] * 8, 0]));
         fov = 72;
       } else {
-        desiredEye = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, 5.8), [0, 2.25, 0]));
-        desiredTarget = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, -12.0), [0, 0.9, 0]));
+        desiredEye = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, 5.8), [0, 2.25, 0]));
+        desiredTarget = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, -12.0), [0, 0.9, 0]));
         fov = 66;
       }
     } else if (this.camMode === 0) {
       // Chase Near (Classic GT!)
-      desiredEye = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, -6.6), [0, 2.35, 0]));
-      desiredTarget = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, 5.5), [0, 0.9, 0]));
-      fov = 64 + Math.min(12, Math.abs(p.speed) * 0.12);
+      desiredEye = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, -6.6), [0, 2.35, 0]));
+      desiredTarget = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, 5.5), [0, 0.9, 0]));
+      fov = 64 + Math.min(12, Math.abs(pPose.speed) * 0.12);
     } else if (this.camMode === 1) {
       // Chase Far
-      desiredEye = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, -9.8), [0, 3.6, 0]));
-      desiredTarget = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, 7.0), [0, 1.0, 0]));
+      desiredEye = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, -9.8), [0, 3.6, 0]));
+      desiredTarget = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, 7.0), [0, 1.0, 0]));
       fov = 66;
     } else if (this.camMode === 2) {
       // Hood Cam: per-car cowl height & hard lock so high speed never lags into cabin/windshield/headlights
       const hy = hoodMount.y;
       const hzCam = hoodMount.z;
-      desiredEye = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, hzCam), [0, hy, 0]));
-      desiredTarget = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, 24), [0, hy - 0.16 + sSample.tangent[1] * 8, 0]));
+      desiredEye = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, hzCam), [0, hy, 0]));
+      desiredTarget = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, 24), [0, hy - 0.16 + sSample.tangent[1] * 8, 0]));
       fov = 72;
     } else {
       // Roof / Driver Eye Cam (above cabin/helmet without clipping solid interior mesh)
       const cy = hoodMount.roofY;
       const cz = p.def.isF12026 ? 0.32 : 0.15;
-      desiredEye = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, cz), [0, cy, 0]));
-      desiredTarget = Vec3.add(p.pos, Vec3.add(Vec3.scale(fwd, 22), [0, cy - 0.28 + sSample.tangent[1] * 8, 0]));
+      desiredEye = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, cz), [0, cy, 0]));
+      desiredTarget = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, 22), [0, cy - 0.28 + sSample.tangent[1] * 8, 0]));
       fov = 74;
     }
 
@@ -4933,8 +4995,12 @@ class PixelTurismoApp {
         this.camPos = desiredEye;
         this.camTarget = desiredTarget;
       } else {
-        this.camPos = Vec3.lerp(this.camPos, desiredEye, 0.16);
-        this.camTarget = Vec3.lerp(this.camTarget, desiredTarget, 0.35);
+        // Frame-rate-independent exponential smoothing chasing the interpolated player car pose
+        const camDt = Math.min(0.05, Math.max(0.001, this._lastFrameDt || FIXED_DT));
+        const posBlend = 1 - Math.exp(-12.5 * camDt);
+        const tgtBlend = 1 - Math.exp(-26.0 * camDt);
+        this.camPos = Vec3.lerp(this.camPos, desiredEye, posBlend);
+        this.camTarget = Vec3.lerp(this.camTarget, desiredTarget, tgtBlend);
       }
     }
     this._wasLookingBack = lookingBack;
@@ -4949,37 +5015,38 @@ class PixelTurismoApp {
         }
       : baseTheme;
 
-    // Precompute car transforms once for optional 2-Cascade CSM pass & main scene pass
+    // Precompute interpolated car transforms once for optional 2-Cascade CSM pass & main scene pass
     const carRenderItems = this.cars.map((car) => {
-      const cs = this.trackInstance.spline.sampleAtS(car.trackS);
-      const hX = Math.sin(car.heading);
-      const hZ = Math.cos(car.heading);
+      const pose = car.isPlayer ? pPose : this._getInterpolatedCarPose(car, renderAlpha);
+      const cs = this.trackInstance.spline.sampleAtS(pose.trackS);
+      const hX = Math.sin(pose.heading);
+      const hZ = Math.cos(pose.heading);
       const slopeAlongHeading = -(hX * cs.up[0] + hZ * cs.up[2]) / Math.max(0.25, cs.up[1]);
       const cFwd = Vec3.norm([hX, slopeAlongHeading, hZ]);
       const cRight = Vec3.norm(Vec3.cross(cs.up, cFwd));
       const cUp = Vec3.norm(Vec3.cross(cFwd, cRight));
 
-      const baseMat = Mat4.fromBasisPos(cRight, cUp, cFwd, car.pos);
-      let bodyMat = Mat4.multiply(baseMat, Mat4.rotateZ(car.bodyRoll));
-      bodyMat = Mat4.multiply(bodyMat, Mat4.rotateX(car.bodyPitch));
+      const baseMat = Mat4.fromBasisPos(cRight, cUp, cFwd, pose.pos);
+      let bodyMat = Mat4.multiply(baseMat, Mat4.rotateZ(pose.bodyRoll));
+      bodyMat = Mat4.multiply(bodyMat, Mat4.rotateX(pose.bodyPitch));
       const carIdx = CAR_DEFS.indexOf(car.def);
       const meshes = this._getCarMeshes(carIdx, car.colorIdx);
-      return { car, baseMat, bodyMat, meshes };
+      return { car, pose, baseMat, bodyMat, meshes };
     });
 
     // Optional 2-Cascade Shadow Map (CSM) depth pass (0 overhead when disabled)
     if (this.renderer.fxShadows && !sSample.tunnel) {
       const sunDir = activeTheme.sunDir || [0.5, 0.85, 0.3];
       const camFwdFlat = Vec3.norm([this.camTarget[0] - this.camPos[0], 0, this.camTarget[2] - this.camPos[2]]);
-      const c0Center = [p.pos[0] + camFwdFlat[0] * 6.0, p.pos[1], p.pos[2] + camFwdFlat[2] * 6.0];
-      const c1Center = [p.pos[0] + camFwdFlat[0] * 48.0, p.pos[1], p.pos[2] + camFwdFlat[2] * 48.0];
+      const c0Center = [pPose.pos[0] + camFwdFlat[0] * 6.0, pPose.pos[1], pPose.pos[2] + camFwdFlat[2] * 6.0];
+      const c1Center = [pPose.pos[0] + camFwdFlat[0] * 48.0, pPose.pos[1], pPose.pos[2] + camFwdFlat[2] * 48.0];
 
       const lightVP0 = this.renderer.computeCascadeLightVP(sunDir, c0Center, 24.0, 170.0);
       this.renderer.beginShadowPass(0, lightVP0);
       this.renderer.drawShadowMesh(this.trackInstance.mesh, Mat4.identity());
       for (const item of carRenderItems) {
-        const dx = item.car.pos[0] - c0Center[0];
-        const dz = item.car.pos[2] - c0Center[2];
+        const dx = item.pose.pos[0] - c0Center[0];
+        const dz = item.pose.pos[2] - c0Center[2];
         if (dx * dx + dz * dz < 34 * 34) {
           this._drawCarShadowModel(item.meshes, item.bodyMat, item.car.activeWingOpen);
         }
@@ -4989,8 +5056,8 @@ class PixelTurismoApp {
       this.renderer.beginShadowPass(1, lightVP1);
       this.renderer.drawShadowMesh(this.trackInstance.mesh, Mat4.identity());
       for (const item of carRenderItems) {
-        const dx = item.car.pos[0] - c1Center[0];
-        const dz = item.car.pos[2] - c1Center[2];
+        const dx = item.pose.pos[0] - c1Center[0];
+        const dz = item.pose.pos[2] - c1Center[2];
         if (dx * dx + dz * dz < 145 * 145) {
           this._drawCarShadowModel(item.meshes, item.bodyMat, item.car.activeWingOpen);
         }
@@ -5038,13 +5105,13 @@ class PixelTurismoApp {
     }
 
     for (const item of carRenderItems) {
-      const { car, baseMat, bodyMat, meshes } = item;
+      const { car, pose, baseMat, bodyMat, meshes } = item;
       this._drawCarModel(
         car.def,
         meshes,
         bodyMat,
-        car.steerAngle,
-        car.wheelSpin,
+        pose.steerAngle,
+        pose.wheelSpin,
         car.braking,
         car.activeWingOpen,
         baseMat,
@@ -5058,15 +5125,15 @@ class PixelTurismoApp {
     const postFx = { timeSec: this.raceTime || 0, speedBlur: 0, heatStrength: 0, sunVisible: 0 };
 
     if (this.renderer.fxMotionBlur && !isFinishCinema && this.state === "RACING") {
-      const spd = Math.abs(p.speed || 0);
+      const spd = Math.abs(pPose.speed || 0);
       postFx.speedBlur = Math.max(0, Math.min(1, (spd - 38) / 56));
     }
 
     if (this.renderer.fxHeatHaze && !isFinishCinema && !lookingBack && this.camMode < 2) {
       const exhaustWorld = [
-        p.pos[0] - fwd[0] * 2.25,
-        p.pos[1] + 0.38,
-        p.pos[2] - fwd[2] * 2.25,
+        pPose.pos[0] - fwd[0] * 2.25,
+        pPose.pos[1] + 0.38,
+        pPose.pos[2] - fwd[2] * 2.25,
       ];
       const ep = Mat4.projectToUV(exhaustWorld, this.renderer.proj, this.renderer.view);
       if (ep.inFront && ep.u > 0.05 && ep.u < 0.95 && ep.v > 0.02 && ep.v < 0.95) {

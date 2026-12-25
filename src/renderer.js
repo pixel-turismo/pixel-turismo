@@ -1232,11 +1232,14 @@ export class RetroRenderer {
       gl.deleteRenderbuffer(this.fboDepth);
     }
 
+    const isHD = (this.baseW || 640) >= 1280;
+    const filterMode = isHD ? gl.LINEAR : gl.NEAREST;
+
     this.fboTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.fboTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.internalW, this.internalH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filterMode);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filterMode);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
@@ -1263,11 +1266,20 @@ export class RetroRenderer {
       this.canvas.height = h;
     }
 
-    // Match internal retro FBO aspect ratio to actual viewport so pixels stay square without stretching
-    const aspect = Math.max(0.4, Math.min(2.2, cw / ch));
-    const budget = (this.baseW || 640) * (this.baseH || 400);
-    const targetW = Math.min(w, Math.max(220, Math.round(Math.sqrt(budget * aspect))));
-    const targetH = Math.min(h, Math.max(200, Math.round(Math.sqrt(budget / aspect))));
+    // In 1080p HD mode, match the FBO 1:1 to canvas pixels (capped at 2560px) to avoid fractional nearest-neighbor pixel shimmer.
+    // In retro modes (320x200..640x400), preserve square retro pixel density matched to viewport aspect.
+    let targetW, targetH;
+    if ((this.baseW || 640) >= 1280) {
+      const maxDim = Math.max(w, h);
+      const scale = maxDim > 2560 ? 2560 / maxDim : 1;
+      targetW = Math.max(320, Math.round(w * scale));
+      targetH = Math.max(200, Math.round(h * scale));
+    } else {
+      const aspect = Math.max(0.4, Math.min(2.2, cw / ch));
+      const budget = (this.baseW || 640) * (this.baseH || 400);
+      targetW = Math.min(w, Math.max(220, Math.round(Math.sqrt(budget * aspect))));
+      targetH = Math.min(h, Math.max(200, Math.round(Math.sqrt(budget / aspect))));
+    }
     if (Math.abs(targetW - this.internalW) >= 2 || Math.abs(targetH - this.internalH) >= 2) {
       this.internalW = targetW;
       this.internalH = targetH;
