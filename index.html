@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=29" />
+  <link rel="stylesheet" href="style.css?v=30" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -36,6 +36,10 @@
 
       <div class="title-menu">
         <button id="btn-start-race" class="gt-btn primary">🏁 GRAND PRIX / 開始競賽</button>
+        <div class="title-weekend-row">
+          <button id="btn-gp-weekend" class="gt-btn weekend-btn">🏆 GRAND PRIX WEEKEND<small>單站大獎賽 · FP / 排位 / 20車正賽</small></button>
+          <button id="btn-road-of-legend" class="gt-btn legend-btn">👑 ROAD OF LEGEND<small>傳奇之路 · 三站 F1 錦標賽</small></button>
+        </div>
         <button id="btn-time-trial" class="gt-btn">⏱ TIME TRIAL / 單圈計時挑戰</button>
         <button id="btn-missions" class="gt-btn">🎯 MISSIONS / 任務挑戰 (36 關)</button>
         <button id="btn-license-center" class="gt-btn">🎓 LICENSE CENTER / 考車牌執照中心</button>
@@ -540,6 +544,14 @@
       </div>
 
       <div class="hud-top-center">
+        <div id="weekend-phase-bar" class="weekend-phase-bar hidden">
+          <span id="wp-round-label" class="wp-round-label">GP WEEKEND</span>
+          <span id="wp-step-fp" class="wp-step">FP 練習</span>
+          <span class="wp-arrow">▸</span>
+          <span id="wp-step-quali" class="wp-step">QUALI 排位</span>
+          <span class="wp-arrow">▸</span>
+          <span id="wp-step-race" class="wp-step">RACE 20車</span>
+        </div>
         <div id="start-lights" class="start-lights hidden">
           <span class="light"></span>
           <span class="light"></span>
@@ -554,6 +566,7 @@
 
       <div class="hud-top-right">
         <div class="hud-actions-row">
+          <button id="btn-skip-fp-hud" class="hud-btn hud-skip-fp hidden" title="跳過練習賽進入排位賽">⏭ 跳過練習</button>
           <button id="btn-cam" class="hud-btn">📷 [V] <span id="cam-label">CHASE</span></button>
           <button id="btn-reset-hud" class="hud-btn" title="重置回賽道">↺</button>
           <button id="btn-touch-hud" class="hud-btn" title="切換螢幕觸控按鍵">📱</button>
@@ -643,6 +656,8 @@
         </div>
 
         <button id="btn-resume" class="gt-btn primary full">▶ 繼續比賽 RESUME</button>
+        <button id="btn-pause-skip-fp" class="gt-btn full weekend-action-btn hidden">⏭ 跳過練習賽 → 進入排位賽</button>
+        <button id="btn-pause-skip-quali" class="gt-btn full weekend-action-btn hidden">⏭ 結束排位賽 → 查看起跑順位 (P20)</button>
         <button id="btn-restart" class="gt-btn full">↻ 重新開始 RESTART</button>
         <button id="btn-quit-race" class="gt-btn full">⏏ 返回賽道選單 EXIT</button>
       </div>
@@ -668,11 +683,151 @@
           <tbody id="results-tbody"></tbody>
         </table>
         <div id="results-breakdown" class="results-breakdown"></div>
+        <div id="results-champ-box" class="results-champ-box hidden">
+          <div id="results-champ-title" class="results-champ-title">👑 ROAD OF LEGEND — 錦標賽總積分榜 (F1 積分制)</div>
+          <div class="results-champ-table-wrap">
+            <table class="results-table champ-table">
+              <thead>
+                <tr><th>POS</th><th>DRIVER</th><th>R1</th><th>R2</th><th>R3</th><th>PTS</th></tr>
+              </thead>
+              <tbody id="results-champ-tbody"></tbody>
+            </table>
+          </div>
+        </div>
         <div id="results-reward" class="results-reward">+ CR 25,000</div>
         <div class="results-actions">
+          <button id="btn-res-next-round" class="gt-btn primary hidden">⏭ 前往下一站週末 ▸</button>
+          <button id="btn-res-save-exit" class="gt-btn hidden">💾 儲存進度返回主選單</button>
           <button id="btn-res-retry" class="gt-btn primary">↻ 再賽一場</button>
           <button id="btn-res-tracks" class="gt-btn">🗺 更換賽道</button>
           <button id="btn-res-garage" class="gt-btn">🚗 回車庫換車</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GRAND PRIX WEEKEND SETUP SCREEN -->
+    <div id="screen-gp-weekend" class="overlay-screen">
+      <div class="topbar">
+        <button id="btn-gpw-back" class="gt-btn small">◀ 返回</button>
+        <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />GRAND PRIX WEEKEND // 單站大獎賽週末</div>
+        <div id="gpw-credits-display" class="credits-pill">CR 15,000</div>
+      </div>
+
+      <div class="weekend-setup-body">
+        <div class="weekend-hero-banner">
+          <div class="wh-left">
+            <div class="wh-badge">🏎 指定賽車：#16 2026年F1原型車 (Apex-26) · 免費配車（不影響車庫改裝）</div>
+            <div class="wh-flow">
+              <span class="wp-step active">1. FP 自由練習 (3圈 · 可隨時跳過)</span>
+              <span class="wp-arrow">▸</span>
+              <span class="wp-step active">2. QUALI 排位賽 (2圈計時 · 模擬19 AI)</span>
+              <span class="wp-arrow">▸</span>
+              <span class="wp-step active">3. MAIN RACE 20車大亂鬥 (依排位起跑)</span>
+            </div>
+          </div>
+          <div class="wh-diff-group">
+            <label>選擇難度與獎金檔位</label>
+            <div id="gpw-diff-btns" class="pill-group">
+              <button type="button" class="pill" data-gpw-diff="AMATEUR">AMATEUR<small>25k Cr</small></button>
+              <button type="button" class="pill active" data-gpw-diff="PRO">PRO<small>50k Cr</small></button>
+              <button type="button" class="pill" data-gpw-diff="GT_LEGEND">GT LEGEND<small>100k Cr</small></button>
+            </div>
+          </div>
+        </div>
+
+        <div id="gpw-track-grid" class="track-cards weekend-track-grid"></div>
+
+        <div class="weekend-footer-bar">
+          <div id="gpw-economics" class="weekend-econ">
+            <span>參加費：<b id="gpw-fee-val">50,000 Cr</b></span>
+            <span>正賽圈數：<b id="gpw-laps-val">7 LAPS</b></span>
+            <span>冠軍獎金：<b id="gpw-prize-val" class="gold">245,000 Cr</b> + 最快圈/零碰撞</span>
+          </div>
+          <div class="weekend-footer-right">
+            <span id="gpw-error-msg" class="weekend-error hidden"></span>
+            <button id="btn-gpw-enter" class="gt-btn primary">💳 繳付參加費並展開週末 ▸</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROAD OF LEGEND SETUP & CHAMPIONSHIP HUB -->
+    <div id="screen-road-legend" class="overlay-screen">
+      <div class="topbar">
+        <button id="btn-rol-back" class="gt-btn small">◀ 返回</button>
+        <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />ROAD OF LEGEND // 傳奇之路三站錦標賽</div>
+        <div id="rol-credits-display" class="credits-pill">CR 15,000</div>
+      </div>
+
+      <div class="weekend-setup-body">
+        <div id="rol-resume-banner" class="rol-resume-banner hidden">
+          <div class="rol-resume-info">
+            <div class="wh-badge">💾 偵測到進行中的傳奇錦標賽</div>
+            <div id="rol-resume-text" class="rol-resume-text"></div>
+          </div>
+          <div class="rol-resume-actions">
+            <button id="btn-rol-resume" class="gt-btn primary">▶ 繼續進行中錦標賽 ▸</button>
+            <button id="btn-rol-abandon" class="gt-btn small danger">🗑 放棄此賽季</button>
+          </div>
+        </div>
+
+        <div class="weekend-hero-banner legend-hero">
+          <div class="wh-left">
+            <div class="wh-badge gold">👑 三站式 F1 傳奇巡迴賽 · F1 積分制 (25-18-15-12-10-8-6-4-2-1)</div>
+            <div class="wh-flow">
+              <span class="wp-step active">每站均含：FP 3圈(可跳過) ▸ QUALI 2圈排位 ▸ 20車正賽</span>
+              <span class="wp-step gold">🏆 三站總冠軍額外大獎 +1,500,000 Cr</span>
+            </div>
+          </div>
+          <div class="wh-diff-group">
+            <label>錦標賽 AI 難度</label>
+            <div id="rol-diff-btns" class="pill-group">
+              <button type="button" class="pill" data-rol-diff="AMATEUR">AMATEUR</button>
+              <button type="button" class="pill active" data-rol-diff="PRO">PRO</button>
+              <button type="button" class="pill" data-rol-diff="GT_LEGEND">GT LEGEND</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="rol-series-grid" class="rol-series-grid"></div>
+
+        <div class="weekend-footer-bar">
+          <div id="rol-economics" class="weekend-econ">
+            <span>全系列報名費：<b id="rol-fee-val">300,000 Cr</b></span>
+            <span>單站冠軍：<b id="rol-round-prize-val" class="gold">260,000 Cr</b></span>
+            <span>總冠軍獎金：<b id="rol-champ-prize-val" class="gold">+1,500,000 Cr</b></span>
+          </div>
+          <div class="weekend-footer-right">
+            <span id="rol-error-msg" class="weekend-error hidden"></span>
+            <button id="btn-rol-enter" class="gt-btn primary">👑 繳付報名費並展開傳奇三部曲 ▸</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- QUALIFYING RESULTS & P1-P20 STARTING GRID MODAL -->
+    <div id="screen-quali-results" class="overlay-screen modal-backdrop">
+      <div class="modal-box wide quali-modal-box">
+        <div class="weekend-phase-bar inline">
+          <span id="qm-round-label" class="wp-round-label">GP WEEKEND</span>
+          <span class="wp-step done">FP ✔</span>
+          <span class="wp-arrow">▸</span>
+          <span class="wp-step done">QUALI ✔</span>
+          <span class="wp-arrow">▸</span>
+          <span class="wp-step active">RACE 20車</span>
+        </div>
+        <h2 id="quali-title">QUALIFYING CLASSIFICATION // P1–P20 起跑順位</h2>
+        <div id="quali-player-summary" class="quali-player-summary"></div>
+        <div class="quali-table-wrap">
+          <table class="results-table quali-table">
+            <thead>
+              <tr><th>GRID</th><th>DRIVER</th><th>CAR</th><th>BEST LAP</th><th>GAP</th></tr>
+            </thead>
+            <tbody id="quali-tbody"></tbody>
+          </table>
+        </div>
+        <div class="results-actions">
+          <button id="btn-quali-start-race" class="gt-btn primary">🚦 進入 20 車正賽 ▸</button>
         </div>
       </div>
     </div>
@@ -717,7 +872,7 @@
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-  <script type="module" src="src/main.js?v=58"></script>
+  <script type="module" src="src/main.js?v=59"></script>
   <script>
     if (
       "serviceWorker" in navigator &&

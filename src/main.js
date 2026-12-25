@@ -54,6 +54,20 @@ import {
   isBetterMissionValue,
   resolveMissionGeometry,
 } from "./missions.js?v=22";
+import {
+  F1_POINTS_TABLE,
+  GP_WEEKEND_DIFFS,
+  LEGEND_SERIES,
+  applyRoundPoints,
+  buildWeekendRoster,
+  createInitialChampionshipStandings,
+  getF1PointsForPos,
+  getLegendEntryFee,
+  getLegendSeries,
+  getSortedChampionshipStandings,
+  getWeekendPositionPrize,
+  simulateQualifyingGrid,
+} from "./weekends.js?v=1";
 
 export const BASE_RACE_PRIZE = 22500; // 3 LAPS + AMATEUR + 5 AI baseline (20,000-25,000 Cr)
 export const DIFF_MULTIPLIERS = {
@@ -132,6 +146,8 @@ function defaultSave() {
     upgrades: {},
     licenses,
     missions,
+    legendTrophies: {},
+    roadOfLegend: null,
     lastCarId: "supra_a80",
     lastColorIdx: 0,
     bestLaps: {},
@@ -221,6 +237,14 @@ export function normalizeSave(raw) {
     upgrades,
     licenses,
     missions,
+    legendTrophies: raw.legendTrophies && typeof raw.legendTrophies === "object" ? raw.legendTrophies : {},
+    roadOfLegend:
+      raw.roadOfLegend &&
+      typeof raw.roadOfLegend === "object" &&
+      typeof raw.roadOfLegend.seriesId === "string" &&
+      Array.isArray(raw.roadOfLegend.roster)
+        ? raw.roadOfLegend
+        : null,
     lastCarId: CAR_DEFS.some((c) => c.id === raw.lastCarId) ? raw.lastCarId : base.lastCarId,
     lastColorIdx: typeof raw.lastColorIdx === "number" ? Math.max(0, Math.floor(raw.lastColorIdx)) : 0,
     bestLaps: raw.bestLaps && typeof raw.bestLaps === "object" ? raw.bestLaps : {},
@@ -569,6 +593,11 @@ class PixelTurismoApp {
     this.aiTier = "PRO";
     this.aiCount = 5;
     this.sameCarMode = false;
+    this.gpwSelectedDiff = "PRO";
+    this.gpwSelectedTrackIdx = 0;
+    this.rolSelectedSeriesId = LEGEND_SERIES[0].id;
+    this.rolSelectedDiff = "PRO";
+    this.activeWeekend = null;
     this.finishCinemaTimer = 0;
     this.finishCinemaDuration = 5.4;
 
@@ -756,6 +785,9 @@ class PixelTurismoApp {
     if (name === "TITLE") document.getElementById("screen-title").classList.add("active");
     else if (name === "GARAGE") document.getElementById("screen-garage").classList.add("active");
     else if (name === "TRACKS") document.getElementById("screen-tracks").classList.add("active");
+    else if (name === "GP_WEEKEND") document.getElementById("screen-gp-weekend").classList.add("active");
+    else if (name === "ROAD_OF_LEGEND") document.getElementById("screen-road-legend").classList.add("active");
+    else if (name === "QUALI_RESULTS") document.getElementById("screen-quali-results").classList.add("active");
     else if (name === "LICENSE") document.getElementById("screen-license").classList.add("active");
     else if (name === "MISSIONS") document.getElementById("screen-missions").classList.add("active");
     else if (name === "MISSION_BRIEFING") {
@@ -922,6 +954,9 @@ class PixelTurismoApp {
       screenName === "TUNE_CONFIRM" ||
       screenName === "CAR_STORY" ||
       screenName === "TRACKS" ||
+      screenName === "GP_WEEKEND" ||
+      screenName === "ROAD_OF_LEGEND" ||
+      screenName === "QUALI_RESULTS" ||
       screenName === "LICENSE" ||
       screenName === "MISSIONS" ||
       screenName === "MISSION_BRIEFING" ||
@@ -999,6 +1034,107 @@ class PixelTurismoApp {
       this.state = "GARAGE";
       this._showScreen("GARAGE");
       this._renderGarageSelection();
+    };
+
+    document.getElementById("btn-gp-weekend").onclick = () => {
+      unlockAudio();
+      this.state = "GP_WEEKEND";
+      this._populateGPWeekend();
+      this._showScreen("GP_WEEKEND");
+    };
+
+    document.getElementById("btn-road-of-legend").onclick = () => {
+      unlockAudio();
+      this.state = "ROAD_OF_LEGEND";
+      this._populateRoadOfLegend();
+      this._showScreen("ROAD_OF_LEGEND");
+    };
+
+    document.getElementById("btn-gpw-back").onclick = () => {
+      this.state = "TITLE";
+      this._showScreen("TITLE");
+    };
+
+    document.getElementById("btn-rol-back").onclick = () => {
+      this.state = "TITLE";
+      this._showScreen("TITLE");
+    };
+
+    document.querySelectorAll("#gpw-diff-btns .pill").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll("#gpw-diff-btns .pill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        this.gpwSelectedDiff = btn.dataset.gpwDiff || "PRO";
+        this._syncGPWeekendEconomics();
+      };
+    });
+
+    document.getElementById("btn-gpw-enter").onclick = () => {
+      unlockAudio();
+      this._enterGPWeekend();
+    };
+
+    document.querySelectorAll("#rol-diff-btns .pill").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll("#rol-diff-btns .pill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        this.rolSelectedDiff = btn.dataset.rolDiff || "PRO";
+      };
+    });
+
+    document.getElementById("btn-rol-enter").onclick = () => {
+      unlockAudio();
+      this._enterRoadOfLegend();
+    };
+
+    document.getElementById("btn-rol-resume").onclick = () => {
+      unlockAudio();
+      this._resumeRoadOfLegend();
+    };
+
+    document.getElementById("btn-rol-abandon").onclick = () => {
+      this.save.roadOfLegend = null;
+      writeSave(this.save);
+      this._populateRoadOfLegend();
+      this.audio?.playBeep?.(300, 0.12);
+    };
+
+    document.getElementById("btn-skip-fp-hud").onclick = () => {
+      if (this.activeWeekend && this.activeWeekend.phase === "FP") {
+        this.audio?.playBeep?.(720, 0.12);
+        this._startWeekendSession("QUALI");
+      }
+    };
+
+    document.getElementById("btn-pause-skip-fp").onclick = () => {
+      if (this.activeWeekend && this.activeWeekend.phase === "FP") {
+        this.audio?.playBeep?.(720, 0.12);
+        this._startWeekendSession("QUALI");
+      }
+    };
+
+    document.getElementById("btn-pause-skip-quali").onclick = () => {
+      if (this.activeWeekend && this.activeWeekend.phase === "QUALI") {
+        this.audio?.playBeep?.(600, 0.12);
+        this._finishQualifyingSession();
+      }
+    };
+
+    document.getElementById("btn-quali-start-race").onclick = () => {
+      if (this.activeWeekend && Array.isArray(this.activeWeekend.qualiGrid)) {
+        this.audio?.playBeep?.(820, 0.15);
+        this._startWeekendSession("RACE");
+      }
+    };
+
+    document.getElementById("btn-res-next-round").onclick = () => {
+      this._advanceRoadOfLegendRound();
+    };
+
+    document.getElementById("btn-res-save-exit").onclick = () => {
+      this.audio.stopEngine();
+      this.state = "TITLE";
+      this._showScreen("TITLE");
     };
 
     document.getElementById("btn-time-trial").onclick = () => {
@@ -1729,6 +1865,8 @@ class PixelTurismoApp {
         this._startLicenseTest(this.activeLicenseTest.id);
       } else if (this.raceMode === "SENNA_DUEL") {
         this._startSennaDuel();
+      } else if ((this.raceMode === "GP_WEEKEND" || this.raceMode === "ROAD_OF_LEGEND") && this.activeWeekend) {
+        this._startWeekendSession(this.activeWeekend.phase || "FP");
       } else {
         this._startRace();
       }
@@ -1750,6 +1888,14 @@ class PixelTurismoApp {
         this.state = "LICENSE";
         this._populateLicenseCenter();
         this._showScreen("LICENSE");
+      } else if (this.raceMode === "GP_WEEKEND") {
+        this.state = "GP_WEEKEND";
+        this._populateGPWeekend();
+        this._showScreen("GP_WEEKEND");
+      } else if (this.raceMode === "ROAD_OF_LEGEND") {
+        this.state = "ROAD_OF_LEGEND";
+        this._populateRoadOfLegend();
+        this._showScreen("ROAD_OF_LEGEND");
       } else {
         this.state = "TRACKS";
         this._populateTracks();
@@ -1759,7 +1905,15 @@ class PixelTurismoApp {
 
     document.getElementById("btn-res-retry").onclick = () => {
       if (this.raceMode === "SENNA_DUEL") this._startSennaDuel();
-      else this._startRace();
+      else if (this.raceMode === "GP_WEEKEND") {
+        this.state = "GP_WEEKEND";
+        this._populateGPWeekend();
+        this._showScreen("GP_WEEKEND");
+      } else if (this.raceMode === "ROAD_OF_LEGEND") {
+        this.state = "ROAD_OF_LEGEND";
+        this._populateRoadOfLegend();
+        this._showScreen("ROAD_OF_LEGEND");
+      } else this._startRace();
     };
     document.getElementById("btn-skip-cinema").onclick = () => this._showResultsModal();
     document.getElementById("btn-res-tracks").onclick = () => {
@@ -2768,6 +2922,10 @@ class PixelTurismoApp {
     this._syncTouchVisibility();
     document.getElementById("aero-pill").classList.toggle("hidden", !playerDef.isF12026);
     document.getElementById("license-hud-goal").classList.add("hidden");
+    document.getElementById("weekend-phase-bar")?.classList.add("hidden");
+    document.getElementById("btn-skip-fp-hud")?.classList.add("hidden");
+    document.getElementById("btn-pause-skip-fp")?.classList.add("hidden");
+    document.getElementById("btn-pause-skip-quali")?.classList.add("hidden");
     document.getElementById("hud-pos-box").classList.toggle("hidden", this.raceMode === "TIME_TRIAL");
     document.getElementById("start-lights").classList.remove("hidden");
     document.getElementById("race-banner").classList.add("hidden");
@@ -2777,6 +2935,502 @@ class PixelTurismoApp {
     }
     this.state = "RACING";
     this._showScreen("RACING");
+  }
+
+  _populateGPWeekend() {
+    const crEl = document.getElementById("gpw-credits-display");
+    if (crEl) crEl.textContent = `CR ${this.save.credits.toLocaleString()}`;
+    const errEl = document.getElementById("gpw-error-msg");
+    if (errEl) {
+      errEl.textContent = "";
+      errEl.classList.add("hidden");
+    }
+
+    document.querySelectorAll("#gpw-diff-btns .pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.gpwDiff === this.gpwSelectedDiff);
+    });
+
+    const grid = document.getElementById("gpw-track-grid");
+    if (grid) {
+      grid.innerHTML = "";
+      TRACK_DEFS.forEach((tr, idx) => {
+        const card = document.createElement("div");
+        card.className = "track-card" + (idx === this.gpwSelectedTrackIdx ? " selected" : "");
+        const best = this.save.bestLaps[tr.id];
+        card.innerHTML = `
+          <div class="track-svg-wrap">${this._buildTrackSVG(tr)}</div>
+          <h3>${tr.zhName}</h3>
+          <div class="track-en">${tr.name} · ${tr.country}</div>
+          <div class="track-meta">${tr.realLength} · ${tr.corners} 彎 · ${tr.difficulty}</div>
+          <div class="track-best">BEST: ${best ? formatTime(best.time) : "--:--.---"}</div>
+        `;
+        card.onclick = () => {
+          this.gpwSelectedTrackIdx = idx;
+          this._populateGPWeekend();
+        };
+        grid.appendChild(card);
+      });
+    }
+    this._syncGPWeekendEconomics();
+  }
+
+  _syncGPWeekendEconomics() {
+    const diff = GP_WEEKEND_DIFFS[this.gpwSelectedDiff] || GP_WEEKEND_DIFFS.PRO;
+    const feeEl = document.getElementById("gpw-fee-val");
+    const lapsEl = document.getElementById("gpw-laps-val");
+    const prizeEl = document.getElementById("gpw-prize-val");
+    if (feeEl) feeEl.textContent = `${diff.entryFee.toLocaleString()} Cr`;
+    if (lapsEl) lapsEl.textContent = `${diff.laps} LAPS`;
+    if (prizeEl) prizeEl.textContent = `${diff.prizeP1.toLocaleString()} Cr`;
+  }
+
+  _enterGPWeekend() {
+    const diff = GP_WEEKEND_DIFFS[this.gpwSelectedDiff] || GP_WEEKEND_DIFFS.PRO;
+    const errEl = document.getElementById("gpw-error-msg");
+    if (this.save.credits < diff.entryFee) {
+      if (errEl) {
+        errEl.textContent = `⚠️ 積分不足！需要 ${diff.entryFee.toLocaleString()} Cr（目前餘額 ${this.save.credits.toLocaleString()} Cr）`;
+        errEl.classList.remove("hidden");
+      }
+      this.audio?.playBeep?.(220, 0.16);
+      return;
+    }
+
+    this.save.credits -= diff.entryFee;
+    writeSave(this.save);
+    const trackDef = TRACK_DEFS[this.gpwSelectedTrackIdx] || TRACK_DEFS[0];
+    const roster = buildWeekendRoster("GP_WEEKEND", "f1_2026_proto", 19);
+
+    this.activeWeekend = {
+      mode: "GP_WEEKEND",
+      phase: "FP",
+      aiTier: diff.id,
+      trackId: trackDef.id,
+      carId: "f1_2026_proto",
+      colorIdx: 0,
+      laps: diff.laps,
+      entryFee: diff.entryFee,
+      prizeP1: diff.prizeP1,
+      fastestLapBonus: diff.fastestLapBonus,
+      cleanRaceBonus: diff.cleanRaceBonus,
+      roster,
+      qualiGrid: null,
+    };
+
+    this.audio?.playBeep?.(780, 0.14);
+    this._startWeekendSession("FP");
+  }
+
+  _populateRoadOfLegend() {
+    const crEl = document.getElementById("rol-credits-display");
+    if (crEl) crEl.textContent = `CR ${this.save.credits.toLocaleString()}`;
+    const errEl = document.getElementById("rol-error-msg");
+    if (errEl) {
+      errEl.textContent = "";
+      errEl.classList.add("hidden");
+    }
+
+    document.querySelectorAll("#rol-diff-btns .pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.rolDiff === this.rolSelectedDiff);
+    });
+
+    // Show active championship resume banner if player has an in-progress Road of Legend save
+    const resumeBanner = document.getElementById("rol-resume-banner");
+    const resumeText = document.getElementById("rol-resume-text");
+    const savedRol = this.save.roadOfLegend;
+    if (resumeBanner && resumeText) {
+      if (savedRol && savedRol.seriesId) {
+        const ser = getLegendSeries(savedRol.seriesId);
+        const rIdx = Math.max(0, Math.min(ser.rounds.length - 1, savedRol.roundIdx || 0));
+        const rnd = ser.rounds[rIdx];
+        const sorted = getSortedChampionshipStandings(savedRol.standings);
+        const pRank = sorted.findIndex((x) => x.isPlayer) + 1;
+        const pPts = savedRol.standings?.player?.points || 0;
+        const phaseLabel = savedRol.phase === "RACE" ? "20車正賽" : savedRol.phase === "QUALI" ? "排位賽" : "自由練習賽";
+        resumeText.textContent = `《${ser.title}》｜第 ${rIdx + 1}/${ser.rounds.length} 站：${rnd.name}（${phaseLabel}）｜目前排名 P${pRank || 1}（${pPts} pts）`;
+        resumeBanner.classList.remove("hidden");
+      } else {
+        resumeBanner.classList.add("hidden");
+      }
+    }
+
+    const grid = document.getElementById("rol-series-grid");
+    if (grid) {
+      grid.innerHTML = "";
+      LEGEND_SERIES.forEach((ser) => {
+        const carDef = CAR_DEFS.find((c) => c.id === ser.carId) || CAR_DEFS[0];
+        const trophy = this.save.legendTrophies?.[ser.id];
+        const card = document.createElement("div");
+        card.className = "rol-card" + (ser.id === this.rolSelectedSeriesId ? " selected" : "");
+        const roundsHtml = ser.rounds
+          .map((r) => {
+            const tr = TRACK_DEFS.find((t) => t.id === r.trackId);
+            return `<div class="rol-round-item"><b>${r.name}</b> · ${tr ? tr.zhName : r.trackId}<small>${r.subtitle}</small></div>`;
+          })
+          .join("");
+        card.innerHTML = `
+          <div class="rol-card-head">
+            <span class="rol-card-badge">${ser.badge}</span>
+            ${trophy && trophy.wins > 0 ? `<span class="rol-trophy-pill">🏆 冠軍 ×${trophy.wins}</span>` : ""}
+          </div>
+          <h3>${ser.title}</h3>
+          <div class="rol-card-car">🏎 鎖定傳奇賽車：${carDef.zhName} (${carDef.year})</div>
+          <p class="rol-card-desc">${ser.description}</p>
+          <div class="rol-rounds-list">${roundsHtml}</div>
+        `;
+        card.onclick = () => {
+          this.rolSelectedSeriesId = ser.id;
+          this._populateRoadOfLegend();
+        };
+        grid.appendChild(card);
+      });
+    }
+    this._syncRoadOfLegendEconomics();
+  }
+
+  _syncRoadOfLegendEconomics() {
+    const ser = getLegendSeries(this.rolSelectedSeriesId);
+    const fee = getLegendEntryFee(ser, this.save.unlockedCars);
+    const hasDiscount = fee < ser.entryFee;
+    const feeEl = document.getElementById("rol-fee-val");
+    const rpEl = document.getElementById("rol-round-prize-val");
+    const cpEl = document.getElementById("rol-champ-prize-val");
+    if (feeEl) feeEl.textContent = `${fee.toLocaleString()} Cr${hasDiscount ? " (車主8折)" : ""}`;
+    if (rpEl) rpEl.textContent = `${ser.roundPrizeP1.toLocaleString()} Cr`;
+    if (cpEl) cpEl.textContent = `+${ser.champBonus[0].toLocaleString()} Cr`;
+  }
+
+  _enterRoadOfLegend() {
+    const ser = getLegendSeries(this.rolSelectedSeriesId);
+    const fee = getLegendEntryFee(ser, this.save.unlockedCars);
+    const errEl = document.getElementById("rol-error-msg");
+    if (this.save.credits < fee) {
+      if (errEl) {
+        errEl.textContent = `⚠️ 積分不足！需要 ${fee.toLocaleString()} Cr（目前餘額 ${this.save.credits.toLocaleString()} Cr）`;
+        errEl.classList.remove("hidden");
+      }
+      this.audio?.playBeep?.(220, 0.16);
+      return;
+    }
+
+    this.save.credits -= fee;
+    const roster = buildWeekendRoster("ROAD_OF_LEGEND", ser.carId, 19);
+    const standings = createInitialChampionshipStandings(roster, this.playerName, this.playerFlag);
+
+    this.activeWeekend = {
+      mode: "ROAD_OF_LEGEND",
+      seriesId: ser.id,
+      roundIdx: 0,
+      totalRounds: ser.rounds.length,
+      phase: "FP",
+      aiTier: this.rolSelectedDiff || "PRO",
+      trackId: ser.rounds[0].trackId,
+      carId: ser.carId,
+      colorIdx: ser.colorIdx || 0,
+      laps: ser.roundLaps,
+      entryFee: fee,
+      prizeP1: ser.roundPrizeP1,
+      fastestLapBonus: ser.fastestLapBonus,
+      cleanRaceBonus: ser.cleanRaceBonus,
+      roster,
+      standings,
+      qualiGrid: null,
+    };
+
+    this._persistRoadOfLegendState();
+    this.audio?.playBeep?.(820, 0.16);
+    this._startWeekendSession("FP");
+  }
+
+  _persistRoadOfLegendState() {
+    if (!this.activeWeekend || this.activeWeekend.mode !== "ROAD_OF_LEGEND") return;
+    const w = this.activeWeekend;
+    this.save.roadOfLegend = {
+      seriesId: w.seriesId,
+      roundIdx: w.roundIdx,
+      aiTier: w.aiTier,
+      phase: w.phase,
+      roster: w.roster,
+      standings: w.standings,
+      qualiGrid: w.qualiGrid,
+    };
+    writeSave(this.save);
+  }
+
+  _resumeRoadOfLegend() {
+    const saved = this.save.roadOfLegend;
+    if (!saved || !saved.seriesId) return;
+    const ser = getLegendSeries(saved.seriesId);
+    const rIdx = Math.max(0, Math.min(ser.rounds.length - 1, saved.roundIdx || 0));
+    this.activeWeekend = {
+      mode: "ROAD_OF_LEGEND",
+      seriesId: ser.id,
+      roundIdx: rIdx,
+      totalRounds: ser.rounds.length,
+      phase: saved.phase || "FP",
+      aiTier: saved.aiTier || "PRO",
+      trackId: ser.rounds[rIdx].trackId,
+      carId: ser.carId,
+      colorIdx: ser.colorIdx || 0,
+      laps: ser.roundLaps,
+      prizeP1: ser.roundPrizeP1,
+      fastestLapBonus: ser.fastestLapBonus,
+      cleanRaceBonus: ser.cleanRaceBonus,
+      roster: saved.roster,
+      standings: saved.standings,
+      qualiGrid: saved.qualiGrid || null,
+    };
+    if (this.activeWeekend.phase === "RACE" && Array.isArray(this.activeWeekend.qualiGrid)) {
+      this._showQualifyingResultsModal();
+    } else {
+      this._startWeekendSession(this.activeWeekend.phase === "QUALI" ? "QUALI" : "FP");
+    }
+  }
+
+  _advanceRoadOfLegendRound() {
+    if (!this.activeWeekend || this.activeWeekend.mode !== "ROAD_OF_LEGEND") return;
+    const ser = getLegendSeries(this.activeWeekend.seriesId);
+    const nextIdx = (this.activeWeekend.roundIdx || 0) + 1;
+    if (nextIdx >= ser.rounds.length) {
+      this.state = "ROAD_OF_LEGEND";
+      this._populateRoadOfLegend();
+      this._showScreen("ROAD_OF_LEGEND");
+      return;
+    }
+    this.activeWeekend.roundIdx = nextIdx;
+    this.activeWeekend.trackId = ser.rounds[nextIdx].trackId;
+    this.activeWeekend.phase = "FP";
+    this.activeWeekend.qualiGrid = null;
+    this._persistRoadOfLegendState();
+    this._startWeekendSession("FP");
+  }
+
+  _syncWeekendHUD() {
+    const bar = document.getElementById("weekend-phase-bar");
+    const skipFpHud = document.getElementById("btn-skip-fp-hud");
+    const pauseSkipFp = document.getElementById("btn-pause-skip-fp");
+    const pauseSkipQuali = document.getElementById("btn-pause-skip-quali");
+    const w = this.activeWeekend;
+    const inWeekend = w && (this.raceMode === "GP_WEEKEND" || this.raceMode === "ROAD_OF_LEGEND");
+    if (!inWeekend) {
+      bar?.classList.add("hidden");
+      skipFpHud?.classList.add("hidden");
+      pauseSkipFp?.classList.add("hidden");
+      pauseSkipQuali?.classList.add("hidden");
+      return;
+    }
+    bar?.classList.remove("hidden");
+    const tr = TRACK_DEFS.find((t) => t.id === w.trackId);
+    const rLbl = document.getElementById("wp-round-label");
+    if (rLbl) {
+      const shortTrack = tr ? tr.zhName.split(" ")[0] : w.trackId;
+      rLbl.textContent =
+        w.mode === "ROAD_OF_LEGEND"
+          ? `R${(w.roundIdx || 0) + 1}/${w.totalRounds || 3} · ${shortTrack}`
+          : `GPW · ${shortTrack}`;
+    }
+    const sFp = document.getElementById("wp-step-fp");
+    const sQ = document.getElementById("wp-step-quali");
+    const sR = document.getElementById("wp-step-race");
+    if (sFp) sFp.className = "wp-step" + (w.phase === "FP" ? " active" : " done");
+    if (sQ) sQ.className = "wp-step" + (w.phase === "QUALI" ? " active" : w.phase === "RACE" ? " done" : "");
+    if (sR) sR.className = "wp-step" + (w.phase === "RACE" ? " active" : "");
+
+    skipFpHud?.classList.toggle("hidden", w.phase !== "FP");
+    pauseSkipFp?.classList.toggle("hidden", w.phase !== "FP");
+    pauseSkipQuali?.classList.toggle("hidden", w.phase !== "QUALI");
+  }
+
+  _startWeekendSession(phase = "FP") {
+    const w = this.activeWeekend;
+    if (!w) return;
+    w.phase = phase;
+    this.raceMode = w.mode;
+    this.aiTier = w.aiTier || "PRO";
+    this.aiCount = phase === "RACE" ? 19 : 0;
+    this.lapCount = phase === "FP" ? 3 : phase === "QUALI" ? 2 : w.laps || 7;
+    if (w.mode === "ROAD_OF_LEGEND") {
+      this._persistRoadOfLegendState();
+    }
+
+    const trackDef = TRACK_DEFS.find((t) => t.id === w.trackId) || TRACK_DEFS[0];
+    this._activeRaceBgmId = this._resolveRaceBgmId(trackDef.id);
+    this.audio.startEngine();
+    this.activeLicenseTest = null;
+    this.licenseGeometry = null;
+    if (this.licenseGateMesh) {
+      this.licenseGateMesh.destroy();
+      this.licenseGateMesh = null;
+    }
+    if (this.missionGateMesh) {
+      this.missionGateMesh.destroy();
+      this.missionGateMesh = null;
+    }
+    this.activeMission = null;
+    this.missionGeometry = null;
+    this.missionRuntime = null;
+
+    if (this.trackInstance) {
+      if (this.trackInstance.destroy) this.trackInstance.destroy();
+      else this.trackInstance.mesh.destroy();
+    }
+    this.trackInstance = buildTrackInstance(this.renderer.gl, trackDef);
+
+    const carDef = CAR_DEFS.find((c) => c.id === w.carId) || CAR_DEFS[0];
+    this.cars = [];
+    this.particles = [];
+
+    let playerCar;
+    if (phase === "RACE" && Array.isArray(w.qualiGrid) && w.qualiGrid.length > 0) {
+      const totalGrid = w.qualiGrid.length;
+      w.qualiGrid.forEach((entry, slot) => {
+        if (entry.isPlayer) {
+          playerCar = new CarEntity(carDef, w.colorIdx || 0, true, slot);
+          playerCar.tunedPhysics = null; // Factory spec, never mutates garage upgrades
+          playerCar.driverId = "player";
+          playerCar.placeOnGrid(this.trackInstance.spline, slot, totalGrid, trackDef);
+          this.cars.push(playerCar);
+        } else {
+          const oppDef = CAR_DEFS.find((c) => c.id === entry.carId) || carDef;
+          const ai = new CarEntity(oppDef, entry.colorIdx || 0, false, slot);
+          ai.driver = { name: entry.name, flag: entry.flag };
+          ai.driverId = entry.driverId;
+          ai.aiTier = w.aiTier || "PRO";
+          ai.aiSkill = entry.aiSkill || (GP_WEEKEND_DIFFS[w.aiTier]?.skill || 1.03);
+          ai.placeOnGrid(this.trackInstance.spline, slot, totalGrid, trackDef);
+          this.cars.push(ai);
+        }
+      });
+      if (!playerCar) {
+        playerCar = new CarEntity(carDef, w.colorIdx || 0, true, totalGrid - 1);
+        playerCar.tunedPhysics = null;
+        playerCar.driverId = "player";
+        playerCar.placeOnGrid(this.trackInstance.spline, totalGrid - 1, totalGrid, trackDef);
+        this.cars.push(playerCar);
+      }
+      document.getElementById("hud-pos-total").textContent = `/${totalGrid}`;
+    } else {
+      playerCar = new CarEntity(carDef, w.colorIdx || 0, true, 0);
+      playerCar.tunedPhysics = null; // Factory spec
+      playerCar.driverId = "player";
+      playerCar.placeOnGrid(this.trackInstance.spline, 0, 1, trackDef);
+      this.cars.push(playerCar);
+      document.getElementById("hud-pos-total").textContent = "/1";
+    }
+
+    this.playerCar = playerCar;
+    this.countdownTimer = phase === "RACE" ? 3.2 : 1.9;
+    this._physicsAccum = 0;
+    this.raceStarted = false;
+    this.raceTime = 0;
+    this.bannerTimer = 0;
+    this._lastLightCount = 0;
+    this.camHeading = playerCar.heading;
+    this.camSlopeY = 0;
+
+    const fwd = [Math.sin(playerCar.heading), 0, Math.cos(playerCar.heading)];
+    this.camPos = Vec3.add(playerCar.pos, Vec3.add(Vec3.scale(fwd, -7.2), [0, 2.8, 0]));
+    this.camTarget = Vec3.add(playerCar.pos, [0, 1.0, 0]);
+
+    document.getElementById("tip-space").textContent = carDef.isF12026 ? "MOM 350kW 電能加速" : "手煞車甩尾";
+    document.getElementById("tc-boost").textContent = carDef.isF12026 ? "⚡ MOM" : "DRIFT 甩尾";
+    this.touchState = { steer: 0, gas: false, brake: false, boost: false, lookBack: false };
+    this._wasLookingBack = false;
+    this._lastTowerRender = 0;
+    this._lastTowerPos = 0;
+    this._syncTouchVisibility();
+    document.getElementById("aero-pill").classList.toggle("hidden", !carDef.isF12026);
+    document.getElementById("license-hud-goal").classList.add("hidden");
+    document.getElementById("hud-pos-box").classList.toggle("hidden", phase !== "RACE");
+    document.getElementById("start-lights").classList.remove("hidden");
+    const banner = document.getElementById("race-banner");
+    banner.textContent =
+      phase === "FP"
+        ? "FREE PRACTICE // 3 圈自由練習（右上角可隨時跳過）"
+        : phase === "QUALI"
+          ? "QUALIFYING // 2 圈排位飛馳（取最佳圈決定起跑位）"
+          : `MAIN RACE // 20 車正賽 · 從 P${(playerCar.startSlot ?? 0) + 1} 起步！`;
+    banner.classList.remove("hidden");
+    this.bannerTimer = 2.4;
+    this._syncWeekendHUD();
+
+    if (document.activeElement && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
+    this.state = "RACING";
+    this._showScreen("RACING");
+  }
+
+  _finishQualifyingSession() {
+    const w = this.activeWeekend;
+    if (!w) return;
+    this.audio.stopEngine();
+    const carDef = CAR_DEFS.find((c) => c.id === w.carId) || CAR_DEFS[0];
+    const bestLap = this.playerCar && isFinite(this.playerCar.bestLapTime) ? this.playerCar.bestLapTime : null;
+
+    w.qualiGrid = simulateQualifyingGrid({
+      roster: w.roster,
+      trackId: w.trackId,
+      carDef,
+      aiTier: w.aiTier || "PRO",
+      playerBestLap: bestLap,
+      playerName: this.playerName,
+      playerFlag: this.playerFlag,
+    });
+    w.phase = "RACE";
+    if (w.mode === "ROAD_OF_LEGEND") {
+      this._persistRoadOfLegendState();
+    }
+    this._showQualifyingResultsModal();
+  }
+
+  _showQualifyingResultsModal() {
+    const w = this.activeWeekend;
+    if (!w || !Array.isArray(w.qualiGrid)) return;
+    const tr = TRACK_DEFS.find((t) => t.id === w.trackId);
+    const pEntry = w.qualiGrid.find((e) => e.isPlayer) || w.qualiGrid[w.qualiGrid.length - 1];
+
+    const lbl = document.getElementById("qm-round-label");
+    if (lbl) {
+      lbl.textContent =
+        w.mode === "ROAD_OF_LEGEND"
+          ? `LEGEND R${(w.roundIdx || 0) + 1}/${w.totalRounds || 3} · ${tr ? tr.zhName : w.trackId}`
+          : `GP WEEKEND · ${tr ? tr.zhName : w.trackId}`;
+    }
+    document.getElementById("quali-title").textContent =
+      `${tr ? tr.zhName : w.trackId} — P1–P20 排位賽起跑順位`;
+    document.getElementById("quali-player-summary").textContent =
+      pEntry.lapTime !== null
+        ? `🏁 你的排位成績：P${pEntry.pos} / 20 ｜ 最佳單圈 ${formatTime(pEntry.lapTime)}（${pEntry.pos === 1 ? "POLE POSITION 杆位！" : `+${pEntry.gap.toFixed(3)}s`}）`
+        : `⚠️ 未完成有效排位圈 — 正賽將從尾位 P${pEntry.pos} / 20 起步`;
+
+    const tbody = document.getElementById("quali-tbody");
+    tbody.innerHTML = "";
+    w.qualiGrid.forEach((e) => {
+      const trEl = document.createElement("tr");
+      if (e.isPlayer) trEl.className = "player-row";
+      const cDef = CAR_DEFS.find((c) => c.id === e.carId);
+      const carLabel = cDef ? this._shortCarLabel(cDef) : e.carId;
+      const flagPrefix = e.flag ? `${e.flag} ` : "";
+      const timeStr = e.lapTime !== null ? formatTime(e.lapTime) : "NO TIME";
+      const gapStr = e.pos === 1 ? "POLE" : e.gap !== null ? `+${e.gap.toFixed(3)}s` : "—";
+      trEl.innerHTML = `
+        <td><b>P${e.pos}</b></td>
+        <td>${e.isPlayer ? "★ " : ""}${flagPrefix}${escapeHtml(e.name)}</td>
+        <td>${carLabel}</td>
+        <td>${timeStr}</td>
+        <td>${gapStr}</td>
+      `;
+      tbody.appendChild(trEl);
+    });
+
+    const startBtn = document.getElementById("btn-quali-start-race");
+    if (startBtn) {
+      startBtn.textContent = `🚦 進入 20 車正賽（從 P${pEntry.pos} 起步）▸`;
+    }
+
+    this.state = "QUALI_RESULTS";
+    this._showScreen("QUALI_RESULTS");
   }
 
   _syncSennaDuelUI() {
@@ -3537,7 +4191,10 @@ class PixelTurismoApp {
     } else if (
       this.state === "GARAGE" ||
       this.state === "TUNE_CONFIRM" ||
+      this.state === "CAR_STORY" ||
       this.state === "TRACKS" ||
+      this.state === "GP_WEEKEND" ||
+      this.state === "ROAD_OF_LEGEND" ||
       this.state === "SETTINGS" ||
       this.state === "LICENSE" ||
       this.state === "MISSIONS" ||
@@ -3581,6 +4238,17 @@ class PixelTurismoApp {
     if (this.state === "SENNA_BRIEFING") {
       const mp44Idx = CAR_DEFS.findIndex((c) => c.id === "mclaren_mp4_4");
       this._renderTurntableScene(mp44Idx >= 0 ? mp44Idx : this.selectedCarIdx, 0);
+      return;
+    }
+    if (this.state === "GP_WEEKEND") {
+      const f1Idx = CAR_DEFS.findIndex((c) => c.id === "f1_2026_proto");
+      this._renderTurntableScene(f1Idx >= 0 ? f1Idx : this.selectedCarIdx, 0);
+      return;
+    }
+    if (this.state === "ROAD_OF_LEGEND") {
+      const ser = getLegendSeries(this.rolSelectedSeriesId);
+      const cIdx = CAR_DEFS.findIndex((c) => c.id === ser.carId);
+      this._renderTurntableScene(cIdx >= 0 ? cIdx : this.selectedCarIdx, ser.colorIdx || 0);
       return;
     }
     this._renderTurntableScene(this.selectedCarIdx, this.selectedColorIdx);
@@ -3831,6 +4499,18 @@ class PixelTurismoApp {
         car.finished = true;
         car.finishTime = this.raceTime;
         if (car.isPlayer) {
+          if ((this.raceMode === "GP_WEEKEND" || this.raceMode === "ROAD_OF_LEGEND") && this.activeWeekend) {
+            if (this.activeWeekend.phase === "FP") {
+              this.audio.playBeep(760, 0.22);
+              this._startWeekendSession("QUALI");
+              return;
+            }
+            if (this.activeWeekend.phase === "QUALI") {
+              this.audio.playBeep(820, 0.22);
+              this._finishQualifyingSession();
+              return;
+            }
+          }
           this._onPlayerFinish();
         }
       }
@@ -4656,11 +5336,166 @@ class PixelTurismoApp {
       unlockBanner.classList.add("hidden");
       unlockBanner.textContent = "";
     }
+    const champBox = document.getElementById("results-champ-box");
+    const btnNextRound = document.getElementById("btn-res-next-round");
+    const btnSaveExit = document.getElementById("btn-res-save-exit");
+    const btnResRetry = document.getElementById("btn-res-retry");
+    const btnResTracks = document.getElementById("btn-res-tracks");
+    const btnResGarage = document.getElementById("btn-res-garage");
+    champBox?.classList.add("hidden");
+    btnNextRound?.classList.add("hidden");
+    btnSaveExit?.classList.add("hidden");
+    btnResRetry?.classList.remove("hidden");
+    btnResTracks?.classList.remove("hidden");
+    btnResGarage?.classList.remove("hidden");
 
     let finishTitle = "";
     let reward = 0;
 
-    if (this.raceMode === "SENNA_DUEL") {
+    if ((this.raceMode === "GP_WEEKEND" || this.raceMode === "ROAD_OF_LEGEND") && this.activeWeekend) {
+      const w = this.activeWeekend;
+      const diffLabel = GP_WEEKEND_DIFFS[w.aiTier]?.label || w.aiTier || "PRO";
+      const posPrize = getWeekendPositionPrize(w.prizeP1, pos);
+      const allBestLaps = sorted.map((c) => c.bestLapTime).filter((t) => isFinite(t));
+      const raceFastest = allBestLaps.length ? Math.min(...allBestLaps) : Infinity;
+      const gotFastestLap = isFinite(pBest) && pBest <= raceFastest + 0.001;
+      const lapBonus = gotFastestLap ? w.fastestLapBonus : 0;
+      const cleanBonus = this.playerCar.collisionCount === 0 ? w.cleanRaceBonus : 0;
+      let champBonusPrize = 0;
+      let champRank = 0;
+      let isSeriesComplete = false;
+
+      if (this.raceMode === "ROAD_OF_LEGEND") {
+        const ser = getLegendSeries(w.seriesId);
+        const finishOrder = sorted.map((c) => ({
+          isPlayer: !!c.isPlayer,
+          driverId: c.driverId || (c.driver ? c.driver.name : c.def.id),
+          name: c.isPlayer ? this.playerName : c.driver?.name || c.def.zhName,
+          flag: c.isPlayer ? this.playerFlag : c.driver?.flag || "",
+        }));
+        w.standings = applyRoundPoints(w.standings, finishOrder, this.playerName, this.playerFlag);
+        const sortedChamp = getSortedChampionshipStandings(w.standings);
+        champRank = sortedChamp.findIndex((x) => x.isPlayer) + 1;
+        isSeriesComplete = (w.roundIdx || 0) >= (ser.rounds.length - 1);
+
+        if (isSeriesComplete) {
+          champBonusPrize =
+            champRank >= 1 && champRank <= ser.champBonus.length
+              ? ser.champBonus[champRank - 1]
+              : 60000;
+          if (champRank === 1) {
+            const prevT = this.save.legendTrophies?.[ser.id] || { wins: 0, bestPos: 20 };
+            this.save.legendTrophies = {
+              ...(this.save.legendTrophies || {}),
+              [ser.id]: {
+                wins: (prevT.wins || 0) + 1,
+                bestPos: 1,
+                clearedAt: Date.now(),
+              },
+            };
+          }
+          // Series completed — clear in-progress save
+          this.save.roadOfLegend = null;
+        } else {
+          // Persist progress for next round so player can resume anytime
+          this.save.roadOfLegend = {
+            seriesId: w.seriesId,
+            roundIdx: (w.roundIdx || 0) + 1,
+            aiTier: w.aiTier,
+            phase: "FP",
+            roster: w.roster,
+            standings: w.standings,
+            qualiGrid: null,
+          };
+        }
+
+        // Render Championship Standings Table
+        if (champBox) {
+          champBox.classList.remove("hidden");
+          const cTitle = document.getElementById("results-champ-title");
+          if (cTitle) {
+            cTitle.textContent = isSeriesComplete
+              ? `🏆 ${ser.title} — 最終錦標賽總積分榜`
+              : `👑 ${ser.title} — 第 ${(w.roundIdx || 0) + 1}/${ser.rounds.length} 站後總積分榜`;
+          }
+          const cTbody = document.getElementById("results-champ-tbody");
+          if (cTbody) {
+            cTbody.innerHTML = "";
+            const topRows = sortedChamp.slice(0, 10);
+            if (!topRows.some((r) => r.isPlayer)) {
+              const pRow = sortedChamp.find((r) => r.isPlayer);
+              if (pRow) topRows.push(pRow);
+            }
+            topRows.forEach((row) => {
+              const rank = sortedChamp.indexOf(row) + 1;
+              const tr = document.createElement("tr");
+              if (row.isPlayer) tr.className = "player-row";
+              const rPos = (idx) => (row.roundPositions[idx] ? `P${row.roundPositions[idx]}` : "—");
+              tr.innerHTML = `
+                <td><b>${rank}</b></td>
+                <td>${row.isPlayer ? "★ " : ""}${row.flag ? `${row.flag} ` : ""}${escapeHtml(row.name)}</td>
+                <td>${rPos(0)}</td>
+                <td>${rPos(1)}</td>
+                <td>${rPos(2)}</td>
+                <td><b>${row.points}</b></td>
+              `;
+              cTbody.appendChild(tr);
+            });
+          }
+        }
+
+        if (!isSeriesComplete) {
+          btnNextRound?.classList.remove("hidden");
+          btnSaveExit?.classList.remove("hidden");
+          btnResRetry?.classList.add("hidden");
+          btnResTracks?.classList.add("hidden");
+          btnResGarage?.classList.add("hidden");
+        }
+      }
+
+      reward = posPrize + lapBonus + cleanBonus + champBonusPrize;
+      this.save.credits += reward;
+      writeSave(this.save);
+
+      const trophies = ["🏆 1ST PLACE — GP WINNER!", "🥈 2ND PLACE!", "🥉 3RD PLACE — PODIUM!"];
+      finishTitle =
+        this.raceMode === "ROAD_OF_LEGEND" && isSeriesComplete && champRank === 1
+          ? "👑 LEGEND WORLD CHAMPION!"
+          : trophies[pos - 1] || `🏁 FINISHED P${pos} / 20`;
+      document.getElementById("results-trophy").textContent = finishTitle;
+      document.getElementById("results-track-title").textContent =
+        this.raceMode === "ROAD_OF_LEGEND"
+          ? `${this.trackInstance.def.zhName} — ROAD OF LEGEND R${(w.roundIdx || 0) + 1}/${w.totalRounds} (${this.lapCount} LAPS · ${diffLabel})`
+          : `${this.trackInstance.def.zhName} — GRAND PRIX WEEKEND (${this.lapCount} LAPS · 20 CARS · ${diffLabel})`;
+
+      if (unlockBanner && this.raceMode === "ROAD_OF_LEGEND" && isSeriesComplete) {
+        unlockBanner.classList.remove("hidden");
+        unlockBanner.textContent =
+          champRank === 1
+            ? `🏆 恭喜奪得【傳奇冠軍獎盃】！三站總積分第 1 名，額外頒發總冠軍獎金 +${champBonusPrize.toLocaleString()} Cr！`
+            : `🏁 三站傳奇錦標賽完賽！最終總排名第 ${champRank} 名，獲得賽季排名獎金 +${champBonusPrize.toLocaleString()} Cr！`;
+      }
+
+      const f1Pts = this.raceMode === "ROAD_OF_LEGEND" ? getF1PointsForPos(pos) : null;
+      document.getElementById("results-breakdown").innerHTML = `
+        <div class="rb-row"><span>20 車正賽完賽獎金（第 ${pos} 名${f1Pts !== null ? ` · +${f1Pts} 錦標賽積分` : ""}）</span><b>+${posPrize.toLocaleString()} Cr</b></div>
+        <div class="rb-row ${lapBonus > 0 ? "bonus" : "muted"}">
+          <span>${lapBonus > 0 ? "⚡ 全場最快圈速獎金 (FASTEST LAP)！" : "全場最快圈速獎金"}</span>
+          <b>${lapBonus > 0 ? `+${lapBonus.toLocaleString()} Cr` : "+0 Cr"}</b>
+        </div>
+        <div class="rb-row ${cleanBonus > 0 ? "bonus" : "muted"}">
+          <span>${cleanBonus > 0 ? "✨ 20 車零碰撞完美完賽獎金！" : `零碰撞獎金（本場碰撞 ${this.playerCar.collisionCount} 次）`}</span>
+          <b>${cleanBonus > 0 ? `+${cleanBonus.toLocaleString()} Cr` : "+0 Cr"}</b>
+        </div>
+        ${
+          champBonusPrize > 0
+            ? `<div class="rb-row bonus"><span>👑 三站總積分第 ${champRank} 名錦標賽總獎金</span><b>+${champBonusPrize.toLocaleString()} Cr</b></div>`
+            : ""
+        }
+      `;
+      document.getElementById("results-reward").textContent =
+        `總獲得 +${reward.toLocaleString()} Cr ｜ 最新餘額：${this.save.credits.toLocaleString()} Cr`;
+    } else if (this.raceMode === "SENNA_DUEL") {
       const wonDuel = pos === 1;
       const firstUnlock = wonDuel && !this.save.unlockedTracks?.macau;
       if (wonDuel) {

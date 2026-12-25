@@ -3062,3 +3062,371 @@ body {
     padding: 10px 14px;
   }
 }
+
+/* ===== GRAND PRIX WEEKEND & ROAD OF LEGEND ===== */
+.title-weekend-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+.gt-btn.weekend-btn,
+.gt-btn.legend-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 12px;
+  line-height: 1.25;
+}
+.gt-btn.weekend-btn small,
+.gt-btn.legend-btn small {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.85;
+  color: #b7d4ff;
+}
+.gt-btn.weekend-btn {
+  background: linear-gradient(135deg, rgba(16, 46, 94, 0.92), rgba(10, 24, 52, 0.96));
+  border-color: #3d7ae0;
+  border-left: 4px solid #38c8ff;
+}
+.gt-btn.weekend-btn:hover {
+  background: linear-gradient(135deg, rgba(24, 66, 134, 0.96), rgba(14, 34, 72, 0.98));
+  border-color: #6ce5ff;
+}
+.gt-btn.legend-btn {
+  background: linear-gradient(135deg, rgba(78, 52, 16, 0.92), rgba(32, 20, 10, 0.96));
+  border-color: #d9a032;
+  border-left: 4px solid #ffd15c;
+  color: #fff4d4;
+}
+.gt-btn.legend-btn small {
+  color: #ffd98a;
+}
+.gt-btn.legend-btn:hover {
+  background: linear-gradient(135deg, rgba(112, 74, 22, 0.96), rgba(48, 30, 12, 0.98));
+  border-color: #ffe082;
+}
+
+.weekend-phase-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(8, 13, 25, 0.92);
+  border: 1px solid #3c5482;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  margin-bottom: 4px;
+}
+.weekend-phase-bar.inline {
+  margin-bottom: 8px;
+}
+.wp-round-label {
+  color: #ffd15c;
+  padding-right: 6px;
+  border-right: 1px solid #30446b;
+}
+.wp-step {
+  color: #7c93ba;
+  padding: 2px 6px;
+  border-radius: 2px;
+}
+.wp-step.active {
+  color: #ffffff;
+  background: rgba(34, 96, 196, 0.85);
+  border: 1px solid #6cb4ff;
+}
+.wp-step.done {
+  color: #82f7b0;
+  background: rgba(20, 74, 48, 0.72);
+  border: 1px solid #36b874;
+}
+.wp-step.gold {
+  color: #ffe69b;
+  background: rgba(110, 74, 18, 0.78);
+  border: 1px solid #e6b23c;
+}
+.wp-arrow {
+  color: #4b618c;
+}
+
+.hud-btn.hud-skip-fp {
+  background: linear-gradient(180deg, rgba(196, 118, 22, 0.92), rgba(132, 68, 12, 0.95));
+  border-color: #ffd15c;
+  color: #fff7df;
+  font-weight: 900;
+}
+.hud-btn.hud-skip-fp:hover {
+  background: linear-gradient(180deg, rgba(226, 142, 30, 0.98), rgba(158, 82, 16, 0.98));
+}
+.gt-btn.weekend-action-btn {
+  border-color: #e6a832;
+  border-left-color: #ffd15c;
+  background: rgba(88, 56, 16, 0.88);
+  color: #fff2cc;
+}
+.gt-btn.weekend-action-btn:hover {
+  background: rgba(124, 78, 20, 0.96);
+}
+
+.weekend-setup-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  margin-top: 12px;
+}
+.weekend-hero-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(10, 17, 32, 0.94);
+  border: 1px solid #3a5482;
+  padding: 12px 16px;
+}
+.weekend-hero-banner.legend-hero {
+  border-color: #b8882c;
+  background: linear-gradient(135deg, rgba(28, 22, 14, 0.94), rgba(12, 16, 30, 0.96));
+}
+.wh-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wh-badge {
+  font-size: 12px;
+  font-weight: 900;
+  color: #7ee3ff;
+  letter-spacing: 0.5px;
+}
+.wh-badge.gold {
+  color: #ffd15c;
+}
+.wh-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.wh-diff-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-end;
+}
+.wh-diff-group label {
+  font-size: 10px;
+  font-weight: 800;
+  color: #9bb3db;
+  letter-spacing: 0.7px;
+}
+.wh-diff-group .pill small {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  color: #ffd15c;
+}
+
+.weekend-track-grid {
+  flex: 1;
+  min-height: 0;
+}
+
+.weekend-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(10, 15, 28, 0.95);
+  border: 1px solid #3f5580;
+  padding: 12px 16px;
+}
+.weekend-econ {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: #c6d6f0;
+}
+.weekend-econ b {
+  color: #ffffff;
+}
+.weekend-econ b.gold {
+  color: #ffd15c;
+}
+.weekend-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.weekend-error {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ff6b78;
+}
+
+/* Road of Legend Series Cards & Resume Banner */
+.rol-resume-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: linear-gradient(135deg, rgba(16, 56, 46, 0.94), rgba(10, 28, 38, 0.96));
+  border: 1px solid #3ad493;
+  padding: 10px 14px;
+}
+.rol-resume-text {
+  font-size: 12px;
+  color: #dffef0;
+  margin-top: 2px;
+}
+.rol-resume-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rol-series-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.rol-card {
+  background: rgba(12, 17, 30, 0.94);
+  border: 1px solid #3d4f72;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.rol-card:hover {
+  border-color: #ffd15c;
+  transform: translateY(-2px);
+}
+.rol-card.selected {
+  border-color: #ffd15c;
+  background: linear-gradient(180deg, rgba(44, 34, 18, 0.95), rgba(16, 20, 34, 0.96));
+  box-shadow: 0 0 18px rgba(255, 209, 92, 0.25);
+}
+.rol-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.rol-card-badge {
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffd15c;
+  background: rgba(102, 72, 18, 0.72);
+  border: 1px solid #c99732;
+  padding: 2px 7px;
+}
+.rol-trophy-pill {
+  font-size: 10px;
+  font-weight: 800;
+  color: #82f7b0;
+  background: rgba(18, 66, 40, 0.78);
+  border: 1px solid #35b570;
+  padding: 2px 7px;
+}
+.rol-card h3 {
+  font-size: 15px;
+  color: #ffffff;
+  margin: 0;
+}
+.rol-card-car {
+  font-size: 11px;
+  font-weight: 800;
+  color: #7ee3ff;
+}
+.rol-card-desc {
+  font-size: 11px;
+  color: #c2d1eb;
+  line-height: 1.42;
+}
+.rol-rounds-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid #2a3958;
+}
+.rol-round-item {
+  font-size: 11px;
+  color: #e4eeff;
+  background: rgba(8, 12, 22, 0.72);
+  border-left: 3px solid #d9a032;
+  padding: 4px 8px;
+}
+.rol-round-item small {
+  display: block;
+  font-size: 10px;
+  color: #93a8cc;
+}
+
+/* Qualifying & Championship Modals */
+.quali-modal-box {
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+}
+.quali-player-summary {
+  background: rgba(16, 38, 76, 0.85);
+  border: 1px solid #4a82e0;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 8px;
+}
+.quali-table-wrap,
+.results-champ-table-wrap {
+  max-height: 44dvh;
+  overflow-y: auto;
+  border: 1px solid #2b3c5e;
+  margin-bottom: 10px;
+}
+.results-champ-box {
+  margin-top: 8px;
+  background: rgba(12, 18, 34, 0.9);
+  border: 1px solid #b8882c;
+  padding: 8px 10px;
+}
+.results-champ-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: #ffd15c;
+  margin-bottom: 6px;
+}
+.results-champ-table-wrap {
+  max-height: 26dvh;
+  margin-bottom: 0;
+}
+
+@media (max-width: 820px) {
+  .title-weekend-row {
+    grid-template-columns: 1fr;
+  }
+  .rol-series-grid {
+    grid-template-columns: 1fr;
+  }
+  .wh-diff-group {
+    align-items: flex-start;
+  }
+}

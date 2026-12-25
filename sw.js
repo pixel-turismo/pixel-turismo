@@ -5,7 +5,7 @@
  * - Offline: serves cached assets seamlessly so the full game loads & races without internet.
  */
 
-const CACHE_NAME = "pixel-turismo-v7";
+const CACHE_NAME = "pixel-turismo-v8";
 
 const PRECACHE_ASSETS = [
   "./",
@@ -30,6 +30,7 @@ const PRECACHE_ASSETS = [
   "./src/physics.js",
   "./src/renderer.js",
   "./src/tracks.js",
+  "./src/weekends.js",
 ];
 
 self.addEventListener("install", (event) => {
