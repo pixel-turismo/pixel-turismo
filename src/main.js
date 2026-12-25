@@ -1,6 +1,6 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=2";
 import { MeshBuilder, RetroRenderer } from "./renderer.js?v=28";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=30";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=31";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,
@@ -39,7 +39,7 @@ import {
   hasPassedTier,
   isTrackUnlocked,
   resolveLicenseTestGeometry,
-} from "./licenses.js?v=18";
+} from "./licenses.js?v=19";
 import {
   MISSIONS,
   MISSION_CHAPTERS,

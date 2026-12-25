@@ -22,7 +22,7 @@ export const LICENSE_TIERS = [
     id: "A",
     name: "國內 A 級執照",
     enName: "NATIONAL A LICENSE",
-    unlocksDesc: "全 3 關達銅牌以上 → 解鎖【比利時 斯帕賽道】",
+    unlocksDesc: "全 3 關達銅牌以上 → 解鎖【比利時 斯帕 & 阿布扎比 亞斯碼頭賽道】",
     badgeColor: "#3d8bff",
   },
   {

@@ -1646,8 +1646,8 @@ export const TRACK_DEFS = [
   },
   {
     id: "yas_marina",
-    unlockLicense: null,
-    unlockLabel: "預設開放",
+    unlockLicense: "A",
+    unlockLabel: "需國內 A 級執照",
     name: "YAS MARINA CIRCUIT",
     zhName: "阿布扎比 亞斯碼頭賽道",
     country: "UAE",
