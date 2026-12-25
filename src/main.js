@@ -1,6 +1,6 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=2";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=25";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=29";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=26";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=30";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,
@@ -25,7 +25,7 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=34";
+} from "./physics.js?v=35";
 import { RetroAudio } from "./audio.js?v=28";
 import { DualSenseController } from "./dualsense.js?v=25";
 import { IdleGuard } from "./idleGuard.js";
@@ -3797,7 +3797,7 @@ class PixelTurismoApp {
         p.pos[0] += p.vel[0] * dt;
         p.pos[1] += p.vel[1] * dt;
         p.pos[2] += p.vel[2] * dt;
-        p.size += dt * 0.5;
+        p.size = Math.min(0.55, p.size + dt * 0.22);
       }
     }
   }
@@ -4769,7 +4769,7 @@ class PixelTurismoApp {
         p.pos[0] += p.vel[0] * dt;
         p.pos[1] += p.vel[1] * dt;
         p.pos[2] += p.vel[2] * dt;
-        p.size += dt * 0.5;
+        p.size = Math.min(0.55, p.size + dt * 0.22);
       }
     }
 
@@ -5009,10 +5009,10 @@ class PixelTurismoApp {
       this.renderer.drawMesh(aw.mesh, wMat);
     }
     if (this.assistLineMode === "both" && this.trackInstance.racingLineMesh) {
-      this.renderer.drawMesh(this.trackInstance.racingLineMesh, Mat4.identity());
+      this.renderer.drawMesh(this.trackInstance.racingLineMesh, Mat4.identity(), true);
     }
     if ((this.assistLineMode === "both" || this.assistLineMode === "braking") && this.trackInstance.brakingZoneMesh) {
-      this.renderer.drawMesh(this.trackInstance.brakingZoneMesh, Mat4.identity());
+      this.renderer.drawMesh(this.trackInstance.brakingZoneMesh, Mat4.identity(), true);
     }
     if (this.trackInstance.tunnelLightsMesh && this.trackInstance.tunnelLightsMesh.vertexCount > 0) {
       this.renderer.drawMesh(this.trackInstance.tunnelLightsMesh, Mat4.identity(), true);

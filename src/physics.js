@@ -56,8 +56,10 @@ function emitExhaustBackfire(car, newFwd, newRight, particles, isDownshift = fal
       pos: [px, py, pz],
       vel: [-newFwd[0] * (3.2 + Math.random() * 1.6), 0.25 + Math.random() * 0.35, -newFwd[2] * (3.2 + Math.random() * 1.6)],
       color: isDownshift ? [1.0, 0.72, 0.22] : [1.0, 0.48, 0.12],
-      size: isDownshift ? 0.30 : 0.40,
+      size: isDownshift ? 0.22 : 0.28,
       life: isDownshift ? 0.10 : 0.13,
+      maxLife: isDownshift ? 0.10 : 0.13,
+      alpha: 0.78,
     });
   }
 }
@@ -684,7 +686,7 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
     car.heading += diff * Math.min(1, dt * 7);
 
     if (particles && Math.abs(car.speed) > 10 && Math.random() < 0.7) {
-      particles.push({ pos: [car.pos[0], sSample.pos[1] + 0.5, car.pos[2]], vel: [(Math.random() - 0.5) * 6, 2 + Math.random() * 4, (Math.random() - 0.5) * 6], color: [1, 0.82, 0.25], size: 0.26, life: 0.25 });
+      particles.push({ pos: [car.pos[0], sSample.pos[1] + 0.5, car.pos[2]], vel: [(Math.random() - 0.5) * 6, 2 + Math.random() * 4, (Math.random() - 0.5) * 6], color: [1, 0.82, 0.25], size: 0.20, life: 0.22, maxLife: 0.22, alpha: 0.85 });
     }
   }
 
@@ -692,11 +694,25 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
   car.pos[1] = getRoadSurfaceY(sSample, proj.lateral, track.def) + kerbBump + 0.015;
 
   if (particles) {
-    if ((car.slipRatio > 0.28 || (handbrake && Math.abs(car.speed) > 8)) && Math.random() < 0.55) {
-      particles.push({ pos: [car.pos[0] - newFwd[0] * 1.4 + (Math.random() - 0.5) * 1.2, car.pos[1] + 0.2, car.pos[2] - newFwd[2] * 1.4 + (Math.random() - 0.5) * 1.2], vel: [(Math.random() - 0.5) * 1.5, 1.2 + Math.random() * 1.2, (Math.random() - 0.5) * 1.5], color: car.onGravel ? [0.76, 0.66, 0.48] : car.offRoad ? [0.46, 0.56, 0.34] : [0.85, 0.86, 0.88], size: 0.55 + Math.random() * 0.35, life: 0.42 });
+    if ((car.slipRatio > 0.28 || (handbrake && Math.abs(car.speed) > 8)) && Math.random() < 0.45) {
+      const isDesertRunoff = track.def?.id === "yas_marina";
+      const smokeCol = car.onGravel
+        ? [0.76, 0.66, 0.48]
+        : car.offRoad
+          ? (isDesertRunoff ? [0.74, 0.68, 0.56] : [0.52, 0.58, 0.44])
+          : [0.84, 0.86, 0.89];
+      particles.push({
+        pos: [car.pos[0] - newFwd[0] * 1.45 + (Math.random() - 0.5) * 1.0, car.pos[1] + 0.18, car.pos[2] - newFwd[2] * 1.45 + (Math.random() - 0.5) * 1.0],
+        vel: [(Math.random() - 0.5) * 1.2, 0.75 + Math.random() * 0.65, (Math.random() - 0.5) * 1.2],
+        color: smokeCol,
+        size: 0.24 + Math.random() * 0.16,
+        life: 0.36,
+        maxLife: 0.36,
+        alpha: 0.36,
+      });
     }
-    if (car.momActive && Math.random() < 0.75) {
-      particles.push({ pos: [car.pos[0] - newFwd[0] * 2.1, car.pos[1] + 0.32, car.pos[2] - newFwd[2] * 2.1], vel: [-newFwd[0] * 4, 0.4, -newFwd[2] * 4], color: [0.2, 0.85, 1], size: 0.34, life: 0.18 });
+    if (car.momActive && Math.random() < 0.7) {
+      particles.push({ pos: [car.pos[0] - newFwd[0] * 2.1, car.pos[1] + 0.32, car.pos[2] - newFwd[2] * 2.1], vel: [-newFwd[0] * 4, 0.4, -newFwd[2] * 4], color: [0.2, 0.85, 1], size: 0.24, life: 0.16, maxLife: 0.16, alpha: 0.72 });
     }
   }
 

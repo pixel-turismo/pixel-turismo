@@ -4325,7 +4325,7 @@ function buildRacingLineMeshes(gl, spline) {
 
   const lineMb = new MeshBuilder();
   const brakeMb = new MeshBuilder();
-  const lineHalfW = 0.25;
+  const lineHalfW = 0.20;
 
   const samplePt = (idx, extraLat, lift) => {
     const s = samples[idx];
@@ -4341,24 +4341,24 @@ function buildRacingLineMeshes(gl, spline) {
   for (let i = 0; i < n; i++) {
     const iNext = (i + 1) % n;
     const b = brake[i];
-    // 3-tier soft pastel GT-style guidance color:
-    // Full throttle -> sky-cyan [0.44, 0.80, 0.86]
-    // Lift / light brake -> warm amber [0.92, 0.78, 0.38]
-    // Heavy braking zone -> soft coral-red [0.92, 0.42, 0.38]
+    // 3-tier crisp GT7-style guidance color (rendered unlit so twilight/shadows never distort color coding):
+    // Full throttle -> crisp sky-cyan [0.28, 0.76, 0.90]
+    // Lift / light brake -> warm amber [0.95, 0.72, 0.22]
+    // Heavy braking zone -> vivid coral-red [0.95, 0.30, 0.26]
     let col;
     if (b < 0.45) {
       const t = Math.max(0, Math.min(1, (b - 0.10) / 0.35));
       col = [
-        0.44 + t * 0.48,
-        0.80 - t * 0.02,
-        0.86 - t * 0.48,
+        0.28 + t * 0.67,
+        0.76 - t * 0.04,
+        0.90 - t * 0.68,
       ];
     } else {
       const t = Math.max(0, Math.min(1, (b - 0.45) / 0.45));
       col = [
-        0.92,
-        0.78 - t * 0.36,
-        0.38,
+        0.95,
+        0.72 - t * 0.42,
+        0.22 + t * 0.04,
       ];
     }
     const p0L = samplePt(i, -lineHalfW, 0.045);
@@ -4367,10 +4367,10 @@ function buildRacingLineMeshes(gl, spline) {
     const p1R = samplePt(iNext, lineHalfW, 0.045);
     lineMb.addQuad(p0L, p0R, p1R, p1L, col, [2, 2], [0, 0, 1, 1], samples[i].up);
 
-    // Subtle soft braking-zone transverse marker bars (only for genuine medium/heavy braking zones)
+    // Subtle braking-zone transverse marker bars (only for genuine medium/heavy braking zones)
     if (i % 3 === 0 && b > 0.44) {
-      const stripHalfW = 1.25;
-      const bCol = [0.88, 0.46 + (1 - b) * 0.22, 0.40];
+      const stripHalfW = 1.05;
+      const bCol = [0.92, 0.32 + (1 - b) * 0.24, 0.26];
       const q0L = samplePt(i, -stripHalfW, 0.036);
       const q0R = samplePt(i, stripHalfW, 0.036);
       const q1L = samplePt(iNext, -stripHalfW, 0.036);

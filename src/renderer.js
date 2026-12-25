@@ -774,8 +774,9 @@ void main() {
   float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
   vec3 bumpGrad = vec3(dFdx(luma), 0.0, dFdy(luma)) * 0.42;
 
-  // Detect azure harbor/reservoir water surface for animated sunlit wave ripples & crisp specular sparkle
-  float isWater = clamp((base.b - max(base.r, base.g * 0.88)) * 4.5, 0.0, 1.0) * step(0.85, N.y);
+  // Detect azure harbor/reservoir water surface ONLY at true water elevation (y <= -0.45)
+  // so painted blue asphalt run-off (Abu Dhabi) and cyan racing lines are NEVER treated as water!
+  float isWater = clamp((base.b - max(base.r, base.g * 0.88)) * 4.5, 0.0, 1.0) * step(0.85, N.y) * step(vWorldPos.y, -0.45);
   if (isWater > 0.15) {
     float w1 = sin(vWorldPos.x * 0.28 + uTime * 1.9 + vWorldPos.z * 0.17);
     float w2 = cos(vWorldPos.z * 0.34 - uTime * 1.45 + vWorldPos.x * 0.13);
@@ -800,8 +801,8 @@ void main() {
   // 2-Cascade Shadow Map (CSM) lookup when enabled
   float shadowVis = 1.0;
   if (uFxShadows > 0.5 && uUnlit < 0.5) {
-    float bias0 = max(0.0022, 0.0065 * (1.0 - ndotl));
-    float bias1 = max(0.0038, 0.0110 * (1.0 - ndotl));
+    float bias0 = max(0.0032, 0.0090 * (1.0 - ndotl));
+    float bias1 = max(0.0052, 0.0145 * (1.0 - ndotl));
     float s0 = sampleShadowCascade(uShadowMap0, vLightPos0, bias0);
     if (s0 >= 0.0) {
       shadowVis = s0;
@@ -809,9 +810,9 @@ void main() {
       float s1 = sampleShadowCascade(uShadowMap1, vLightPos1, bias1);
       if (s1 >= 0.0) shadowVis = s1;
     }
-    // Fade shadow gracefully into distant fog
-    float shadowFade = 1.0 - smoothstep(105.0, 155.0, vViewDist);
-    shadowVis = mix(1.0, mix(0.46, 1.0, shadowVis), shadowFade);
+    // Fade shadow gracefully into distant fog; keep shadow floor readable on twilight asphalt
+    float shadowFade = 1.0 - smoothstep(95.0, 145.0, vViewDist);
+    shadowVis = mix(1.0, mix(0.64, 1.0, shadowVis), shadowFade);
   }
 
   // Roughness estimate: green foliage/grass stays matte, while water, asphalt, glass & car paint catch crisp sunlit sheen
@@ -821,10 +822,11 @@ void main() {
   float fresnel = 0.04 + 0.96 * pow(1.0 - ndotv, 4.0);
   float spec = pow(ndoth, specPow) * (0.14 + 0.36 * gloss) * (0.4 + 0.6 * fresnel) * step(0.02, ndotl);
 
-  vec3 ambient = mix(vec3(0.24, 0.26, 0.28), uFogColor * 0.68, hemi);
-  vec3 direct = vec3(1.04, 1.00, 0.94) * (ndotl * 0.72 * shadowVis);
-  vec3 rimSky = uFogColor * (fresnel * 0.12 * hemi);
-  vec3 shaded = base * (ambient * 0.78 + direct) + vec3(1.0, 0.98, 0.92) * (spec * shadowVis) + rimSky;
+  vec3 skyAmb = max(uFogColor * 0.82, vec3(0.32, 0.33, 0.38));
+  vec3 ambient = mix(vec3(0.31, 0.33, 0.36), skyAmb, hemi);
+  vec3 direct = vec3(1.05, 1.01, 0.95) * (ndotl * 0.72 * shadowVis);
+  vec3 rimSky = uFogColor * (fresnel * 0.11 * hemi);
+  vec3 shaded = base * (ambient * 0.82 + direct) + vec3(1.0, 0.98, 0.92) * (spec * shadowVis) + rimSky;
 
   // Advanced FX: Clearcoat + Metallic Flake & Simplified Environment Reflections on Car Bodies / Glass
   if (uIsCar > 0.5 && uUnlit < 0.5) {
@@ -920,23 +922,26 @@ out vec4 outColor;
 
 void main() {
   vec2 uv = vUV;
+  vec2 uvMargin = 1.5 / max(uRes, vec2(1.0));
+  vec2 edgeDist = min(uv, 1.0 - uv);
+  float edgeFade = smoothstep(0.0, 0.045, min(edgeDist.x, edgeDist.y));
   vec4 center = texture(uFrame, uv);
 
   // 1. Exhaust Heat Haze Shimmer (localized rising heat plume behind tailpipes during acceleration / backfire)
   if (uFxHeatHaze > 0.5 && uHeatStrength > 0.01) {
     vec2 diff = uv - uHeatPos;
-    diff.x *= 1.35;
+    diff.x *= 1.45;
     // Plume rises slightly upward from exhaust
-    diff.y -= 0.032;
-    diff.y *= 1.15;
+    diff.y -= 0.028;
+    diff.y *= 1.25;
     float r2 = dot(diff, diff);
-    float plume = exp(-r2 * 52.0) * smoothstep(-0.06, 0.05, uv.y - uHeatPos.y + 0.045);
+    float plume = exp(-r2 * 64.0) * smoothstep(-0.05, 0.04, uv.y - uHeatPos.y + 0.04);
     if (plume > 0.01) {
-      float wave1 = sin(uv.y * 115.0 - uTime * 28.0 + uv.x * 24.0);
-      float wave2 = cos(uv.y * 74.0 - uTime * 21.0 - uv.x * 36.0);
-      float carShield = mix(1.0, 0.25, center.a);
-      vec2 disp = vec2(wave1 * 0.0055, wave2 * 0.0032) * plume * uHeatStrength * carShield;
-      uv = clamp(uv + disp, vec2(0.001), vec2(0.999));
+      float wave1 = sin(uv.y * 105.0 - uTime * 26.0 + uv.x * 22.0);
+      float wave2 = cos(uv.y * 68.0 - uTime * 19.0 - uv.x * 32.0);
+      float carShield = mix(1.0, 0.15, center.a);
+      vec2 disp = vec2(wave1 * 0.0042, wave2 * 0.0024) * plume * uHeatStrength * carShield * edgeFade;
+      uv = clamp(uv + disp, uvMargin, 1.0 - uvMargin);
       center = texture(uFrame, uv);
     }
   }
@@ -948,12 +953,12 @@ void main() {
     vec2 vanish = vec2(0.5, clamp(uHorizonY, 0.25, 0.72));
     vec2 radial = uv - vanish;
     float dist = length(radial);
-    vec2 dir = radial * (uSpeedBlur * 0.022 * smoothstep(0.06, 0.65, dist));
+    vec2 dir = radial * (uSpeedBlur * 0.018 * smoothstep(0.08, 0.65, dist) * edgeFade);
     vec3 acc = col;
     float weightSum = 1.0;
     for (int i = 1; i <= 5; i++) {
       float fi = float(i) / 5.0;
-      vec2 suv = clamp(uv - dir * fi, vec2(0.001), vec2(0.999));
+      vec2 suv = clamp(uv - dir * fi, uvMargin, 1.0 - uvMargin);
       vec4 tap = texture(uFrame, suv);
       // Reject player car pixels so the sharp car silhouette never bleeds a halo into the track
       float w = (1.0 - fi * 0.55) * (1.0 - tap.a);
@@ -965,13 +970,13 @@ void main() {
 
   // 3. Lightweight Screen-Space God Rays (twilight & low-angle sunlight shafts)
   if (uFxGodRays > 0.5 && uSunVisible > 0.01) {
-    vec2 delta = (uv - uSunScreenPos) * (0.48 / 8.0);
+    vec2 delta = (uv - uSunScreenPos) * (0.45 / 8.0);
     vec2 suv = uv;
     float illumDecay = 1.0;
     float rays = 0.0;
     for (int i = 0; i < 8; i++) {
       suv -= delta;
-      vec2 csuv = clamp(suv, vec2(0.001), vec2(0.999));
+      vec2 csuv = clamp(suv, uvMargin, 1.0 - uvMargin);
       vec4 tap = texture(uFrame, csuv);
       float lum = dot(tap.rgb, vec3(0.299, 0.587, 0.114));
       // Only bright sky/horizon pixels emit sun shafts; solid objects & player car occlude them
@@ -981,7 +986,7 @@ void main() {
     }
     float sunDist = length((uv - uSunScreenPos) * vec2(1.2, 1.0));
     float radialAtten = exp(-sunDist * 1.45);
-    col += uSunColor * (rays * 0.062 * uSunVisible * (0.35 + 0.65 * radialAtten));
+    col += uSunColor * (rays * 0.056 * uSunVisible * (0.35 + 0.65 * radialAtten));
   }
 
   if (uScanlines > 0.5) {
@@ -989,6 +994,46 @@ void main() {
     col *= 1.0 - 0.13 * (0.5 + 0.5 * line);
   }
   outColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+`;
+
+const PARTICLE_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aColor;
+layout(location = 2) in vec2 aQuadUV;
+layout(location = 3) in float aAlpha;
+
+uniform mat4 uProj;
+uniform mat4 uView;
+
+out vec3 vColor;
+out vec2 vQuadUV;
+out float vAlpha;
+
+void main() {
+  gl_Position = uProj * uView * vec4(aPos, 1.0);
+  vColor = aColor;
+  vQuadUV = aQuadUV;
+  vAlpha = aAlpha;
+}
+`;
+
+const PARTICLE_FS = `#version 300 es
+precision mediump float;
+in vec3 vColor;
+in vec2 vQuadUV;
+in float vAlpha;
+out vec4 outColor;
+
+void main() {
+  vec2 d = vQuadUV * 2.0 - 1.0;
+  float r = length(d);
+  if (r >= 1.0) discard;
+  float soft = smoothstep(1.0, 0.18, r);
+  float a = soft * soft * vAlpha;
+  if (a <= 0.01) discard;
+  outColor = vec4(vColor, a);
 }
 `;
 
@@ -1067,17 +1112,18 @@ export class RetroRenderer {
 
     this.sceneProg = linkProgram(gl, SCENE_VS, SCENE_FS);
     this.shadowProg = linkProgram(gl, SHADOW_VS, SHADOW_FS);
+    this.particleProg = linkProgram(gl, PARTICLE_VS, PARTICLE_FS);
     this.blitProg = linkProgram(gl, BLIT_VS, BLIT_FS);
     this.skyProg = linkProgram(gl, BLIT_VS, SKY_FS);
 
     this.atlas = createAtlasTexture(gl);
     this.emptyVAO = gl.createVertexArray();
 
-    // Dynamic particle mesh buffer (updated per frame)
+    // Dynamic soft-billboard particle mesh buffer (pos3, color3, quadUV2, alpha1)
     this.particleVAO = gl.createVertexArray();
     gl.bindVertexArray(this.particleVAO);
     this.particleBufs = [0, 1, 2, 3].map(() => gl.createBuffer());
-    const sizes = [3, 3, 3, 2];
+    const sizes = [3, 3, 2, 1];
     this.particleBufs.forEach((b, i) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.enableVertexAttribArray(i);
@@ -1323,35 +1369,71 @@ export class RetroRenderer {
   }
 
   drawParticles(particles) {
-    if (!particles || particles.length === 0) return;
+    if (!particles || particles.length === 0 || !this.view || !this.proj) return;
     const gl = this.gl;
-    const mb = new MeshBuilder();
-    const [u0, v0, u1, v1] = MeshBuilder.tileUV(2, 2);
+
+    // Camera-aligned right & up axes extracted directly from view matrix rows
+    const rx = this.view[0], ry = this.view[4], rz = this.view[8];
+    const ux = this.view[1], uy = this.view[5], uz = this.view[9];
+
+    const posArr = [];
+    const colArr = [];
+    const uvArr = [];
+    const alphaArr = [];
 
     for (const p of particles) {
-      const s = p.size * 0.5;
-      const x = p.pos[0], y = p.pos[1], z = p.pos[2];
-      const c = p.color;
-      // Simple 3D diamond/octahedron billboard-ish puff
-      mb.addTri([x - s, y, z], [x + s, y, z], [x, y + s * 1.4, z], [0, 1, 0], c, c, c, [u0, v0], [u1, v0], [u1, v1]);
-      mb.addTri([x, y, z - s], [x, y, z + s], [x, y + s * 1.4, z], [0, 1, 0], c, c, c, [u0, v0], [u1, v0], [u1, v1]);
+      const s = Math.min(0.56, Math.max(0.08, (p.size || 0.25) * 0.5));
+      const x = p.pos[0], y = p.pos[1] + s * 0.45, z = p.pos[2];
+      const c = p.color || [0.85, 0.86, 0.88];
+      const maxLife = p.maxLife || 0.42;
+      const lifeFrac = Math.max(0, Math.min(1, (p.life || 0) / maxLife));
+      const baseAlpha = p.alpha !== undefined ? p.alpha : 0.36;
+      const a = baseAlpha * lifeFrac;
+      if (a <= 0.01) continue;
+
+      const x0 = x - (rx + ux) * s, y0 = y - (ry + uy) * s, z0 = z - (rz + uz) * s;
+      const x1 = x + (rx - ux) * s, y1 = y + (ry - uy) * s, z1 = z + (rz - uz) * s;
+      const x2 = x + (rx + ux) * s, y2 = y + (ry + uy) * s, z2 = z + (rz + uz) * s;
+      const x3 = x + (-rx + ux) * s, y3 = y + (-ry + uy) * s, z3 = z + (-rz + uz) * s;
+
+      // Two triangles forming a soft circular billboard sprite
+      posArr.push(x0, y0, z0, x1, y1, z1, x2, y2, z2, x0, y0, z0, x2, y2, z2, x3, y3, z3);
+      for (let k = 0; k < 6; k++) {
+        colArr.push(c[0], c[1], c[2]);
+        alphaArr.push(a);
+      }
+      uvArr.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
     }
 
-    gl.disable(gl.CULL_FACE);
-    gl.uniformMatrix4fv(gl.getUniformLocation(this.sceneProg, "uModel"), false, Mat4.identity());
-    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uUnlit"), 1.0);
-    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uIsCar"), 0.0);
-    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uIsPlayerCar"), 0.0);
-    gl.bindVertexArray(this.particleVAO);
+    if (posArr.length === 0) return;
 
-    const arrays = [mb.positions, mb.normals, mb.colors, mb.uvs];
+    gl.useProgram(this.particleProg);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.particleProg, "uProj"), false, this.proj);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.particleProg, "uView"), false, this.view);
+
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    // Blend RGB softly while preserving FBO alpha (player-car motion-blur silhouette mask) untouched!
+    if (gl.blendFuncSeparate) {
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    } else {
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    }
+    gl.depthMask(false);
+
+    gl.bindVertexArray(this.particleVAO);
+    const arrays = [posArr, colArr, uvArr, alphaArr];
     arrays.forEach((arr, i) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.particleBufs[i]);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW);
     });
 
-    gl.drawArrays(gl.TRIANGLES, 0, mb.positions.length / 3);
+    gl.drawArrays(gl.TRIANGLES, 0, posArr.length / 3);
+
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
     gl.enable(gl.CULL_FACE);
+    gl.useProgram(this.sceneProg);
   }
 
   endFrame(postFx = null) {
