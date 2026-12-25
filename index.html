@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=28" />
+  <link rel="stylesheet" href="style.css?v=29" />
 </head>
 <body>
   <div id="app" style="touch-action: manipulation;">
@@ -351,6 +351,43 @@
           </div>
 
           <div class="settings-group">
+            <div class="settings-group-title">✨ 進階畫面特效 ADVANCED VISUAL FX (預設全關 · 不影響 120Hz 物理)</div>
+            <div class="fx-preset-row">
+              <button type="button" id="btn-fx-preset-ps1" class="fx-preset-btn fx-preset-retro">🕹️ PS1 復古原味（還原預設）</button>
+              <button type="button" id="btn-fx-preset-balanced" class="fx-preset-btn">⚡ 均衡畫質</button>
+              <button type="button" id="btn-fx-preset-ultra" class="fx-preset-btn fx-preset-ultra">💎 極致特效</button>
+            </div>
+            <div class="setting-row">
+              <label>Clearcoat / 金屬漆面高光 <small class="fx-hint">車漆雙層清漆與微閃片</small></label>
+              <input type="checkbox" id="set-fx-clearcoat" />
+            </div>
+            <div class="setting-row">
+              <label>車身與擋風玻璃環境反射 <small class="fx-hint">天空與地平線菲涅爾倒影</small></label>
+              <input type="checkbox" id="set-fx-envrefl" />
+            </div>
+            <div class="setting-row">
+              <label>尾氣熱浪扭曲 Heat Haze <small class="fx-hint">加速／換檔噴火時觸發</small></label>
+              <input type="checkbox" id="set-fx-heathaze" />
+            </div>
+            <div class="setting-row">
+              <label>速度感動態模糊 Motion Blur <small class="fx-hint">僅模糊背景，車身保持清晰</small></label>
+              <input type="checkbox" id="set-fx-motionblur" />
+            </div>
+            <div class="setting-row">
+              <label>水面波紋與倒影 Water FX <small class="fx-hint">澳門水塘／阿布扎比碼頭／摩納哥港</small></label>
+              <input type="checkbox" id="set-fx-waterrefl" />
+            </div>
+            <div class="setting-row">
+              <label>黃昏／低角度陽光 God Rays <small class="fx-hint">輕量徑向丁達爾光柱</small></label>
+              <input type="checkbox" id="set-fx-godrays" />
+            </div>
+            <div class="setting-row">
+              <label>分層動態陰影 (2-Cascade CSM) <small class="fx-hint">近距清晰＋中距過渡</small></label>
+              <input type="checkbox" id="set-fx-shadows" />
+            </div>
+          </div>
+
+          <div class="settings-group">
             <div class="settings-group-title">🏁 賽道輔助與賽事介面 (GT7 風格)</div>
             <div class="setting-row">
               <label>玩家名稱 Player Name</label>
@@ -680,7 +717,7 @@
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-  <script type="module" src="src/main.js?v=54"></script>
+  <script type="module" src="src/main.js?v=55"></script>
   <script>
     if (
       "serviceWorker" in navigator &&

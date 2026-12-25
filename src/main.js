@@ -1,5 +1,5 @@
-import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=24";
+import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=2";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=25";
 import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=29";
 import {
   CAR_DEFS,
@@ -141,6 +141,13 @@ function defaultSave() {
       ps1Snap: true,
       dither: true,
       scanlines: true,
+      fxClearcoat: false,
+      fxEnvRefl: false,
+      fxHeatHaze: false,
+      fxMotionBlur: false,
+      fxWaterRefl: false,
+      fxGodRays: false,
+      fxShadows: false,
       targetFps: 120,
       showFps: false,
       lastLaps: 3,
@@ -221,6 +228,13 @@ export function normalizeSave(raw) {
     settings: {
       ...base.settings,
       ...(raw.settings && typeof raw.settings === "object" ? raw.settings : {}),
+      fxClearcoat: !!raw.settings?.fxClearcoat,
+      fxEnvRefl: !!raw.settings?.fxEnvRefl,
+      fxHeatHaze: !!raw.settings?.fxHeatHaze,
+      fxMotionBlur: !!raw.settings?.fxMotionBlur,
+      fxWaterRefl: !!raw.settings?.fxWaterRefl,
+      fxGodRays: !!raw.settings?.fxGodRays,
+      fxShadows: !!raw.settings?.fxShadows,
       targetFps: sanitizeTargetFps(raw.settings?.targetFps),
       lastLaps: Math.max(1, Math.min(20, Math.round(Number(raw.settings?.lastLaps) || 3))),
       lastAiCount: Math.max(1, Math.min(20, Math.round(Number(raw.settings?.lastAiCount) || 5))),
@@ -636,6 +650,13 @@ class PixelTurismoApp {
     this.renderer.ps1Snap = s.ps1Snap !== false;
     this.renderer.dither = s.dither !== false;
     this.renderer.scanlines = s.scanlines !== false;
+    this.renderer.fxClearcoat = !!s.fxClearcoat;
+    this.renderer.fxEnvRefl = !!s.fxEnvRefl;
+    this.renderer.fxHeatHaze = !!s.fxHeatHaze;
+    this.renderer.fxMotionBlur = !!s.fxMotionBlur;
+    this.renderer.fxWaterRefl = !!s.fxWaterRefl;
+    this.renderer.fxGodRays = !!s.fxGodRays;
+    this.renderer.fxShadows = !!s.fxShadows;
     const vol = typeof s.volume === "number" && isFinite(s.volume) ? Math.max(0, Math.min(1, s.volume)) : 0.75;
     const bgmVol = typeof s.bgmVolume === "number" && isFinite(s.bgmVolume) ? Math.max(0, Math.min(1, s.bgmVolume)) : 0.70;
     const balance = typeof s.audioBalance === "number" && isFinite(s.audioBalance) ? Math.max(-1, Math.min(1, s.audioBalance)) : 0;
@@ -677,6 +698,19 @@ class PixelTurismoApp {
     document.getElementById("set-snap").checked = this.renderer.ps1Snap;
     document.getElementById("set-dither").checked = this.renderer.dither;
     document.getElementById("set-scanlines").checked = this.renderer.scanlines;
+    const fxMap = [
+      ["set-fx-clearcoat", this.renderer.fxClearcoat],
+      ["set-fx-envrefl", this.renderer.fxEnvRefl],
+      ["set-fx-heathaze", this.renderer.fxHeatHaze],
+      ["set-fx-motionblur", this.renderer.fxMotionBlur],
+      ["set-fx-waterrefl", this.renderer.fxWaterRefl],
+      ["set-fx-godrays", this.renderer.fxGodRays],
+      ["set-fx-shadows", this.renderer.fxShadows],
+    ];
+    for (const [id, val] of fxMap) {
+      const el = document.getElementById(id);
+      if (el) el.checked = !!val;
+    }
     const setTargetFpsEl = document.getElementById("set-target-fps");
     if (setTargetFpsEl) setTargetFpsEl.value = String(this.targetFps);
     const setShowFpsEl = document.getElementById("set-show-fps");
@@ -1342,6 +1376,73 @@ class PixelTurismoApp {
       msg.textContent = "✅ 已重置為新玩家初始存檔 (CR 15,000)。";
     };
 
+    const applyFxPreset = (preset) => {
+      const cfg =
+        preset === "ps1"
+          ? {
+              ps1Snap: true,
+              dither: true,
+              scanlines: true,
+              fxClearcoat: false,
+              fxEnvRefl: false,
+              fxHeatHaze: false,
+              fxMotionBlur: false,
+              fxWaterRefl: false,
+              fxGodRays: false,
+              fxShadows: false,
+            }
+          : preset === "balanced"
+            ? {
+                fxClearcoat: true,
+                fxEnvRefl: true,
+                fxHeatHaze: true,
+                fxMotionBlur: true,
+                fxWaterRefl: true,
+                fxGodRays: false,
+                fxShadows: false,
+              }
+            : {
+                fxClearcoat: true,
+                fxEnvRefl: true,
+                fxHeatHaze: true,
+                fxMotionBlur: true,
+                fxWaterRefl: true,
+                fxGodRays: true,
+                fxShadows: true,
+              };
+
+      if (cfg.ps1Snap !== undefined) {
+        document.getElementById("set-snap").checked = cfg.ps1Snap;
+        document.getElementById("set-dither").checked = cfg.dither;
+        document.getElementById("set-scanlines").checked = cfg.scanlines;
+        this.renderer.ps1Snap = cfg.ps1Snap;
+        this.renderer.dither = cfg.dither;
+        this.renderer.scanlines = cfg.scanlines;
+      }
+      const pairs = [
+        ["set-fx-clearcoat", "fxClearcoat"],
+        ["set-fx-envrefl", "fxEnvRefl"],
+        ["set-fx-heathaze", "fxHeatHaze"],
+        ["set-fx-motionblur", "fxMotionBlur"],
+        ["set-fx-waterrefl", "fxWaterRefl"],
+        ["set-fx-godrays", "fxGodRays"],
+        ["set-fx-shadows", "fxShadows"],
+      ];
+      for (const [elId, prop] of pairs) {
+        const el = document.getElementById(elId);
+        if (el) el.checked = !!cfg[prop];
+        this.renderer[prop] = !!cfg[prop];
+      }
+      this.audio?.playBeep?.(preset === "ps1" ? 520 : preset === "ultra" ? 780 : 660, 0.06, "triangle");
+    };
+
+    const btnFxPs1 = document.getElementById("btn-fx-preset-ps1");
+    if (btnFxPs1) btnFxPs1.onclick = () => applyFxPreset("ps1");
+    const btnFxBal = document.getElementById("btn-fx-preset-balanced");
+    if (btnFxBal) btnFxBal.onclick = () => applyFxPreset("balanced");
+    const btnFxUltra = document.getElementById("btn-fx-preset-ultra");
+    if (btnFxUltra) btnFxUltra.onclick = () => applyFxPreset("ultra");
+
     document.getElementById("btn-settings-close").onclick = () => {
       const resVal = document.getElementById("set-res").value;
       const [w, h] = resVal.split("x").map(Number);
@@ -1349,6 +1450,13 @@ class PixelTurismoApp {
       this.renderer.ps1Snap = document.getElementById("set-snap").checked;
       this.renderer.dither = document.getElementById("set-dither").checked;
       this.renderer.scanlines = document.getElementById("set-scanlines").checked;
+      this.renderer.fxClearcoat = !!document.getElementById("set-fx-clearcoat")?.checked;
+      this.renderer.fxEnvRefl = !!document.getElementById("set-fx-envrefl")?.checked;
+      this.renderer.fxHeatHaze = !!document.getElementById("set-fx-heathaze")?.checked;
+      this.renderer.fxMotionBlur = !!document.getElementById("set-fx-motionblur")?.checked;
+      this.renderer.fxWaterRefl = !!document.getElementById("set-fx-waterrefl")?.checked;
+      this.renderer.fxGodRays = !!document.getElementById("set-fx-godrays")?.checked;
+      this.renderer.fxShadows = !!document.getElementById("set-fx-shadows")?.checked;
       this.targetFps = sanitizeTargetFps(document.getElementById("set-target-fps")?.value);
       this._lastRenderTime = 0;
       this.showFps = !!document.getElementById("set-show-fps")?.checked;
@@ -1391,6 +1499,13 @@ class PixelTurismoApp {
         ps1Snap: this.renderer.ps1Snap,
         dither: this.renderer.dither,
         scanlines: this.renderer.scanlines,
+        fxClearcoat: this.renderer.fxClearcoat,
+        fxEnvRefl: this.renderer.fxEnvRefl,
+        fxHeatHaze: this.renderer.fxHeatHaze,
+        fxMotionBlur: this.renderer.fxMotionBlur,
+        fxWaterRefl: this.renderer.fxWaterRefl,
+        fxGodRays: this.renderer.fxGodRays,
+        fxShadows: this.renderer.fxShadows,
         targetFps: this.targetFps,
         showFps: !!this.showFps,
         assistLineMode: this.assistLineMode,
@@ -3480,23 +3595,47 @@ class PixelTurismoApp {
       sunDir: [0.55, 0.85, 0.45],
     };
 
+    const meshes = this._getCarMeshes(carIdx, colorIdx);
+    const nowSec = performance.now() * 0.001;
+
+    if (this.renderer.fxShadows) {
+      const lightVP0 = this.renderer.computeCascadeLightVP(theme.sunDir, [0, 0.4, 0], 6.0, 48);
+      this.renderer.beginShadowPass(0, lightVP0);
+      this.renderer.drawShadowMesh(this.turntableStageMesh, Mat4.identity());
+      this._drawCarShadowModel(meshes, Mat4.identity(), 0.35);
+      this.renderer.beginShadowPass(1, lightVP0);
+      this.renderer.endShadowPass();
+    }
+
     const eye = [Math.sin(this.turntableAngle) * 6.5, 2.05, Math.cos(this.turntableAngle) * 6.5];
     const target = [0, 0.65, 0];
-    this.renderer.beginFrame(theme, eye, target, 46);
+    this.renderer.beginFrame(theme, eye, target, 46, nowSec);
     this.renderer.drawMesh(this.turntableStageMesh, Mat4.identity());
-    this._drawCarModel(CAR_DEFS[carIdx], this._getCarMeshes(carIdx, colorIdx), Mat4.identity(), 0, 0, false, 0.35);
-    this.renderer.endFrame();
+    this._drawCarModel(CAR_DEFS[carIdx], meshes, Mat4.identity(), 0, 0, false, 0.35, null, false);
+    this.renderer.endFrame({ timeSec: nowSec });
   }
 
-  _drawCarModel(carDef, meshes, carMat, steerAngle, wheelSpin, braking, activeWingOpen, wheelBaseMat = null) {
-    this.renderer.drawMesh(meshes.body, carMat);
-    this.renderer.drawMesh(meshes.brakeLights, carMat, braking);
+  _drawCarShadowModel(meshes, carMat, activeWingOpen) {
+    this.renderer.drawShadowMesh(meshes.body, carMat);
+    if (meshes.activeWing) {
+      const wingT = Mat4.translation(0, 0.96, -1.92);
+      const wingR = Mat4.rotateX(-activeWingOpen * 0.65);
+      const wingM = Mat4.multiply(carMat, Mat4.multiply(wingT, wingR));
+      this.renderer.drawShadowMesh(meshes.activeWing, wingM);
+    }
+  }
+
+  _drawCarModel(carDef, meshes, carMat, steerAngle, wheelSpin, braking, activeWingOpen, wheelBaseMat = null, isPlayerCar = false) {
+    const bodyOpts = { isCar: true, isPlayerCar };
+    const partOpts = { isCar: false, isPlayerCar };
+    this.renderer.drawMesh(meshes.body, carMat, false, bodyOpts);
+    this.renderer.drawMesh(meshes.brakeLights, carMat, braking, partOpts);
 
     if (meshes.activeWing) {
       const wingT = Mat4.translation(0, 0.96, -1.92);
       const wingR = Mat4.rotateX(-activeWingOpen * 0.65);
       const wingM = Mat4.multiply(carMat, Mat4.multiply(wingT, wingR));
-      this.renderer.drawMesh(meshes.activeWing, wingM);
+      this.renderer.drawMesh(meshes.activeWing, wingM, false, bodyOpts);
     }
 
     const wAnchor = wheelBaseMat || carMat;
@@ -3506,7 +3645,7 @@ class PixelTurismoApp {
         m = Mat4.multiply(m, Mat4.rotateY(steerAngle));
       }
       m = Mat4.multiply(m, Mat4.rotateX(wheelSpin));
-      this.renderer.drawMesh(meshes.wheel, m);
+      this.renderer.drawMesh(meshes.wheel, m, false, partOpts);
     }
   }
 
@@ -4810,6 +4949,55 @@ class PixelTurismoApp {
         }
       : baseTheme;
 
+    // Precompute car transforms once for optional 2-Cascade CSM pass & main scene pass
+    const carRenderItems = this.cars.map((car) => {
+      const cs = this.trackInstance.spline.sampleAtS(car.trackS);
+      const hX = Math.sin(car.heading);
+      const hZ = Math.cos(car.heading);
+      const slopeAlongHeading = -(hX * cs.up[0] + hZ * cs.up[2]) / Math.max(0.25, cs.up[1]);
+      const cFwd = Vec3.norm([hX, slopeAlongHeading, hZ]);
+      const cRight = Vec3.norm(Vec3.cross(cs.up, cFwd));
+      const cUp = Vec3.norm(Vec3.cross(cFwd, cRight));
+
+      const baseMat = Mat4.fromBasisPos(cRight, cUp, cFwd, car.pos);
+      let bodyMat = Mat4.multiply(baseMat, Mat4.rotateZ(car.bodyRoll));
+      bodyMat = Mat4.multiply(bodyMat, Mat4.rotateX(car.bodyPitch));
+      const carIdx = CAR_DEFS.indexOf(car.def);
+      const meshes = this._getCarMeshes(carIdx, car.colorIdx);
+      return { car, baseMat, bodyMat, meshes };
+    });
+
+    // Optional 2-Cascade Shadow Map (CSM) depth pass (0 overhead when disabled)
+    if (this.renderer.fxShadows && !sSample.tunnel) {
+      const sunDir = activeTheme.sunDir || [0.5, 0.85, 0.3];
+      const camFwdFlat = Vec3.norm([this.camTarget[0] - this.camPos[0], 0, this.camTarget[2] - this.camPos[2]]);
+      const c0Center = [p.pos[0] + camFwdFlat[0] * 6.0, p.pos[1], p.pos[2] + camFwdFlat[2] * 6.0];
+      const c1Center = [p.pos[0] + camFwdFlat[0] * 48.0, p.pos[1], p.pos[2] + camFwdFlat[2] * 48.0];
+
+      const lightVP0 = this.renderer.computeCascadeLightVP(sunDir, c0Center, 24.0, 170.0);
+      this.renderer.beginShadowPass(0, lightVP0);
+      this.renderer.drawShadowMesh(this.trackInstance.mesh, Mat4.identity());
+      for (const item of carRenderItems) {
+        const dx = item.car.pos[0] - c0Center[0];
+        const dz = item.car.pos[2] - c0Center[2];
+        if (dx * dx + dz * dz < 34 * 34) {
+          this._drawCarShadowModel(item.meshes, item.bodyMat, item.car.activeWingOpen);
+        }
+      }
+
+      const lightVP1 = this.renderer.computeCascadeLightVP(sunDir, c1Center, 115.0, 260.0);
+      this.renderer.beginShadowPass(1, lightVP1);
+      this.renderer.drawShadowMesh(this.trackInstance.mesh, Mat4.identity());
+      for (const item of carRenderItems) {
+        const dx = item.car.pos[0] - c1Center[0];
+        const dz = item.car.pos[2] - c1Center[2];
+        if (dx * dx + dz * dz < 145 * 145) {
+          this._drawCarShadowModel(item.meshes, item.bodyMat, item.car.activeWingOpen);
+        }
+      }
+      this.renderer.endShadowPass();
+    }
+
     this.renderer.beginFrame(activeTheme, this.camPos, this.camTarget, fov, this.raceTime || 0);
     this.renderer.drawMesh(this.trackInstance.mesh, Mat4.identity());
     if (this.trackInstance.animatedWheel && this.trackInstance.animatedWheel.mesh) {
@@ -4849,26 +5037,66 @@ class PixelTurismoApp {
       this.renderer.drawMesh(this.missionGateMesh, Mat4.identity());
     }
 
-    for (const car of this.cars) {
-      const cs = this.trackInstance.spline.sampleAtS(car.trackS);
-      const hX = Math.sin(car.heading);
-      const hZ = Math.cos(car.heading);
-      const slopeAlongHeading = -(hX * cs.up[0] + hZ * cs.up[2]) / Math.max(0.25, cs.up[1]);
-      const cFwd = Vec3.norm([hX, slopeAlongHeading, hZ]);
-      const cRight = Vec3.norm(Vec3.cross(cs.up, cFwd));
-      const cUp = Vec3.norm(Vec3.cross(cFwd, cRight));
-
-      const baseMat = Mat4.fromBasisPos(cRight, cUp, cFwd, car.pos);
-      let bodyMat = Mat4.multiply(baseMat, Mat4.rotateZ(car.bodyRoll));
-      bodyMat = Mat4.multiply(bodyMat, Mat4.rotateX(car.bodyPitch));
-
-      const carIdx = CAR_DEFS.indexOf(car.def);
-      const meshes = this._getCarMeshes(carIdx, car.colorIdx);
-      this._drawCarModel(car.def, meshes, bodyMat, car.steerAngle, car.wheelSpin, car.braking, car.activeWingOpen, baseMat);
+    for (const item of carRenderItems) {
+      const { car, baseMat, bodyMat, meshes } = item;
+      this._drawCarModel(
+        car.def,
+        meshes,
+        bodyMat,
+        car.steerAngle,
+        car.wheelSpin,
+        car.braking,
+        car.activeWingOpen,
+        baseMat,
+        !!car.isPlayer
+      );
     }
 
     this.renderer.drawParticles(this.particles);
-    this.renderer.endFrame();
+
+    // Compute lightweight screen-space Post-FX parameters (Heat Haze, Per-Object Speed Blur, God Rays)
+    const postFx = { timeSec: this.raceTime || 0, speedBlur: 0, heatStrength: 0, sunVisible: 0 };
+
+    if (this.renderer.fxMotionBlur && !isFinishCinema && this.state === "RACING") {
+      const spd = Math.abs(p.speed || 0);
+      postFx.speedBlur = Math.max(0, Math.min(1, (spd - 38) / 56));
+    }
+
+    if (this.renderer.fxHeatHaze && !isFinishCinema && !lookingBack && this.camMode < 2) {
+      const exhaustWorld = [
+        p.pos[0] - fwd[0] * 2.25,
+        p.pos[1] + 0.38,
+        p.pos[2] - fwd[2] * 2.25,
+      ];
+      const ep = Mat4.projectToUV(exhaustWorld, this.renderer.proj, this.renderer.view);
+      if (ep.inFront && ep.u > 0.05 && ep.u < 0.95 && ep.v > 0.02 && ep.v < 0.95) {
+        const thr = Math.max(0, Math.min(1, p.throttleInput || 0));
+        const rpmFrac = Math.max(0, Math.min(1, (p.rpm || 0) / Math.max(1000, p.def.redlineRPM || 8000)));
+        const backfire = (p.shiftFlash || 0) > 0 ? 0.55 : 0;
+        const boost = p.momActive ? 0.35 : 0;
+        postFx.heatPos = [ep.u, ep.v];
+        postFx.heatStrength = Math.min(1.25, thr * (0.28 + 0.58 * rpmFrac) + backfire + boost);
+      }
+    }
+
+    if (this.renderer.fxGodRays && !sSample.tunnel) {
+      const sunDir = Vec3.norm(activeTheme.sunDir || [0.5, 0.85, 0.3]);
+      const camDir = Vec3.norm(Vec3.sub(this.camTarget, this.camPos));
+      const facingSun = Vec3.dot(camDir, sunDir);
+      if (facingSun > 0.12) {
+        const sunWorld = Vec3.add(this.camPos, Vec3.scale(sunDir, 800));
+        const sp = Mat4.projectToUV(sunWorld, this.renderer.proj, this.renderer.view);
+        if (sp.inFront) {
+          const lowSunBoost = 0.72 + Math.max(0, 1.0 - sunDir[1] * 1.45) * 0.68;
+          postFx.sunScreenPos = [sp.u, sp.v];
+          postFx.sunVisible = Math.min(1.0, ((facingSun - 0.12) / 0.75) * lowSunBoost);
+          const isTwilight = (activeTheme.skyTop?.[2] ?? 0.6) < 0.36;
+          postFx.sunColor = isTwilight ? [1.0, 0.68, 0.38] : [1.0, 0.93, 0.76];
+        }
+      }
+    }
+
+    this.renderer.endFrame(postFx);
   }
 
   _updateHUD() {

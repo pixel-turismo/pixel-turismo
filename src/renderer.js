@@ -1,4 +1,4 @@
-import { Mat4, Vec3 } from "./math.js";
+import { Mat4, Vec3 } from "./math.js?v=2";
 
 export class MeshBuilder {
   constructor() {
@@ -614,6 +614,13 @@ out vec3 vColor;
 out vec2 vUV;
 out vec3 vWorldPos;
 out float vViewDist;
+out vec3 vLocalPos;
+out vec4 vLightPos0;
+out vec4 vLightPos1;
+
+uniform mat4 uLightVP0;
+uniform mat4 uLightVP1;
+uniform float uFxShadows;
 
 void main() {
   vec4 worldPos = uModel * vec4(aPos, 1.0);
@@ -638,6 +645,30 @@ void main() {
   vUV = aUV;
   vWorldPos = worldPos.xyz;
   vViewDist = viewDist;
+  vLocalPos = aPos;
+  if (uFxShadows > 0.5) {
+    vLightPos0 = uLightVP0 * worldPos;
+    vLightPos1 = uLightVP1 * worldPos;
+  } else {
+    vLightPos0 = vec4(0.0);
+    vLightPos1 = vec4(0.0);
+  }
+}
+`;
+
+const SHADOW_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aPos;
+uniform mat4 uLightVP;
+uniform mat4 uModel;
+void main() {
+  gl_Position = uLightVP * uModel * vec4(aPos, 1.0);
+}
+`;
+
+const SHADOW_FS = `#version 300 es
+precision highp float;
+void main() {
 }
 `;
 
@@ -648,16 +679,30 @@ in vec3 vColor;
 in vec2 vUV;
 in vec3 vWorldPos;
 in float vViewDist;
+in vec3 vLocalPos;
+in vec4 vLightPos0;
+in vec4 vLightPos1;
 
 uniform sampler2D uAtlas;
+uniform sampler2D uShadowMap0;
+uniform sampler2D uShadowMap1;
 uniform vec3 uSunDir;
 uniform vec3 uCamPos;
 uniform float uTime;
 uniform vec3 uFogColor;
+uniform vec3 uSkyTop;
+uniform vec3 uSkyHorizon;
+uniform vec3 uGroundColor;
 uniform float uFogStart;
 uniform float uFogEnd;
 uniform float uDither;
 uniform float uUnlit;
+uniform float uIsCar;
+uniform float uIsPlayerCar;
+uniform float uFxClearcoat;
+uniform float uFxEnvRefl;
+uniform float uFxWaterRefl;
+uniform float uFxShadows;
 
 out vec4 outColor;
 
@@ -684,6 +729,42 @@ float bayer4(vec2 p) {
   return 5.0 / 16.0;
 }
 
+float hash31(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+
+vec3 sampleProceduralEnv(vec3 R, vec3 sunDir) {
+  float ry = clamp(R.y, -1.0, 1.0);
+  vec3 skyEnv = ry >= 0.0
+    ? mix(uSkyHorizon, uSkyTop, pow(ry, 0.58))
+    : mix(uSkyHorizon * 0.68, uGroundColor * 0.85, pow(-ry, 0.45));
+  float horizonBand = exp(-abs(ry) * 9.0) * 0.24;
+  float sunGlint = pow(max(dot(R, sunDir), 0.0), 48.0) * 1.15;
+  vec3 sunTint = mix(vec3(1.0, 0.96, 0.88), vec3(1.0, 0.72, 0.45), clamp(1.0 - sunDir.y * 1.8, 0.0, 1.0));
+  return skyEnv + uSkyHorizon * horizonBand + sunTint * sunGlint;
+}
+
+float sampleShadowCascade(sampler2D shadowMap, vec4 lp, float bias) {
+  vec3 proj = lp.xyz / max(0.0001, lp.w);
+  proj = proj * 0.5 + 0.5;
+  if (proj.x < 0.01 || proj.x > 0.99 || proj.y < 0.01 || proj.y > 0.99 || proj.z > 0.999 || proj.z < 0.0) {
+    return -1.0;
+  }
+  float texel = 1.0 / 512.0;
+  float sum = 0.0;
+  float d0 = texture(shadowMap, proj.xy + vec2(-texel, -texel) * 0.75).r;
+  float d1 = texture(shadowMap, proj.xy + vec2( texel, -texel) * 0.75).r;
+  float d2 = texture(shadowMap, proj.xy + vec2(-texel,  texel) * 0.75).r;
+  float d3 = texture(shadowMap, proj.xy + vec2( texel,  texel) * 0.75).r;
+  sum += (proj.z - bias <= d0) ? 1.0 : 0.0;
+  sum += (proj.z - bias <= d1) ? 1.0 : 0.0;
+  sum += (proj.z - bias <= d2) ? 1.0 : 0.0;
+  sum += (proj.z - bias <= d3) ? 1.0 : 0.0;
+  return sum * 0.25;
+}
+
 void main() {
   vec4 tex = texture(uAtlas, vUV);
   vec3 base = tex.rgb * vColor;
@@ -699,6 +780,11 @@ void main() {
     float w1 = sin(vWorldPos.x * 0.28 + uTime * 1.9 + vWorldPos.z * 0.17);
     float w2 = cos(vWorldPos.z * 0.34 - uTime * 1.45 + vWorldPos.x * 0.13);
     bumpGrad += vec3(w1 * 0.11, 0.0, w2 * 0.11) * isWater;
+    if (uFxWaterRefl > 0.5) {
+      float w3 = sin((vWorldPos.x - vWorldPos.z) * 0.72 + uTime * 3.1);
+      float w4 = cos((vWorldPos.x * 0.61 + vWorldPos.z * 0.83) - uTime * 2.4);
+      bumpGrad += vec3((w1 * 0.08 + w3 * 0.065), 0.0, (w2 * 0.08 + w4 * 0.065)) * isWater;
+    }
   }
   vec3 Nb = normalize(N - bumpGrad);
 
@@ -711,6 +797,23 @@ void main() {
   float ndoth = max(dot(Nb, H), 0.0);
   float hemi = 0.5 + 0.5 * Nb.y;
 
+  // 2-Cascade Shadow Map (CSM) lookup when enabled
+  float shadowVis = 1.0;
+  if (uFxShadows > 0.5 && uUnlit < 0.5) {
+    float bias0 = max(0.0022, 0.0065 * (1.0 - ndotl));
+    float bias1 = max(0.0038, 0.0110 * (1.0 - ndotl));
+    float s0 = sampleShadowCascade(uShadowMap0, vLightPos0, bias0);
+    if (s0 >= 0.0) {
+      shadowVis = s0;
+    } else {
+      float s1 = sampleShadowCascade(uShadowMap1, vLightPos1, bias1);
+      if (s1 >= 0.0) shadowVis = s1;
+    }
+    // Fade shadow gracefully into distant fog
+    float shadowFade = 1.0 - smoothstep(105.0, 155.0, vViewDist);
+    shadowVis = mix(1.0, mix(0.46, 1.0, shadowVis), shadowFade);
+  }
+
   // Roughness estimate: green foliage/grass stays matte, while water, asphalt, glass & car paint catch crisp sunlit sheen
   float isGreen = clamp((base.g - max(base.r, base.b)) * 3.2, 0.0, 1.0);
   float gloss = mix((1.0 - isGreen * 0.85) * (0.28 + 0.48 * luma), 0.92, isWater);
@@ -719,9 +822,57 @@ void main() {
   float spec = pow(ndoth, specPow) * (0.14 + 0.36 * gloss) * (0.4 + 0.6 * fresnel) * step(0.02, ndotl);
 
   vec3 ambient = mix(vec3(0.24, 0.26, 0.28), uFogColor * 0.68, hemi);
-  vec3 direct = vec3(1.04, 1.00, 0.94) * (ndotl * 0.72);
+  vec3 direct = vec3(1.04, 1.00, 0.94) * (ndotl * 0.72 * shadowVis);
   vec3 rimSky = uFogColor * (fresnel * 0.12 * hemi);
-  vec3 shaded = base * (ambient * 0.78 + direct) + vec3(1.0, 0.98, 0.92) * spec + rimSky;
+  vec3 shaded = base * (ambient * 0.78 + direct) + vec3(1.0, 0.98, 0.92) * (spec * shadowVis) + rimSky;
+
+  // Advanced FX: Clearcoat + Metallic Flake & Simplified Environment Reflections on Car Bodies / Glass
+  if (uIsCar > 0.5 && uUnlit < 0.5) {
+    float baseLuma = dot(base, vec3(0.299, 0.587, 0.114));
+    float maxC = max(base.r, max(base.g, base.b));
+    float minC = min(base.r, min(base.g, base.b));
+    float sat = maxC - minC;
+    float isGlass = step(0.032, base.b - base.r) * (1.0 - smoothstep(0.16, 0.25, baseLuma));
+    float isPaint = (1.0 - isGlass) * smoothstep(0.11, 0.22, baseLuma + sat * 0.55);
+
+    if (uFxClearcoat > 0.5) {
+      // Dual-lobe clearcoat lacquer + object-space metallic micro-flake sparkle
+      float coatSpec = pow(ndoth, 136.0) * (0.55 + 0.55 * fresnel) * step(0.02, ndotl) * shadowVis;
+      float broadMetallic = pow(ndoth, 22.0) * 0.18 * (0.5 + 0.5 * sat) * step(0.02, ndotl) * shadowVis;
+      vec3 flakeCell = floor(vLocalPos * 34.0);
+      float fh = hash31(flakeCell);
+      float flakeMask = smoothstep(0.82, 0.99, fh) * isPaint;
+      float flakeSparkle = flakeMask * pow(ndoth, 18.0) * (0.45 + 0.55 * ndotv) * shadowVis;
+      vec3 coatTint = mix(vec3(1.0, 0.99, 0.96), base * 1.35 + vec3(0.2), 0.28);
+      shaded += vec3(1.0, 0.99, 0.97) * coatSpec * (0.65 * isPaint + 0.95 * isGlass);
+      shaded += coatTint * (broadMetallic * isPaint + flakeSparkle * 0.42);
+    }
+
+    if (uFxEnvRefl > 0.5) {
+      vec3 R = reflect(-V, Nb);
+      vec3 env = sampleProceduralEnv(R, L);
+      float reflWeight = isGlass > 0.5
+        ? (0.22 + 0.58 * fresnel)
+        : (isPaint * (0.06 + 0.34 * fresnel));
+      shaded = mix(shaded, env * mix(vec3(1.0), base * 0.6 + vec3(0.55), isPaint * 0.35), clamp(reflWeight, 0.0, 0.82));
+    }
+  }
+
+  // Advanced FX: Water Reflections & Harbor Shimmer (Macau Reservoir, Abu Dhabi Yas Marina, Monaco Port Hercule)
+  if (uFxWaterRefl > 0.5 && isWater > 0.15 && uUnlit < 0.5) {
+    vec3 Rw = reflect(-V, Nb);
+    vec3 waterEnv = sampleProceduralEnv(Rw, L);
+    // Twilight/night marina architectural glow reflection on water
+    float twilightFactor = clamp((0.36 - uSkyTop.b) * 3.0, 0.0, 1.0);
+    float marinaPattern = 0.5 + 0.5 * sin(vWorldPos.x * 0.14 + vWorldPos.z * 0.11);
+    vec3 marinaGlow = mix(vec3(0.20, 0.72, 1.0), vec3(1.0, 0.62, 0.26), marinaPattern) * (0.28 * twilightFactor * (1.0 - abs(Rw.y)));
+    float waterFresnel = clamp(0.14 + 0.72 * fresnel, 0.0, 0.86);
+    float sunSparkle = pow(max(dot(Rw, L), 0.0), 96.0) * 1.1 * shadowVis;
+    vec3 deepWater = base * 0.62;
+    vec3 waterCol = mix(deepWater, waterEnv + marinaGlow, waterFresnel) + vec3(1.0, 0.94, 0.82) * sunSparkle;
+    shaded = mix(shaded, waterCol, isWater);
+  }
+
   vec3 lit = mix(shaded, base, uUnlit);
 
   float fogD = max(0.0, vViewDist - uFogStart * 0.42);
@@ -734,7 +885,7 @@ void main() {
     col = clamp(floor((col + d) * 31.0 + 0.5) / 31.0, 0.0, 1.0);
   }
 
-  outColor = vec4(col, 1.0);
+  outColor = vec4(col, uIsPlayerCar > 0.5 ? 1.0 : 0.0);
 }
 `;
 
@@ -754,14 +905,90 @@ in vec2 vUV;
 uniform sampler2D uFrame;
 uniform vec2 uRes;
 uniform float uScanlines;
+uniform float uTime;
+uniform float uFxHeatHaze;
+uniform vec2 uHeatPos;
+uniform float uHeatStrength;
+uniform float uFxMotionBlur;
+uniform float uSpeedBlur;
+uniform float uHorizonY;
+uniform float uFxGodRays;
+uniform vec2 uSunScreenPos;
+uniform float uSunVisible;
+uniform vec3 uSunColor;
 out vec4 outColor;
+
 void main() {
-  vec3 col = texture(uFrame, vUV).rgb;
+  vec2 uv = vUV;
+  vec4 center = texture(uFrame, uv);
+
+  // 1. Exhaust Heat Haze Shimmer (localized rising heat plume behind tailpipes during acceleration / backfire)
+  if (uFxHeatHaze > 0.5 && uHeatStrength > 0.01) {
+    vec2 diff = uv - uHeatPos;
+    diff.x *= 1.35;
+    // Plume rises slightly upward from exhaust
+    diff.y -= 0.032;
+    diff.y *= 1.15;
+    float r2 = dot(diff, diff);
+    float plume = exp(-r2 * 52.0) * smoothstep(-0.06, 0.05, uv.y - uHeatPos.y + 0.045);
+    if (plume > 0.01) {
+      float wave1 = sin(uv.y * 115.0 - uTime * 28.0 + uv.x * 24.0);
+      float wave2 = cos(uv.y * 74.0 - uTime * 21.0 - uv.x * 36.0);
+      float carShield = mix(1.0, 0.25, center.a);
+      vec2 disp = vec2(wave1 * 0.0055, wave2 * 0.0032) * plume * uHeatStrength * carShield;
+      uv = clamp(uv + disp, vec2(0.001), vec2(0.999));
+      center = texture(uFrame, uv);
+    }
+  }
+
+  vec3 col = center.rgb;
+
+  // 2. Per-Object Speed Motion Blur (player car stays 100% razor-sharp via alpha == 1.0 mask!)
+  if (uFxMotionBlur > 0.5 && uSpeedBlur > 0.01 && center.a < 0.5) {
+    vec2 vanish = vec2(0.5, clamp(uHorizonY, 0.25, 0.72));
+    vec2 radial = uv - vanish;
+    float dist = length(radial);
+    vec2 dir = radial * (uSpeedBlur * 0.022 * smoothstep(0.06, 0.65, dist));
+    vec3 acc = col;
+    float weightSum = 1.0;
+    for (int i = 1; i <= 5; i++) {
+      float fi = float(i) / 5.0;
+      vec2 suv = clamp(uv - dir * fi, vec2(0.001), vec2(0.999));
+      vec4 tap = texture(uFrame, suv);
+      // Reject player car pixels so the sharp car silhouette never bleeds a halo into the track
+      float w = (1.0 - fi * 0.55) * (1.0 - tap.a);
+      acc += tap.rgb * w;
+      weightSum += w;
+    }
+    col = acc / max(0.001, weightSum);
+  }
+
+  // 3. Lightweight Screen-Space God Rays (twilight & low-angle sunlight shafts)
+  if (uFxGodRays > 0.5 && uSunVisible > 0.01) {
+    vec2 delta = (uv - uSunScreenPos) * (0.48 / 8.0);
+    vec2 suv = uv;
+    float illumDecay = 1.0;
+    float rays = 0.0;
+    for (int i = 0; i < 8; i++) {
+      suv -= delta;
+      vec2 csuv = clamp(suv, vec2(0.001), vec2(0.999));
+      vec4 tap = texture(uFrame, csuv);
+      float lum = dot(tap.rgb, vec3(0.299, 0.587, 0.114));
+      // Only bright sky/horizon pixels emit sun shafts; solid objects & player car occlude them
+      float skyMask = smoothstep(0.46, 0.92, lum) * (1.0 - tap.a);
+      rays += skyMask * illumDecay;
+      illumDecay *= 0.84;
+    }
+    float sunDist = length((uv - uSunScreenPos) * vec2(1.2, 1.0));
+    float radialAtten = exp(-sunDist * 1.45);
+    col += uSunColor * (rays * 0.062 * uSunVisible * (0.35 + 0.65 * radialAtten));
+  }
+
   if (uScanlines > 0.5) {
     float line = sin(vUV.y * uRes.y * 3.14159265 * 2.0);
     col *= 1.0 - 0.13 * (0.5 + 0.5 * line);
   }
-  outColor = vec4(col, 1.0);
+  outColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
 
@@ -783,7 +1010,7 @@ void main() {
     float t = clamp((uHorizonY - y) / max(0.01, uHorizonY), 0.0, 1.0);
     col = mix(uSkyHorizon * 0.85, uGroundColor, pow(t, 0.4));
   }
-  outColor = vec4(col, 1.0);
+  outColor = vec4(col, 0.0);
 }
 `;
 
@@ -823,7 +1050,23 @@ export class RetroRenderer {
     this.dither = true;
     this.scanlines = true;
 
+    // Advanced Visual FX flags (all OFF by default to preserve 100% classic PS1 look & 120 FPS performance)
+    this.fxClearcoat = false;
+    this.fxEnvRefl = false;
+    this.fxHeatHaze = false;
+    this.fxMotionBlur = false;
+    this.fxWaterRefl = false;
+    this.fxGodRays = false;
+    this.fxShadows = false;
+
+    this.shadowMapSize = 512;
+    this.lightVP = [Mat4.identity(), Mat4.identity()];
+    this._shadowReady = false;
+    this.lastHorizonY = 0.5;
+    this.lastTimeSec = 0;
+
     this.sceneProg = linkProgram(gl, SCENE_VS, SCENE_FS);
+    this.shadowProg = linkProgram(gl, SHADOW_VS, SHADOW_FS);
     this.blitProg = linkProgram(gl, BLIT_VS, BLIT_FS);
     this.skyProg = linkProgram(gl, BLIT_VS, SKY_FS);
 
@@ -843,6 +1086,87 @@ export class RetroRenderer {
     gl.bindVertexArray(null);
 
     this._initFBO();
+    this._initShadowFBOs();
+  }
+
+  _initShadowFBOs() {
+    const gl = this.gl;
+    const sz = this.shadowMapSize;
+    this.shadowFBOs = [];
+    this.shadowTexs = [];
+    for (let i = 0; i < 2; i++) {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, sz, sz, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+      const fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0);
+      gl.drawBuffers?.([gl.NONE]);
+      gl.readBuffer?.(gl.NONE);
+      this.shadowFBOs.push(fbo);
+      this.shadowTexs.push(tex);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  computeCascadeLightVP(sunDir, center, halfExtent, depthRange = 220) {
+    const L = Vec3.norm(sunDir || [0.5, 0.85, 0.3]);
+    const up = Math.abs(L[1]) > 0.95 ? [0, 0, 1] : [0, 1, 0];
+    const lightEye = Vec3.add(center, Vec3.scale(L, depthRange * 0.5));
+    const view = Mat4.lookAt(lightEye, center, up);
+
+    // Snap light-space center to shadow texel grid to eliminate shadow edge shimmering
+    const texelWorld = (halfExtent * 2) / this.shadowMapSize;
+    const lx = view[0] * center[0] + view[4] * center[1] + view[8] * center[2] + view[12];
+    const ly = view[1] * center[0] + view[5] * center[1] + view[9] * center[2] + view[13];
+    const snapX = Math.floor(lx / texelWorld) * texelWorld - lx;
+    const snapY = Math.floor(ly / texelWorld) * texelWorld - ly;
+
+    const proj = Mat4.ortho(
+      -halfExtent + snapX,
+      halfExtent + snapX,
+      -halfExtent + snapY,
+      halfExtent + snapY,
+      1.0,
+      depthRange
+    );
+    return Mat4.multiply(proj, view);
+  }
+
+  beginShadowPass(cascadeIdx, lightVP) {
+    const gl = this.gl;
+    this.lightVP[cascadeIdx] = lightVP;
+    this._shadowReady = true;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFBOs[cascadeIdx]);
+    gl.viewport(0, 0, this.shadowMapSize, this.shadowMapSize);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(this.shadowProg);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.shadowProg, "uLightVP"), false, lightVP);
+  }
+
+  drawShadowMesh(mesh, modelMatrix = null) {
+    if (!mesh || mesh.vertexCount === 0) return;
+    const gl = this.gl;
+    gl.uniformMatrix4fv(
+      gl.getUniformLocation(this.shadowProg, "uModel"),
+      false,
+      modelMatrix || Mat4.identity()
+    );
+    gl.bindVertexArray(mesh.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, mesh.vertexCount);
+  }
+
+  endShadowPass() {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   setResolution(w, h) {
@@ -917,6 +1241,8 @@ export class RetroRenderer {
     // Draw sky backdrop
     const dir = Vec3.norm(Vec3.sub(cameraTarget, cameraEye));
     const horizonY = Math.max(0.15, Math.min(0.85, 0.52 - dir[1] * 0.65));
+    this.lastHorizonY = horizonY;
+    this.lastTimeSec = timeSec || 0;
 
     gl.useProgram(this.skyProg);
     gl.uniform3fv(gl.getUniformLocation(this.skyProg, "uSkyTop"), theme.skyTop);
@@ -936,9 +1262,12 @@ export class RetroRenderer {
     this.proj = Mat4.perspective((effectiveFov * Math.PI) / 180, aspect, 0.28, 1600.0);
     this.view = Mat4.lookAt(cameraEye, cameraTarget, [0, 1, 0]);
 
+    const shadowsActive = this.fxShadows && this._shadowReady;
     gl.useProgram(this.sceneProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.sceneProg, "uProj"), false, this.proj);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.sceneProg, "uView"), false, this.view);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.sceneProg, "uLightVP0"), false, this.lightVP[0]);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.sceneProg, "uLightVP1"), false, this.lightVP[1]);
     gl.uniform2f(
       gl.getUniformLocation(this.sceneProg, "uSnapRes"),
       this.ps1Snap ? this.internalW * 1.45 : 0,
@@ -948,17 +1277,37 @@ export class RetroRenderer {
     gl.uniform3fv(gl.getUniformLocation(this.sceneProg, "uCamPos"), cameraEye);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uTime"), timeSec || 0);
     gl.uniform3fv(gl.getUniformLocation(this.sceneProg, "uFogColor"), theme.fogColor || theme.skyHorizon);
+    gl.uniform3fv(gl.getUniformLocation(this.sceneProg, "uSkyTop"), theme.skyTop || [0.16, 0.38, 0.78]);
+    gl.uniform3fv(gl.getUniformLocation(this.sceneProg, "uSkyHorizon"), theme.skyHorizon || [0.68, 0.78, 0.90]);
+    gl.uniform3fv(gl.getUniformLocation(this.sceneProg, "uGroundColor"), theme.groundColor || [0.18, 0.24, 0.16]);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uFogStart"), theme.fogStart ?? 160);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uFogEnd"), theme.fogEnd ?? 460);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uDither"), this.dither ? 1.0 : 0.0);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uUnlit"), 0.0);
+    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uIsCar"), 0.0);
+    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uIsPlayerCar"), 0.0);
+    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uFxClearcoat"), this.fxClearcoat ? 1.0 : 0.0);
+    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uFxEnvRefl"), this.fxEnvRefl ? 1.0 : 0.0);
+    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uFxWaterRefl"), this.fxWaterRefl ? 1.0 : 0.0);
+    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uFxShadows"), shadowsActive ? 1.0 : 0.0);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.atlas);
     gl.uniform1i(gl.getUniformLocation(this.sceneProg, "uAtlas"), 0);
+
+    if (this.shadowTexs && this.shadowTexs.length === 2) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.shadowTexs[0]);
+      gl.uniform1i(gl.getUniformLocation(this.sceneProg, "uShadowMap0"), 1);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, this.shadowTexs[1]);
+      gl.uniform1i(gl.getUniformLocation(this.sceneProg, "uShadowMap1"), 2);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    this._shadowReady = false;
   }
 
-  drawMesh(mesh, modelMatrix = null, unlit = false) {
+  drawMesh(mesh, modelMatrix = null, unlit = false, opts = null) {
     if (!mesh || mesh.vertexCount === 0) return;
     const gl = this.gl;
     gl.uniformMatrix4fv(
@@ -967,6 +1316,8 @@ export class RetroRenderer {
       modelMatrix || Mat4.identity()
     );
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uUnlit"), unlit ? 1.0 : 0.0);
+    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uIsCar"), opts && opts.isCar ? 1.0 : 0.0);
+    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uIsPlayerCar"), opts && opts.isPlayerCar ? 1.0 : 0.0);
     gl.bindVertexArray(mesh.vao);
     gl.drawArrays(gl.TRIANGLES, 0, mesh.vertexCount);
   }
@@ -989,6 +1340,8 @@ export class RetroRenderer {
     gl.disable(gl.CULL_FACE);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.sceneProg, "uModel"), false, Mat4.identity());
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uUnlit"), 1.0);
+    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uIsCar"), 0.0);
+    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uIsPlayerCar"), 0.0);
     gl.bindVertexArray(this.particleVAO);
 
     const arrays = [mb.positions, mb.normals, mb.colors, mb.uvs];
@@ -1001,12 +1354,17 @@ export class RetroRenderer {
     gl.enable(gl.CULL_FACE);
   }
 
-  endFrame() {
+  endFrame(postFx = null) {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
+
+    const fx = postFx || {};
+    const heatPos = fx.heatPos || [0.5, 0.35];
+    const sunScreenPos = fx.sunScreenPos || [0.5, 0.72];
+    const sunColor = fx.sunColor || [1.0, 0.86, 0.62];
 
     gl.useProgram(this.blitProg);
     gl.activeTexture(gl.TEXTURE0);
@@ -1014,6 +1372,17 @@ export class RetroRenderer {
     gl.uniform1i(gl.getUniformLocation(this.blitProg, "uFrame"), 0);
     gl.uniform2f(gl.getUniformLocation(this.blitProg, "uRes"), this.internalW, this.internalH);
     gl.uniform1f(gl.getUniformLocation(this.blitProg, "uScanlines"), this.scanlines ? 1.0 : 0.0);
+    gl.uniform1f(gl.getUniformLocation(this.blitProg, "uTime"), fx.timeSec ?? this.lastTimeSec ?? 0);
+    gl.uniform1f(gl.getUniformLocation(this.blitProg, "uFxHeatHaze"), this.fxHeatHaze ? 1.0 : 0.0);
+    gl.uniform2f(gl.getUniformLocation(this.blitProg, "uHeatPos"), heatPos[0], heatPos[1]);
+    gl.uniform1f(gl.getUniformLocation(this.blitProg, "uHeatStrength"), fx.heatStrength || 0);
+    gl.uniform1f(gl.getUniformLocation(this.blitProg, "uFxMotionBlur"), this.fxMotionBlur ? 1.0 : 0.0);
+    gl.uniform1f(gl.getUniformLocation(this.blitProg, "uSpeedBlur"), fx.speedBlur || 0);
+    gl.uniform1f(gl.getUniformLocation(this.blitProg, "uHorizonY"), fx.horizonY ?? this.lastHorizonY ?? 0.5);
+    gl.uniform1f(gl.getUniformLocation(this.blitProg, "uFxGodRays"), this.fxGodRays ? 1.0 : 0.0);
+    gl.uniform2f(gl.getUniformLocation(this.blitProg, "uSunScreenPos"), sunScreenPos[0], sunScreenPos[1]);
+    gl.uniform1f(gl.getUniformLocation(this.blitProg, "uSunVisible"), fx.sunVisible || 0);
+    gl.uniform3f(gl.getUniformLocation(this.blitProg, "uSunColor"), sunColor[0], sunColor[1], sunColor[2]);
 
     gl.bindVertexArray(this.emptyVAO);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -71,6 +71,41 @@ export const Mat4 = {
       0, 0, 2 * far * near * nf, 0,
     ]);
   },
+  ortho(left, right, bottom, top, near, far) {
+    const lr = 1 / (left - right);
+    const bt = 1 / (bottom - top);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      -2 * lr, 0, 0, 0,
+      0, -2 * bt, 0, 0,
+      0, 0, 2 * nf, 0,
+      (left + right) * lr, (top + bottom) * bt, (far + near) * nf, 1,
+    ]);
+  },
+  projectToUV(worldPos, proj, view) {
+    const x = worldPos[0], y = worldPos[1], z = worldPos[2];
+    const vx = view[0] * x + view[4] * y + view[8] * z + view[12];
+    const vy = view[1] * x + view[5] * y + view[9] * z + view[13];
+    const vz = view[2] * x + view[6] * y + view[10] * z + view[14];
+    const vw = view[3] * x + view[7] * y + view[11] * z + view[15];
+
+    const cx = proj[0] * vx + proj[4] * vy + proj[8] * vz + proj[12] * vw;
+    const cy = proj[1] * vx + proj[5] * vy + proj[9] * vz + proj[13] * vw;
+    const cz = proj[2] * vx + proj[6] * vy + proj[10] * vz + proj[14] * vw;
+    const cw = proj[3] * vx + proj[7] * vy + proj[11] * vz + proj[15] * vw;
+
+    if (cw <= 0.05) {
+      return { u: 0.5, v: 0.5, ndcZ: 2.0, clipW: cw, inFront: false };
+    }
+    const invW = 1.0 / cw;
+    return {
+      u: cx * invW * 0.5 + 0.5,
+      v: cy * invW * 0.5 + 0.5,
+      ndcZ: cz * invW,
+      clipW: cw,
+      inFront: true,
+    };
+  },
   lookAt(eye, target, up = [0, 1, 0]) {
     const z = Vec3.norm(Vec3.sub(eye, target));
     const x = Vec3.norm(Vec3.cross(up, z));
