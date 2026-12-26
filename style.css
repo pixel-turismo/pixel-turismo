@@ -3486,3 +3486,652 @@ body {
     align-items: flex-start;
   }
 }
+
+/* ===== GT7-INSPIRED PERSISTENT GLOBAL TOP BAR & PT MENU DRAWER (PS1 / GT-98 RETRO) ===== */
+#app.has-global-bar .overlay-screen:not(.modal-backdrop) {
+  padding-top: calc(48px + max(10px, env(safe-area-inset-top)));
+}
+
+.gt-global-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(44px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) max(14px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+  background: linear-gradient(180deg, rgba(8, 13, 24, 0.97) 0%, rgba(5, 9, 18, 0.96) 100%);
+  border-bottom: 1px solid #354c7a;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  z-index: 25;
+}
+
+.gtb-left,
+.gtb-center,
+.gtb-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.gtb-center {
+  flex: 1;
+  justify-content: center;
+  gap: 16px;
+}
+
+.gtb-menu-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 11px;
+  background: linear-gradient(180deg, #16223c, #0e1629);
+  border: 1px solid #415c91;
+  color: #edf3ff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.12s, background 0.12s;
+}
+.gtb-menu-btn:hover,
+.gtb-menu-btn[aria-expanded="true"] {
+  border-color: #7eb0ff;
+  background: linear-gradient(180deg, #21355e, #152340);
+  color: #ffffff;
+}
+.gtb-crest {
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
+}
+.gtb-hamburger {
+  font-size: 13px;
+  color: #82b4ff;
+}
+
+.gtb-credits-block {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 8px;
+  border-right: 1px solid #263656;
+  padding-right: 14px;
+}
+.gtb-coin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe68a, #d89b22 72%, #8c5c0c);
+  border: 1px solid #fff0b3;
+  color: #2b1800;
+  font-size: 10px;
+  font-weight: 900;
+  box-shadow: 0 0 8px rgba(255, 209, 92, 0.35);
+  flex-shrink: 0;
+}
+.gtb-credits-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+.gtb-credits-text small {
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #8fa6cf;
+  font-weight: 700;
+}
+.gtb-credits-text b {
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffd86b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.gtb-car-strip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 10px;
+  background: rgba(16, 25, 46, 0.85);
+  border: 1px solid #324975;
+  color: #eef4ff;
+  font-family: inherit;
+  cursor: pointer;
+  max-width: 380px;
+  min-width: 0;
+  transition: border-color 0.12s, background 0.12s;
+}
+.gtb-car-strip:hover {
+  border-color: #7eb0ff;
+  background: rgba(26, 42, 76, 0.94);
+}
+.gtb-car-meta {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  min-width: 0;
+  line-height: 1.15;
+}
+.gtb-car-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gtb-car-specs {
+  font-size: 10px;
+  color: #9cb3db;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gtb-pp-pill {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 12px;
+  background: #f2f6ff;
+  border: 1px solid #ffffff;
+  color: #091124;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.22);
+}
+
+.gtb-progress-block {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 10px;
+  border-right: 1px solid #263656;
+}
+.gtb-prog-item {
+  font-size: 10px;
+  font-weight: 700;
+  color: #98aed6;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+.gtb-prog-item b {
+  color: #ffffff;
+  font-size: 11px;
+}
+.gtb-lic-badge {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 7px;
+  background: rgba(24, 38, 70, 0.9);
+  border: 1px solid #4867a3;
+  color: #9ed0ff;
+  white-space: nowrap;
+}
+.gtb-lic-badge.tier-b { border-color: #38d67a; color: #8affba; }
+.gtb-lic-badge.tier-a { border-color: #3d8bff; color: #9ec8ff; }
+.gtb-lic-badge.tier-s { border-color: #ffd15c; color: #ffe694; background: rgba(74, 52, 14, 0.85); }
+
+.gtb-clock-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.08;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  white-space: nowrap;
+}
+.gtb-clock-block b {
+  font-size: 13px;
+  color: #f0f5ff;
+}
+.gtb-clock-block small {
+  font-size: 9px;
+  color: #889ec7;
+}
+
+/* LEFT PT MENU DRAWER */
+.pt-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 7, 14, 0.58);
+  z-index: 34;
+}
+.pt-drawer {
+  position: absolute;
+  top: calc(44px + env(safe-area-inset-top, 0px));
+  bottom: 0;
+  left: 0;
+  width: min(264px, 82vw);
+  background: linear-gradient(180deg, rgba(10, 16, 30, 0.97), rgba(6, 10, 20, 0.98));
+  border-right: 1px solid #3f5d96;
+  box-shadow: 6px 0 24px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  z-index: 35;
+}
+.pt-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid #26385c;
+}
+.pt-drawer-brand {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  color: #82b4ff;
+}
+.pt-drawer-close {
+  appearance: none;
+  background: #16223c;
+  border: 1px solid #3f5888;
+  color: #dce6f7;
+  width: 26px;
+  height: 26px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.pt-drawer-close:hover {
+  border-color: #ff6b78;
+  color: #ffffff;
+}
+.pt-drawer-nav {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  gap: 6px;
+  flex: 1;
+}
+.pt-drawer-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(16, 25, 44, 0.85);
+  border: 1px solid #2b3f66;
+  border-left: 3px solid #3f5c94;
+  color: #edf3ff;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s, border-color 0.1s, transform 0.08s;
+}
+.pt-drawer-item:hover {
+  background: rgba(28, 44, 78, 0.96);
+  border-color: #7eb0ff;
+  border-left-color: #3d8bff;
+  transform: translateX(3px);
+}
+.pdi-icon {
+  font-size: 16px;
+  width: 22px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.pdi-label {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.pdi-label b {
+  font-size: 13px;
+  color: #ffffff;
+}
+.pdi-label small {
+  font-size: 9px;
+  letter-spacing: 0.8px;
+  color: #8ca5cf;
+}
+.pt-drawer-sep {
+  height: 1px;
+  background: #253659;
+  margin: 4px 2px;
+}
+.pt-drawer-foot {
+  padding: 10px 14px;
+  border-top: 1px solid #233354;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: #7e96c2;
+  line-height: 1.45;
+}
+.pt-drawer-foot span {
+  font-size: 9px;
+  color: #5b729e;
+}
+
+/* ===== REDESIGNED MAIN MENU: OPEN 3D SHOWCASE + GT7 RETRO VENUE DOCK ===== */
+#screen-title {
+  background: linear-gradient(
+    180deg,
+    rgba(6, 10, 20, 0.62) 0%,
+    rgba(6, 10, 20, 0.08) 38%,
+    rgba(6, 10, 20, 0.14) 56%,
+    rgba(5, 9, 18, 0.90) 100%
+  );
+  justify-content: space-between;
+}
+#screen-title .title-header {
+  margin-top: 2px;
+}
+#screen-title .site-logo-crest {
+  width: clamp(46px, 5.2vw, 64px);
+  height: clamp(46px, 5.2vw, 64px);
+}
+#screen-title .gt-logo {
+  font-size: clamp(24px, 3.6vw, 40px);
+}
+#screen-title .gt-sub {
+  font-size: clamp(11px, 1.2vw, 14px);
+  letter-spacing: 4px;
+}
+.title-showcase-spacer {
+  flex: 1;
+  min-height: 70px;
+  pointer-events: none;
+}
+.title-venue-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto 8px auto;
+}
+.venue-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.venue-section-label {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  color: #8bb6ff;
+  text-shadow: 0 1px 3px #050810;
+}
+.venue-grid {
+  display: grid;
+  gap: 8px;
+}
+.venue-grid.events-grid {
+  grid-template-columns: 1.45fr 1fr 1fr;
+}
+.venue-grid.facilities-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+.venue-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, rgba(14, 22, 40, 0.92), rgba(8, 13, 25, 0.95));
+  border: 1px solid #3c5380;
+  border-left: 3px solid #4d74bd;
+  color: #f0f5ff;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  transition: transform 0.09s ease, border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+}
+.venue-card:hover {
+  border-color: #7eb0ff;
+  background: linear-gradient(180deg, rgba(22, 36, 66, 0.96), rgba(12, 20, 38, 0.98));
+  box-shadow: 0 0 14px rgba(61, 139, 255, 0.28);
+  transform: translateY(-2px);
+}
+.venue-circuits-card {
+  cursor: default;
+  border-color: #c93842;
+  border-left: 4px solid #ff4752;
+  background: linear-gradient(135deg, rgba(36, 16, 26, 0.93), rgba(11, 17, 32, 0.96));
+}
+.venue-circuits-card:hover {
+  transform: none;
+  border-color: #ff5c66;
+  box-shadow: 0 0 14px rgba(255, 71, 82, 0.22);
+}
+.venue-weekend-card {
+  border-color: #3672d4;
+  border-left: 4px solid #38c8ff;
+  background: linear-gradient(135deg, rgba(14, 38, 78, 0.93), rgba(9, 18, 38, 0.96));
+}
+.venue-weekend-card:hover {
+  border-color: #6ce5ff;
+  box-shadow: 0 0 16px rgba(56, 200, 255, 0.32);
+}
+.venue-legend-card {
+  border-color: #c7932c;
+  border-left: 4px solid #ffd15c;
+  background: linear-gradient(135deg, rgba(58, 38, 14, 0.93), rgba(20, 15, 10, 0.96));
+}
+.venue-legend-card:hover {
+  border-color: #ffe28a;
+  box-shadow: 0 0 16px rgba(255, 209, 92, 0.32);
+}
+.venue-fac-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+}
+.vc-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.vc-icon {
+  font-size: 20px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.vc-titles {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+.vc-en {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.9px;
+  color: #ffffff;
+}
+.vc-zh {
+  font-size: 11px;
+  color: #a9c0e6;
+}
+.venue-legend-card .vc-zh {
+  color: #ffdfa0;
+}
+.vc-desc {
+  font-size: 10px;
+  color: #8faad6;
+  border-top: 1px solid rgba(92, 122, 180, 0.28);
+  padding-top: 5px;
+}
+.venue-legend-card .vc-desc {
+  color: #e6c687;
+  border-top-color: rgba(217, 160, 50, 0.3);
+}
+.vc-dual-actions {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 6px;
+}
+.vc-sub-btn {
+  padding: 7px 9px;
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+}
+.vc-sub-btn:hover {
+  transform: none;
+}
+
+/* ===== WORLD CIRCUITS: RETRO WORLD MAP SVG BACKDROP + REGION TABS ===== */
+#screen-tracks {
+  background: linear-gradient(180deg, rgba(6, 12, 26, 0.94) 0%, rgba(5, 10, 22, 0.92) 100%);
+  overflow: hidden;
+}
+#screen-tracks > .topbar,
+#screen-tracks > .wc-region-tabs,
+#screen-tracks > .tracks-layout {
+  position: relative;
+  z-index: 2;
+}
+.wc-map-backdrop {
+  position: absolute;
+  inset: 44px 0 0 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+  opacity: 0.72;
+}
+.wc-world-map-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.wc-map-grid line {
+  stroke: rgba(58, 96, 168, 0.22);
+  stroke-width: 1;
+  stroke-dasharray: 4 6;
+}
+.wc-map-land path {
+  fill: rgba(20, 42, 82, 0.56);
+  stroke: rgba(74, 126, 214, 0.42);
+  stroke-width: 1.2;
+}
+.wc-pin {
+  transition: opacity 0.2s ease;
+}
+.wc-pin.dimmed {
+  opacity: 0.25;
+}
+.wc-pin-dot {
+  fill: #4eb8ff;
+  stroke: #071022;
+  stroke-width: 1.5;
+  transition: r 0.16s ease, fill 0.16s ease;
+}
+.wc-pin-ring {
+  fill: rgba(78, 184, 255, 0.14);
+  stroke: rgba(78, 184, 255, 0.45);
+  stroke-width: 1;
+  transition: r 0.16s ease, stroke 0.16s ease;
+}
+.wc-pin text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 9px;
+  font-weight: 800;
+  fill: rgba(162, 198, 255, 0.78);
+  letter-spacing: 0.8px;
+}
+.wc-pin.active .wc-pin-dot {
+  fill: #ff4752;
+  r: 6;
+}
+.wc-pin.active .wc-pin-ring {
+  fill: rgba(255, 71, 82, 0.22);
+  stroke: #ffd15c;
+  stroke-width: 1.8;
+  r: 17;
+}
+.wc-pin.active text {
+  fill: #ffd86b;
+  font-size: 10px;
+}
+
+.wc-region-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.wc-region-tab {
+  appearance: none;
+  padding: 6px 14px;
+  background: rgba(13, 22, 40, 0.9);
+  border: 1px solid #3a5280;
+  color: #b7cae8;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.wc-region-tab:hover {
+  border-color: #7eb0ff;
+  color: #ffffff;
+  background: rgba(24, 38, 70, 0.95);
+}
+.wc-region-tab.active {
+  background: linear-gradient(180deg, #2b67dc, #1a4499);
+  border-color: #6ce5ff;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(68, 162, 255, 0.35);
+}
+.wc-region-tab .wc-count {
+  color: #ffd86b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+#screen-tracks .tracks-layout {
+  margin-top: 10px;
+}
+#screen-tracks .track-card {
+  background: rgba(9, 15, 28, 0.86);
+}
+
+/* Responsive adjustments for Global Bar & Venue Dock */
+@media (max-width: 960px) {
+  .gtb-progress-block,
+  .gtb-car-specs {
+    display: none;
+  }
+  .venue-grid.events-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .venue-circuits-card {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 680px) {
+  .gtb-clock-block {
+    display: none;
+  }
+  .gtb-car-name {
+    max-width: 110px;
+  }
+  .venue-grid.events-grid,
+  .venue-grid.facilities-grid {
+    grid-template-columns: 1fr;
+  }
+  .venue-circuits-card {
+    grid-column: span 1;
+  }
+  .vc-dual-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+}

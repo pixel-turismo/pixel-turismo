@@ -588,6 +588,7 @@ class PixelTurismoApp {
     this.garageSort = "id"; // id | pp_desc | pp_asc
     this.pendingTuneAction = null;
     this.selectedTrackIdx = 0; // Monza (Starter Track)
+    this.selectedTrackRegion = "all"; // all | europe | asia_me
     this.lapCount = 3;
     this.aiDifficulty = 1.03;
     this.aiTier = "PRO";
@@ -666,7 +667,9 @@ class PixelTurismoApp {
     this._populateLicenseCenter();
     this._populateMissions();
     this._updateTitleCaption();
+    this._updateGlobalBar();
     this._handleViewportResize();
+    setInterval(() => this._updateGlobalClock(), 15000);
 
     this.lastFrameTime = performance.now();
     requestAnimationFrame((t) => this._loop(t));
@@ -775,7 +778,80 @@ class PixelTurismoApp {
     return this.carMeshCache.get(key);
   }
 
+  _updateGlobalClock() {
+    const timeEl = document.getElementById("gt-bar-time");
+    const dateEl = document.getElementById("gt-bar-date");
+    if (!timeEl && !dateEl) return;
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    if (timeEl) timeEl.textContent = `${hh}:${mm}`;
+    if (dateEl) {
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      dateEl.textContent = `${months[now.getMonth()]} ${now.getDate()}`;
+    }
+  }
+
+  _updateGlobalBar() {
+    const crEl = document.getElementById("gt-bar-credits");
+    if (crEl) crEl.textContent = this.save.credits.toLocaleString();
+
+    const carDef = CAR_DEFS[this.selectedCarIdx] || CAR_DEFS[0];
+    if (carDef) {
+      const upg = this.save.upgrades[carDef.id];
+      const tuned = getTunedCarStats(carDef, upg);
+      const pp = calcCarPP(carDef, upg);
+      const nameEl = document.getElementById("gt-bar-car-name");
+      const specEl = document.getElementById("gt-bar-car-specs");
+      const ppEl = document.getElementById("gt-bar-car-pp");
+      if (nameEl) nameEl.textContent = carDef.zhName;
+      if (specEl) specEl.textContent = `${carDef.drivetrain} · ${tuned.actualPS} PS · ${tuned.weightKg} kg`;
+      if (ppEl) ppEl.textContent = `PP ${pp.toFixed(2)}`;
+    }
+
+    const garEl = document.getElementById("gt-bar-garage-count");
+    if (garEl) garEl.innerHTML = `GARAGE <b>${this.save.unlockedCars.length}/${CAR_DEFS.length}</b>`;
+
+    const licEl = document.getElementById("gt-bar-lic-badge");
+    if (licEl) {
+      const hasS = hasPassedTier(this.save.licenses, "S");
+      const hasA = hasPassedTier(this.save.licenses, "A");
+      const hasB = hasPassedTier(this.save.licenses, "B");
+      licEl.className = "gtb-lic-badge" + (hasS ? " tier-s" : hasA ? " tier-a" : hasB ? " tier-b" : "");
+      licEl.textContent = hasS ? "LIC: SUPER" : hasA ? "LIC: NAT-A" : hasB ? "LIC: NAT-B" : "LIC: —";
+    }
+
+    this._updateGlobalClock();
+  }
+
+  _togglePtDrawer(forceOpen = null) {
+    const drawer = document.getElementById("pt-drawer");
+    const backdrop = document.getElementById("pt-drawer-backdrop");
+    const btn = document.getElementById("btn-pt-menu");
+    if (!drawer) return;
+    const isOpen = !drawer.classList.contains("hidden");
+    const nextOpen = forceOpen === null ? !isOpen : !!forceOpen;
+    drawer.classList.toggle("hidden", !nextOpen);
+    backdrop?.classList.toggle("hidden", !nextOpen);
+    if (btn) btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+  }
+
   _showScreen(name) {
+    this._togglePtDrawer(false);
+    const hideGlobalBar =
+      name === "RACING" ||
+      name === "FINISH_CINEMA" ||
+      name === "PAUSE" ||
+      name === "RESULTS" ||
+      name === "LICENSE_RESULT" ||
+      name === "MISSION_RESULT" ||
+      name === "QUALI_RESULTS";
+    const gBar = document.getElementById("gt-global-bar");
+    const appEl = document.getElementById("app");
+    if (gBar) gBar.classList.toggle("hidden", hideGlobalBar);
+    if (appEl) appEl.classList.toggle("has-global-bar", !hideGlobalBar);
+    if (!hideGlobalBar) this._updateGlobalBar();
+
     document.querySelectorAll(".overlay-screen").forEach((el) => el.classList.remove("active"));
     const hud = document.getElementById("hud");
     hud.classList.add("hidden");
@@ -1026,6 +1102,71 @@ class PixelTurismoApp {
     const unlockAudio = () => {
       this.audio.ensureContext();
     };
+
+    // GT7-style Persistent Top Bar & Left PT Menu Drawer bindings
+    const btnPtMenu = document.getElementById("btn-pt-menu");
+    if (btnPtMenu) {
+      btnPtMenu.onclick = () => {
+        unlockAudio();
+        this._togglePtDrawer();
+        this.audio?.playBeep?.(620, 0.045, "triangle");
+      };
+    }
+    const btnDrawerClose = document.getElementById("btn-drawer-close");
+    if (btnDrawerClose) btnDrawerClose.onclick = () => this._togglePtDrawer(false);
+    const drawerBackdrop = document.getElementById("pt-drawer-backdrop");
+    if (drawerBackdrop) drawerBackdrop.onclick = () => this._togglePtDrawer(false);
+
+    const btnDrawerHome = document.getElementById("btn-drawer-home");
+    if (btnDrawerHome) {
+      btnDrawerHome.onclick = () => {
+        unlockAudio();
+        this._togglePtDrawer(false);
+        this.state = "TITLE";
+        this._showScreen("TITLE");
+      };
+    }
+
+    const openGarageFromBar = () => {
+      unlockAudio();
+      this._togglePtDrawer(false);
+      this.garageMode = "garage";
+      this.state = "GARAGE";
+      this._showScreen("GARAGE");
+      this._renderGarageSelection();
+    };
+    const btnDrawerGarage = document.getElementById("btn-drawer-garage");
+    if (btnDrawerGarage) btnDrawerGarage.onclick = openGarageFromBar;
+    const btnGtBarCar = document.getElementById("btn-gt-bar-car");
+    if (btnGtBarCar) btnGtBarCar.onclick = openGarageFromBar;
+
+    // World Circuits Region Tabs (ALL / EUROPE / ASIA & MIDDLE EAST)
+    const regionTabs = document.getElementById("wc-region-tabs");
+    if (regionTabs) {
+      regionTabs.onclick = (e) => {
+        const tab = e.target.closest("[data-region]");
+        if (!tab) return;
+        this.selectedTrackRegion = tab.dataset.region || "all";
+        const europeIds = ["monza", "silverstone", "spa", "monaco"];
+        const isInRegion = (tr) =>
+          this.selectedTrackRegion === "all"
+            ? true
+            : this.selectedTrackRegion === "europe"
+              ? europeIds.includes(tr.id)
+              : !europeIds.includes(tr.id);
+        const curTr = TRACK_DEFS[this.selectedTrackIdx];
+        if (!curTr || !isInRegion(curTr)) {
+          const firstMatchUnlocked = TRACK_DEFS.findIndex(
+            (t) => isInRegion(t) && isTrackUnlocked(t, this.save.licenses, this.save.unlockedTracks)
+          );
+          const firstMatchAny = TRACK_DEFS.findIndex((t) => isInRegion(t));
+          if (firstMatchUnlocked >= 0) this.selectedTrackIdx = firstMatchUnlocked;
+          else if (firstMatchAny >= 0) this.selectedTrackIdx = firstMatchAny;
+        }
+        this._populateTracks();
+        this.audio?.playBeep?.(640, 0.05, "triangle");
+      };
+    }
 
     document.getElementById("btn-start-race").onclick = () => {
       unlockAudio();
@@ -2322,6 +2463,7 @@ class PixelTurismoApp {
   }
 
   _renderGarageSelection() {
+    this._updateGlobalBar();
     document.getElementById("credits-display").textContent = `CR ${this.save.credits.toLocaleString()}`;
     const car = CAR_DEFS[this.selectedCarIdx];
     const unlocked = this.save.unlockedCars.includes(car.id);
@@ -2602,7 +2744,21 @@ class PixelTurismoApp {
     if (aiValEl) aiValEl.textContent = `${aiCount} AI`;
   }
 
+  _syncWorldMapPins() {
+    const selectedTrack = TRACK_DEFS[this.selectedTrackIdx];
+    const selectedId = selectedTrack ? selectedTrack.id : "monza";
+    const region = this.selectedTrackRegion || "all";
+    document.querySelectorAll("#wc-map-pins .wc-pin").forEach((pin) => {
+      const tid = pin.dataset.mapTrack;
+      const pReg = pin.dataset.region;
+      const inRegion = region === "all" || pReg === region;
+      pin.classList.toggle("active", tid === selectedId);
+      pin.classList.toggle("dimmed", !inRegion && tid !== selectedId);
+    });
+  }
+
   _populateTracks() {
+    this._updateGlobalBar();
     this._syncRaceOptionSliders();
     const car = CAR_DEFS[this.selectedCarIdx];
     const tuned = getTunedCarStats(car, this.save.upgrades[car.id]);
@@ -2616,17 +2772,30 @@ class PixelTurismoApp {
     document.getElementById("tt-unlimited-pill").classList.toggle("hidden", !isTT);
     if (!isTT) this._updatePrizePreview();
 
+    const europeIds = ["monza", "silverstone", "spa", "monaco"];
+    const region = this.selectedTrackRegion || "all";
+    const isInRegion = (tr) =>
+      region === "all" ? true : region === "europe" ? europeIds.includes(tr.id) : !europeIds.includes(tr.id);
+
+    document.querySelectorAll("#wc-region-tabs .wc-region-tab").forEach((tab) => {
+      tab.classList.toggle("active", tab.dataset.region === region);
+    });
+
     if (!isTrackUnlocked(TRACK_DEFS[this.selectedTrackIdx], this.save.licenses, this.save.unlockedTracks)) {
-      const firstUnlocked = TRACK_DEFS.findIndex((t) =>
+      const firstUnlocked = TRACK_DEFS.findIndex(
+        (t) => isInRegion(t) && isTrackUnlocked(t, this.save.licenses, this.save.unlockedTracks)
+      );
+      const anyUnlocked = TRACK_DEFS.findIndex((t) =>
         isTrackUnlocked(t, this.save.licenses, this.save.unlockedTracks)
       );
-      this.selectedTrackIdx = firstUnlocked >= 0 ? firstUnlocked : 0;
+      this.selectedTrackIdx = firstUnlocked >= 0 ? firstUnlocked : anyUnlocked >= 0 ? anyUnlocked : 0;
     }
 
     const wrap = document.getElementById("track-cards");
     wrap.innerHTML = "";
 
     TRACK_DEFS.forEach((tr, idx) => {
+      if (!isInRegion(tr)) return;
       const unlocked = isTrackUnlocked(tr, this.save.licenses, this.save.unlockedTracks);
       const card = document.createElement("div");
       card.className =
@@ -2681,6 +2850,7 @@ class PixelTurismoApp {
       };
       wrap.appendChild(card);
     });
+    this._syncWorldMapPins();
   }
 
   _populateLicenseCenter() {

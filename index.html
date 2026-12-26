@@ -14,13 +14,85 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=31" />
+  <link rel="stylesheet" href="style.css?v=32" />
 </head>
 <body>
-  <div id="app" style="touch-action: manipulation;">
+  <div id="app" class="has-global-bar" style="touch-action: manipulation;">
     <canvas id="gameCanvas"></canvas>
 
-    <!-- TITLE SCREEN -->
+    <!-- GT7-INSPIRED PERSISTENT GLOBAL TOP BAR (PS1 / GT-98 Retro Navy Aesthetic) -->
+    <header id="gt-global-bar" class="gt-global-bar" aria-label="Pixel Turismo Status Bar">
+      <div class="gtb-left">
+        <button id="btn-pt-menu" class="gtb-menu-btn" type="button" aria-expanded="false" aria-controls="pt-drawer">
+          <img src="assets/logo.svg" alt="PT" class="gtb-crest" />
+          <span>PT Menu</span>
+          <span class="gtb-hamburger">☰</span>
+        </button>
+      </div>
+
+      <div class="gtb-center">
+        <div class="gtb-credits-block" title="目前積分 Credits">
+          <span class="gtb-coin" aria-hidden="true">Cr</span>
+          <div class="gtb-credits-text">
+            <small>CREDITS</small>
+            <b id="gt-bar-credits">15,000</b>
+          </div>
+        </div>
+
+        <button id="btn-gt-bar-car" class="gtb-car-strip" type="button" title="點擊進入車庫更換車輛">
+          <div class="gtb-car-meta">
+            <span id="gt-bar-car-name" class="gtb-car-name">豐田 Supra RZ (A80)</span>
+            <span id="gt-bar-car-specs" class="gtb-car-specs">FR · 325 PS · 1510 kg</span>
+          </div>
+          <span id="gt-bar-car-pp" class="gtb-pp-pill">PP 524.00</span>
+        </button>
+      </div>
+
+      <div class="gtb-right">
+        <div class="gtb-progress-block">
+          <span id="gt-bar-garage-count" class="gtb-prog-item">GARAGE <b>4/40</b></span>
+          <span id="gt-bar-lic-badge" class="gtb-lic-badge">LIC: —</span>
+        </div>
+        <div class="gtb-clock-block">
+          <b id="gt-bar-time">00:00</b>
+          <small id="gt-bar-date">--- --</small>
+        </div>
+      </div>
+    </header>
+
+    <!-- LEFT RETRO PT MENU DRAWER -->
+    <div id="pt-drawer-backdrop" class="pt-drawer-backdrop hidden"></div>
+    <aside id="pt-drawer" class="pt-drawer hidden" aria-label="PT Menu Drawer">
+      <div class="pt-drawer-head">
+        <span class="pt-drawer-brand">PT MENU // 系統選單</span>
+        <button id="btn-drawer-close" class="pt-drawer-close" type="button" aria-label="關閉選單">✕</button>
+      </div>
+      <nav class="pt-drawer-nav">
+        <button id="btn-drawer-home" class="pt-drawer-item" type="button">
+          <span class="pdi-icon">🏠</span>
+          <span class="pdi-label"><b>返回主選單</b><small>HOME / 3D SHOWCASE</small></span>
+        </button>
+        <button id="btn-drawer-garage" class="pt-drawer-item" type="button">
+          <span class="pdi-icon">🚗</span>
+          <span class="pdi-label"><b>名車車庫</b><small>GARAGE · 40 CARS</small></span>
+        </button>
+        <div class="pt-drawer-sep"></div>
+        <button id="btn-settings" class="pt-drawer-item" type="button">
+          <span class="pdi-icon">⚙</span>
+          <span class="pdi-label"><b>系統與畫質設定</b><small>SETTINGS / FX / AUDIO</small></span>
+        </button>
+        <button id="btn-title-save" class="pt-drawer-item" type="button">
+          <span class="pdi-icon">💾</span>
+          <span class="pdi-label"><b>存檔管理與備份</b><small>SAVE DATA / EXPORT CODE</small></span>
+        </button>
+      </nav>
+      <div class="pt-drawer-foot">
+        PIXEL TURISMO // GT-98 ENGINE<br />
+        <span>40 CARS · 7 F1 CIRCUITS · 120HZ PHYSICS</span>
+      </div>
+    </aside>
+
+    <!-- TITLE SCREEN (Open 3D Turntable Showcase + GT7-Inspired Retro Venue Dock) -->
     <div id="screen-title" class="overlay-screen active">
       <div class="title-header">
         <div class="gt-badge">PIXEL TURISMO // PS1 RETRO 3D ENGINE</div>
@@ -31,34 +103,92 @@
             <span class="gt-sub">GT-98 // F1 &amp; LEGENDS EDITION</span>
           </h1>
         </div>
-        <p class="gt-tagline">THE REAL RETRO 3D DRIVING SIMULATOR — 7 CIRCUITS (INCL. YAS MARINA &amp; MACAU) · 40 ICONIC CARS · GT7 PP TUNING</p>
       </div>
 
-      <div class="title-menu">
-        <button id="btn-start-race" class="gt-btn primary">🏁 GRAND PRIX / 開始競賽</button>
-        <div class="title-weekend-row">
-          <button id="btn-gp-weekend" class="gt-btn weekend-btn">🏆 GRAND PRIX WEEKEND<small>單站大獎賽 · FP / 排位 / 20車正賽</small></button>
-          <button id="btn-road-of-legend" class="gt-btn legend-btn">👑 ROAD OF LEGEND<small>傳奇之路 · 三站 F1 錦標賽</small></button>
+      <div class="title-showcase-spacer"></div>
+
+      <div class="title-venue-dock">
+        <div class="venue-section">
+          <div class="venue-section-label">🏁 主賽事場館 // EVENTS &amp; CHAMPIONSHIPS</div>
+          <div class="venue-grid events-grid">
+            <div class="venue-card venue-circuits-card">
+              <div class="vc-top">
+                <span class="vc-icon">🌍</span>
+                <div class="vc-titles">
+                  <div class="vc-en">WORLD CIRCUITS</div>
+                  <div class="vc-zh">世界賽道 · 自由競賽與單圈計時</div>
+                </div>
+              </div>
+              <div class="vc-dual-actions">
+                <button id="btn-start-race" class="gt-btn primary vc-sub-btn" type="button">🏁 開始競賽 GRAND PRIX</button>
+                <button id="btn-time-trial" class="gt-btn vc-sub-btn" type="button">⏱ 單圈計時 TIME TRIAL</button>
+              </div>
+            </div>
+
+            <button id="btn-gp-weekend" class="venue-card venue-weekend-card" type="button">
+              <div class="vc-top">
+                <span class="vc-icon">🏆</span>
+                <div class="vc-titles">
+                  <div class="vc-en">GRAND PRIX WEEKEND</div>
+                  <div class="vc-zh">單站大獎賽週末</div>
+                </div>
+              </div>
+              <div class="vc-desc">FP 自由練習 ▸ 2圈排位 ▸ 20車正賽 (Apex-26)</div>
+            </button>
+
+            <button id="btn-road-of-legend" class="venue-card venue-legend-card" type="button">
+              <div class="vc-top">
+                <span class="vc-icon">👑</span>
+                <div class="vc-titles">
+                  <div class="vc-en">ROAD OF LEGEND</div>
+                  <div class="vc-zh">傳奇之路 · 三站 F1 錦標賽</div>
+                </div>
+              </div>
+              <div class="vc-desc">MP4/4 · FW14B · F2007 三站積分大獎賽</div>
+            </button>
+          </div>
         </div>
-        <button id="btn-time-trial" class="gt-btn">⏱ TIME TRIAL / 單圈計時挑戰</button>
-        <button id="btn-missions" class="gt-btn">🎯 MISSIONS / 任務挑戰 (36 關)</button>
-        <button id="btn-license-center" class="gt-btn">🎓 LICENSE CENTER / 考車牌執照中心</button>
-        <button id="btn-garage" class="gt-btn">🚗 GARAGE / 40 輛名車圖鑑</button>
-        <button id="btn-settings" class="gt-btn">⚙ SETTINGS / 系統與賽道輔助設定</button>
-        <button id="btn-title-save" class="gt-btn">💾 SAVE DATA / 存檔管理與備份</button>
+
+        <div class="venue-section">
+          <div class="venue-section-label">🏛 場館設施 // PAVILIONS</div>
+          <div class="venue-grid facilities-grid">
+            <button id="btn-garage" class="venue-card venue-fac-card" type="button">
+              <span class="vc-icon">🚗</span>
+              <div class="vc-titles">
+                <div class="vc-en">GARAGE</div>
+                <div class="vc-zh">40 輛名車圖鑑 · PP 改裝與故事</div>
+              </div>
+            </button>
+
+            <button id="btn-license-center" class="venue-card venue-fac-card" type="button">
+              <span class="vc-icon">🎓</span>
+              <div class="vc-titles">
+                <div class="vc-en">LICENSE CENTER</div>
+                <div class="vc-zh">考車牌執照中心 (B / A / S 級)</div>
+              </div>
+            </button>
+
+            <button id="btn-missions" class="venue-card venue-fac-card" type="button">
+              <span class="vc-icon">🎯</span>
+              <div class="vc-titles">
+                <div class="vc-en">MISSIONS</div>
+                <div class="vc-zh">36 關任務挑戰 · VS SENNA 特別戰</div>
+              </div>
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="title-footer">
         <div id="title-car-caption" class="turntable-caption"></div>
         <div class="controls-mini">
-          <span><b>W</b> 油門</span>
-          <span><b>S</b> 煞車 / 倒車</span>
-          <span><b>A / D</b> 左 / 右轉向</span>
-          <span><b>SPACE</b> 手煞車甩尾 / 2026 F1 MOM電能加速</span>
-          <span><b>V</b> 轉換視角</span>
+          <span><b>W/S</b> 油門煞車</span>
+          <span><b>A/D</b> 轉向</span>
+          <span><b>SPACE</b> 甩尾 / MOM</span>
+          <span><b>V</b> 視角</span>
           <span><b>Q</b> 倒後鏡</span>
           <span><b>ESC</b> 暫停</span>
-          <span><b>R</b> 重置賽道</span>
+          <span><b>R</b> 重置</span>
         </div>
       </div>
     </div>
@@ -173,12 +303,90 @@
       </div>
     </div>
 
-    <!-- TRACK SELECT SCREEN -->
+    <!-- TRACK SELECT SCREEN (GT7-Inspired Retro World Map + Region Tabs) -->
     <div id="screen-tracks" class="overlay-screen">
+      <!-- Subtle Retro World Map SVG Backdrop with 7 Real-Location Circuit Pins -->
+      <div class="wc-map-backdrop" aria-hidden="true">
+        <svg id="wc-world-map-svg" class="wc-world-map-svg" viewBox="0 0 1000 480" preserveAspectRatio="xMidYMid slice">
+          <!-- Retro Lat/Lon Grid -->
+          <g class="wc-map-grid">
+            <line x1="0" y1="96" x2="1000" y2="96" />
+            <line x1="0" y1="192" x2="1000" y2="192" />
+            <line x1="0" y1="288" x2="1000" y2="288" />
+            <line x1="0" y1="384" x2="1000" y2="384" />
+            <line x1="166" y1="0" x2="166" y2="480" />
+            <line x1="333" y1="0" x2="333" y2="480" />
+            <line x1="500" y1="0" x2="500" y2="480" />
+            <line x1="666" y1="0" x2="666" y2="480" />
+            <line x1="833" y1="0" x2="833" y2="480" />
+          </g>
+          <!-- Stylized Deep-Blue Retro Continents -->
+          <g class="wc-map-land">
+            <!-- North America -->
+            <path d="M55,95 L135,68 L225,75 L268,118 L248,162 L212,188 L195,222 L166,225 L142,195 L108,182 L75,142 Z" />
+            <!-- Greenland -->
+            <path d="M292,38 L352,32 L366,70 L328,96 L296,74 Z" />
+            <!-- South America -->
+            <path d="M214,242 L258,248 L302,292 L288,362 L254,426 L232,422 L226,350 L205,294 Z" />
+            <!-- Europe -->
+            <path d="M446,118 L482,82 L542,76 L572,102 L568,144 L535,166 L516,178 L496,172 L478,182 L448,168 L452,140 Z" />
+            <!-- UK -->
+            <path d="M452,118 L466,114 L468,136 L454,138 Z" />
+            <!-- Africa -->
+            <path d="M444,196 L512,188 L568,210 L594,258 L566,336 L530,398 L496,392 L482,320 L446,278 L434,230 Z" />
+            <!-- Middle East & Asia -->
+            <path d="M570,98 L685,78 L818,92 L878,128 L852,172 L832,208 L792,238 L742,248 L702,226 L670,256 L632,232 L592,228 L572,188 L566,144 Z" />
+            <!-- Japan -->
+            <path d="M852,162 L872,148 L880,174 L860,194 L848,186 Z" />
+            <!-- Southeast Asia Islands -->
+            <path d="M776,276 L814,274 L824,296 L786,298 Z" />
+            <!-- Australia -->
+            <path d="M792,328 L874,322 L904,366 L878,412 L812,404 L786,368 Z" />
+          </g>
+          <!-- Circuit Location Pins (Synced with selected track & region) -->
+          <g id="wc-map-pins" class="wc-map-pins">
+            <g class="wc-pin" data-map-track="silverstone" data-region="europe" transform="translate(463,128)">
+              <circle class="wc-pin-ring" r="11" /><circle class="wc-pin-dot" r="4" />
+              <text x="8" y="-6">SILVERSTONE</text>
+            </g>
+            <g class="wc-pin" data-map-track="spa" data-region="europe" transform="translate(486,136)">
+              <circle class="wc-pin-ring" r="11" /><circle class="wc-pin-dot" r="4" />
+              <text x="8" y="-3">SPA</text>
+            </g>
+            <g class="wc-pin" data-map-track="monaco" data-region="europe" transform="translate(490,158)">
+              <circle class="wc-pin-ring" r="11" /><circle class="wc-pin-dot" r="4" />
+              <text x="-48" y="14">MONACO</text>
+            </g>
+            <g class="wc-pin" data-map-track="monza" data-region="europe" transform="translate(504,152)">
+              <circle class="wc-pin-ring" r="11" /><circle class="wc-pin-dot" r="4" />
+              <text x="9" y="11">MONZA</text>
+            </g>
+            <g class="wc-pin" data-map-track="yas_marina" data-region="asia_me" transform="translate(632,224)">
+              <circle class="wc-pin-ring" r="11" /><circle class="wc-pin-dot" r="4" />
+              <text x="9" y="4">YAS MARINA</text>
+            </g>
+            <g class="wc-pin" data-map-track="macau" data-region="asia_me" transform="translate(794,232)">
+              <circle class="wc-pin-ring" r="11" /><circle class="wc-pin-dot" r="4" />
+              <text x="-44" y="16">MACAU</text>
+            </g>
+            <g class="wc-pin" data-map-track="suzuka" data-region="asia_me" transform="translate(863,178)">
+              <circle class="wc-pin-ring" r="11" /><circle class="wc-pin-dot" r="4" />
+              <text x="-44" y="-10">SUZUKA</text>
+            </g>
+          </g>
+        </svg>
+      </div>
+
       <div class="topbar">
         <button id="btn-tracks-back" class="gt-btn small">◀ 更換車輛</button>
-        <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />WORLD F1 CIRCUITS // 選擇真實 F1 賽道</div>
+        <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />WORLD CIRCUITS // 世界真實 F1 賽道</div>
         <div id="selected-car-pill" class="credits-pill"></div>
+      </div>
+
+      <div id="wc-region-tabs" class="wc-region-tabs" role="tablist" aria-label="賽道地區篩選">
+        <button type="button" class="wc-region-tab active" data-region="all">🌍 ALL <span class="wc-count">(7)</span></button>
+        <button type="button" class="wc-region-tab" data-region="europe">🇪🇺 EUROPE <span class="wc-count">(4)</span></button>
+        <button type="button" class="wc-region-tab" data-region="asia_me">🌏 ASIA &amp; MIDDLE EAST <span class="wc-count">(3)</span></button>
       </div>
 
       <div class="tracks-layout">
@@ -872,7 +1080,7 @@
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-  <script type="module" src="src/main.js?v=61"></script>
+  <script type="module" src="src/main.js?v=62"></script>
   <script>
     if (
       "serviceWorker" in navigator &&
