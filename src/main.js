@@ -1140,6 +1140,21 @@ class PixelTurismoApp {
     const btnGtBarCar = document.getElementById("btn-gt-bar-car");
     if (btnGtBarCar) btnGtBarCar.onclick = openGarageFromBar;
 
+    // World Circuits Interactive Map Pin clicks
+    const mapPinsGroup = document.getElementById("wc-map-pins");
+    if (mapPinsGroup) {
+      mapPinsGroup.onclick = (e) => {
+        const pin = e.target.closest(".wc-pin[data-map-track]");
+        if (!pin) return;
+        const tid = pin.dataset.mapTrack;
+        const idx = TRACK_DEFS.findIndex((t) => t.id === tid);
+        if (idx < 0) return;
+        this.selectedTrackIdx = idx;
+        this._populateTracks();
+        this.audio?.playBeep?.(680, 0.055, "triangle");
+      };
+    }
+
     // World Circuits Region Tabs (ALL / EUROPE / ASIA & MIDDLE EAST)
     const regionTabs = document.getElementById("wc-region-tabs");
     if (regionTabs) {
@@ -2755,8 +2770,11 @@ class PixelTurismoApp {
     document.querySelectorAll("#wc-map-pins .wc-pin").forEach((pin) => {
       const tid = pin.dataset.mapTrack;
       const pReg = pin.dataset.region;
+      const tr = TRACK_DEFS.find((t) => t.id === tid);
+      const unlocked = tr ? isTrackUnlocked(tr, this.save.licenses, this.save.unlockedTracks) : true;
       const inRegion = region === "all" || pReg === region;
       pin.classList.toggle("active", tid === selectedId);
+      pin.classList.toggle("locked", !unlocked);
       pin.classList.toggle("dimmed", !inRegion && tid !== selectedId);
     });
   }
@@ -2764,10 +2782,6 @@ class PixelTurismoApp {
   _populateTracks() {
     this._updateGlobalBar();
     this._syncRaceOptionSliders();
-    const car = CAR_DEFS[this.selectedCarIdx];
-    const tuned = getTunedCarStats(car, this.save.upgrades[car.id]);
-    const selCarPill = document.getElementById("selected-car-pill");
-    if (selCarPill) selCarPill.textContent = `🚗 ${car.zhName} · PP ${tuned.pp.toFixed(2)}`;
     const isTT = this.raceMode === "TIME_TRIAL";
     document.getElementById("laps-group").classList.toggle("hidden", isTT);
     document.getElementById("diff-group").classList.toggle("hidden", isTT);
@@ -2786,48 +2800,72 @@ class PixelTurismoApp {
       tab.classList.toggle("active", tab.dataset.region === region);
     });
 
-    if (!isTrackUnlocked(TRACK_DEFS[this.selectedTrackIdx], this.save.licenses, this.save.unlockedTracks)) {
-      const firstUnlocked = TRACK_DEFS.findIndex(
-        (t) => isInRegion(t) && isTrackUnlocked(t, this.save.licenses, this.save.unlockedTracks)
+    const visibleIndices = [];
+    TRACK_DEFS.forEach((tr, idx) => {
+      if (isInRegion(tr)) visibleIndices.push(idx);
+    });
+    if (!visibleIndices.includes(this.selectedTrackIdx) && visibleIndices.length > 0) {
+      const firstUnl = visibleIndices.find((i) =>
+        isTrackUnlocked(TRACK_DEFS[i], this.save.licenses, this.save.unlockedTracks)
       );
-      const anyUnlocked = TRACK_DEFS.findIndex((t) =>
-        isTrackUnlocked(t, this.save.licenses, this.save.unlockedTracks)
-      );
-      this.selectedTrackIdx = firstUnlocked >= 0 ? firstUnlocked : anyUnlocked >= 0 ? anyUnlocked : 0;
+      this.selectedTrackIdx = firstUnl !== undefined ? firstUnl : visibleIndices[0];
     }
 
-    const wrap = document.getElementById("track-cards");
-    wrap.dataset.regionMode = region;
-    wrap.innerHTML = "";
+    const tr = TRACK_DEFS[this.selectedTrackIdx] || TRACK_DEFS[0];
+    const unlocked = isTrackUnlocked(tr, this.save.licenses, this.save.unlockedTracks);
+    const svg = this._buildTrackSVG(tr);
+    const best = this.save.bestLaps[tr.id];
+    const bestPos = this.save.bestPositions[tr.id];
+    const bestDriverTag = best?.driver && best.driver !== "YOU" ? `${escapeHtml(best.driver)} · ` : "";
+    const bestTxt = best ? `BEST: ${formatTime(best.time)} (${bestDriverTag}${best.car})` : "BEST: --:--.---";
+    const posTxt = bestPos ? ` · 🏆 P${bestPos}` : "";
+    const unlockBadge = unlocked
+      ? `<span class="track-unlock-badge">✅ ${tr.unlockedLabel || tr.unlockLabel}</span>`
+      : `<span class="track-lock-badge">🔒 ${tr.unlockLabel}</span>`;
+    const unlockCtaHtml = !unlocked
+      ? tr.unlockSpecial === "senna_duel"
+        ? `<button type="button" class="gt-btn primary wc-unlock-cta">⚔ 前往 VS SENNA 解鎖</button>`
+        : `<button type="button" class="gt-btn wc-unlock-cta">🎓 前往考車牌解鎖</button>`
+      : "";
 
-    TRACK_DEFS.forEach((tr, idx) => {
-      if (!isInRegion(tr)) return;
-      const unlocked = isTrackUnlocked(tr, this.save.licenses, this.save.unlockedTracks);
-      const card = document.createElement("div");
-      card.className =
-        "track-card" +
-        (idx === this.selectedTrackIdx && unlocked ? " selected" : "") +
-        (!unlocked ? " locked" : "");
-      const svg = this._buildTrackSVG(tr);
-      const best = this.save.bestLaps[tr.id];
-      const bestPos = this.save.bestPositions[tr.id];
-      const bestDriverTag = best?.driver && best.driver !== "YOU" ? `${escapeHtml(best.driver)} · ` : "";
-      const bestTxt = best ? `BEST: ${formatTime(best.time)} (${bestDriverTag}${best.car})` : "BEST: --:--.---";
-      const posTxt = bestPos ? ` · 🏆 P${bestPos}` : "";
-      const unlockBadge = unlocked
-        ? `<div class="track-unlock-badge">✅ ${tr.unlockedLabel || tr.unlockLabel}</div>`
-        : `<div class="track-lock-badge">🔒 ${tr.unlockLabel}</div>`;
-      card.innerHTML = `
-        <div class="track-svg-wrap">${svg}</div>
-        ${unlockBadge}
-        <h3>${tr.zhName}</h3>
-        <div class="track-en">${tr.country} · ${tr.name}</div>
-        <div class="track-meta">${tr.realLength} · ${tr.corners} 彎 · ${tr.difficulty}</div>
-        <div class="track-desc">${tr.description}</div>
-        <div class="track-best">${bestTxt}${posTxt}</div>
+    const panel = document.getElementById("wc-selected-card");
+    if (panel) {
+      panel.classList.toggle("locked-preview", !unlocked);
+      panel.innerHTML = `
+        <button type="button" class="wc-nav-arrow wc-prev" title="上一條賽道">◀</button>
+        <div class="wc-sel-svg">${svg}</div>
+        <div class="wc-sel-main">
+          <div class="wc-sel-head">
+            <h3>${tr.zhName}</h3>
+            ${unlockBadge}
+          </div>
+          <div class="wc-sel-en">${tr.country} · ${tr.name}</div>
+          <div class="wc-sel-meta">${tr.realLength} · ${tr.corners} 彎 · ${tr.difficulty}</div>
+        </div>
+        <div class="wc-sel-desc">${tr.description}</div>
+        <div class="wc-sel-right">
+          <div class="wc-sel-best">${bestTxt}${posTxt}</div>
+          ${unlockCtaHtml}
+        </div>
+        <button type="button" class="wc-nav-arrow wc-next" title="下一條賽道">▶</button>
       `;
-      card.onclick = () => {
-        if (!unlocked) {
+
+      const stepTrack = (dir) => {
+        const list = visibleIndices.length > 0 ? visibleIndices : TRACK_DEFS.map((_, i) => i);
+        const curPos = Math.max(0, list.indexOf(this.selectedTrackIdx));
+        const nextPos = (curPos + dir + list.length) % list.length;
+        this.selectedTrackIdx = list[nextPos];
+        this._populateTracks();
+        this.audio?.playBeep?.(640, 0.045, "triangle");
+      };
+      const prevBtn = panel.querySelector(".wc-prev");
+      if (prevBtn) prevBtn.onclick = () => stepTrack(-1);
+      const nextBtn = panel.querySelector(".wc-next");
+      if (nextBtn) nextBtn.onclick = () => stepTrack(1);
+
+      const unlockBtn = panel.querySelector(".wc-unlock-cta");
+      if (unlockBtn) {
+        unlockBtn.onclick = () => {
           if (tr.unlockSpecial === "senna_duel") {
             this.audio.playBeep(520, 0.14);
             this.state = "MISSIONS";
@@ -2846,16 +2884,22 @@ class PixelTurismoApp {
                 this._sennaHighlightTimer = null;
               }, 3000);
             }
-            return;
+          } else {
+            this.audio.playBeep(520, 0.14);
+            this.state = "LICENSE";
+            this._populateLicenseCenter();
+            this._showScreen("LICENSE");
           }
-          this.audio.playBeep(210, 0.16);
-          return;
-        }
-        this.selectedTrackIdx = idx;
-        this._populateTracks();
-      };
-      wrap.appendChild(card);
-    });
+        };
+      }
+    }
+
+    const launchBtn = document.getElementById("btn-launch-race");
+    if (launchBtn) {
+      launchBtn.textContent = unlocked ? "START RACE // 立即開賽 🏁" : `🔒 ${tr.unlockLabel}`;
+      launchBtn.style.opacity = unlocked ? "1" : "0.65";
+    }
+
     this._syncWorldMapPins();
   }
 
