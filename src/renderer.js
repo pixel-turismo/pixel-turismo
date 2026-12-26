@@ -838,16 +838,17 @@ void main() {
     float isPaint = (1.0 - isGlass) * smoothstep(0.11, 0.22, baseLuma + sat * 0.55);
 
     if (uFxClearcoat > 0.5) {
-      // Dual-lobe clearcoat lacquer + object-space metallic micro-flake sparkle
-      float coatSpec = pow(ndoth, 136.0) * (0.55 + 0.55 * fresnel) * step(0.02, ndotl) * shadowVis;
-      float broadMetallic = pow(ndoth, 22.0) * 0.18 * (0.5 + 0.5 * sat) * step(0.02, ndotl) * shadowVis;
-      vec3 flakeCell = floor(vLocalPos * 34.0);
+      // Dual-lobe clearcoat lacquer + subtle fine metallic micro-flake (attenuated in close-up showroom so paint stays spotless)
+      float coatSpec = pow(ndoth, 136.0) * (0.52 + 0.50 * fresnel) * step(0.02, ndotl) * shadowVis;
+      float broadMetallic = pow(ndoth, 24.0) * 0.16 * (0.5 + 0.5 * sat) * step(0.02, ndotl) * shadowVis;
+      float showroomFade = smoothstep(5.5, 13.0, vViewDist);
+      vec3 flakeCell = floor(vLocalPos * 72.0);
       float fh = hash31(flakeCell);
-      float flakeMask = smoothstep(0.82, 0.99, fh) * isPaint;
-      float flakeSparkle = flakeMask * pow(ndoth, 18.0) * (0.45 + 0.55 * ndotv) * shadowVis;
-      vec3 coatTint = mix(vec3(1.0, 0.99, 0.96), base * 1.35 + vec3(0.2), 0.28);
-      shaded += vec3(1.0, 0.99, 0.97) * coatSpec * (0.65 * isPaint + 0.95 * isGlass);
-      shaded += coatTint * (broadMetallic * isPaint + flakeSparkle * 0.42);
+      float flakeMask = smoothstep(0.92, 0.996, fh) * isPaint * showroomFade;
+      float flakeSparkle = flakeMask * pow(ndoth, 48.0) * (0.45 + 0.55 * ndotv) * shadowVis;
+      vec3 coatTint = mix(vec3(1.0, 0.99, 0.96), base * 1.25 + vec3(0.15), 0.25);
+      shaded += vec3(1.0, 0.99, 0.97) * coatSpec * (0.60 * isPaint + 0.92 * isGlass);
+      shaded += coatTint * (broadMetallic * isPaint + flakeSparkle * 0.12);
     }
 
     if (uFxEnvRefl > 0.5) {

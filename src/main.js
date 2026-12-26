@@ -1,5 +1,5 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=2";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=28";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=29";
 import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=31";
 import {
   CAR_DEFS,
@@ -2748,6 +2748,10 @@ class PixelTurismoApp {
     const selectedTrack = TRACK_DEFS[this.selectedTrackIdx];
     const selectedId = selectedTrack ? selectedTrack.id : "monza";
     const region = this.selectedTrackRegion || "all";
+    const mapSvg = document.getElementById("wc-world-map-svg");
+    if (mapSvg) {
+      mapSvg.dataset.regionFocus = region;
+    }
     document.querySelectorAll("#wc-map-pins .wc-pin").forEach((pin) => {
       const tid = pin.dataset.mapTrack;
       const pReg = pin.dataset.region;
@@ -2762,7 +2766,8 @@ class PixelTurismoApp {
     this._syncRaceOptionSliders();
     const car = CAR_DEFS[this.selectedCarIdx];
     const tuned = getTunedCarStats(car, this.save.upgrades[car.id]);
-    document.getElementById("selected-car-pill").textContent = `🚗 ${car.zhName} · PP ${tuned.pp.toFixed(2)}`;
+    const selCarPill = document.getElementById("selected-car-pill");
+    if (selCarPill) selCarPill.textContent = `🚗 ${car.zhName} · PP ${tuned.pp.toFixed(2)}`;
     const isTT = this.raceMode === "TIME_TRIAL";
     document.getElementById("laps-group").classList.toggle("hidden", isTT);
     document.getElementById("diff-group").classList.toggle("hidden", isTT);
@@ -2792,6 +2797,7 @@ class PixelTurismoApp {
     }
 
     const wrap = document.getElementById("track-cards");
+    wrap.dataset.regionMode = region;
     wrap.innerHTML = "";
 
     TRACK_DEFS.forEach((tr, idx) => {

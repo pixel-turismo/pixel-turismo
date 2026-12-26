@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=32" />
+  <link rel="stylesheet" href="style.css?v=33" />
 </head>
 <body>
   <div id="app" class="has-global-bar" style="touch-action: manipulation;">
@@ -113,10 +113,10 @@
           <div class="venue-grid events-grid">
             <div class="venue-card venue-circuits-card">
               <div class="vc-top">
-                <span class="vc-icon">🌍</span>
+                <span class="vc-icon-badge vc-badge-red">🌍</span>
                 <div class="vc-titles">
                   <div class="vc-en">WORLD CIRCUITS</div>
-                  <div class="vc-zh">世界賽道 · 自由競賽與單圈計時</div>
+                  <div class="vc-zh">世界真實 F1 賽道 · 自由競賽與單圈計時</div>
                 </div>
               </div>
               <div class="vc-dual-actions">
@@ -127,24 +127,24 @@
 
             <button id="btn-gp-weekend" class="venue-card venue-weekend-card" type="button">
               <div class="vc-top">
-                <span class="vc-icon">🏆</span>
+                <span class="vc-icon-badge vc-badge-cyan">🏆</span>
                 <div class="vc-titles">
                   <div class="vc-en">GRAND PRIX WEEKEND</div>
-                  <div class="vc-zh">單站大獎賽週末</div>
+                  <div class="vc-zh">單站大獎賽週末 · 20 車正賽</div>
                 </div>
               </div>
-              <div class="vc-desc">FP 自由練習 ▸ 2圈排位 ▸ 20車正賽 (Apex-26)</div>
+              <div class="vc-desc">FP 練習 ▸ 2圈排位 ▸ 依排位 20 車起跑 (Apex-26)</div>
             </button>
 
             <button id="btn-road-of-legend" class="venue-card venue-legend-card" type="button">
               <div class="vc-top">
-                <span class="vc-icon">👑</span>
+                <span class="vc-icon-badge vc-badge-gold">👑</span>
                 <div class="vc-titles">
                   <div class="vc-en">ROAD OF LEGEND</div>
                   <div class="vc-zh">傳奇之路 · 三站 F1 錦標賽</div>
                 </div>
               </div>
-              <div class="vc-desc">MP4/4 · FW14B · F2007 三站積分大獎賽</div>
+              <div class="vc-desc">MP4/4 · FW14B · F2007 三站總冠軍 +150萬 Cr</div>
             </button>
           </div>
         </div>
@@ -153,7 +153,7 @@
           <div class="venue-section-label">🏛 場館設施 // PAVILIONS</div>
           <div class="venue-grid facilities-grid">
             <button id="btn-garage" class="venue-card venue-fac-card" type="button">
-              <span class="vc-icon">🚗</span>
+              <span class="vc-icon-badge vc-badge-blue sm">🚗</span>
               <div class="vc-titles">
                 <div class="vc-en">GARAGE</div>
                 <div class="vc-zh">40 輛名車圖鑑 · PP 改裝與故事</div>
@@ -161,7 +161,7 @@
             </button>
 
             <button id="btn-license-center" class="venue-card venue-fac-card" type="button">
-              <span class="vc-icon">🎓</span>
+              <span class="vc-icon-badge vc-badge-green sm">🎓</span>
               <div class="vc-titles">
                 <div class="vc-en">LICENSE CENTER</div>
                 <div class="vc-zh">考車牌執照中心 (B / A / S 級)</div>
@@ -169,7 +169,7 @@
             </button>
 
             <button id="btn-missions" class="venue-card venue-fac-card" type="button">
-              <span class="vc-icon">🎯</span>
+              <span class="vc-icon-badge vc-badge-amber sm">🎯</span>
               <div class="vc-titles">
                 <div class="vc-en">MISSIONS</div>
                 <div class="vc-zh">36 關任務挑戰 · VS SENNA 特別戰</div>
@@ -380,7 +380,7 @@
       <div class="topbar">
         <button id="btn-tracks-back" class="gt-btn small">◀ 更換車輛</button>
         <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />WORLD CIRCUITS // 世界真實 F1 賽道</div>
-        <div id="selected-car-pill" class="credits-pill"></div>
+        <div class="topbar-spacer"></div>
       </div>
 
       <div id="wc-region-tabs" class="wc-region-tabs" role="tablist" aria-label="賽道地區篩選">
@@ -1080,7 +1080,7 @@
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-  <script type="module" src="src/main.js?v=62"></script>
+  <script type="module" src="src/main.js?v=63"></script>
   <script>
     if (
       "serviceWorker" in navigator &&
