@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=37" />
+  <link rel="stylesheet" href="style.css?v=38" />
 </head>
 <body>
   <div id="app" class="has-global-bar" style="touch-action: manipulation;">
@@ -317,81 +317,62 @@
 
       <!-- INTERACTIVE FULLSCREEN WORLD MAP STAGE (~65-72% OPEN AREA) -->
       <div class="wc-map-stage">
-        <svg id="wc-world-map-svg" class="wc-world-map-svg" viewBox="0 0 1000 440" preserveAspectRatio="xMidYMid meet">
-          <!-- Retro Lat/Lon Grid -->
-          <g class="wc-map-grid">
-            <line x1="0" y1="88" x2="1000" y2="88" />
-            <line x1="0" y1="176" x2="1000" y2="176" />
-            <line x1="0" y1="264" x2="1000" y2="264" />
-            <line x1="0" y1="352" x2="1000" y2="352" />
-            <line x1="166" y1="0" x2="166" y2="440" />
-            <line x1="333" y1="0" x2="333" y2="440" />
-            <line x1="500" y1="0" x2="500" y2="440" />
-            <line x1="666" y1="0" x2="666" y2="440" />
-            <line x1="833" y1="0" x2="833" y2="440" />
-          </g>
-          <!-- Stylized Deep-Blue Retro Continents -->
-          <g class="wc-map-land">
-            <path d="M55,88 L135,62 L225,68 L268,110 L248,152 L212,176 L195,208 L166,210 L142,184 L108,170 L75,134 Z" />
-            <path d="M292,34 L352,28 L366,64 L328,88 L296,68 Z" />
-            <path d="M214,226 L258,232 L302,272 L288,336 L254,394 L232,390 L226,326 L205,274 Z" />
-            <path d="M438,108 L480,74 L548,68 L580,96 L574,138 L538,158 L518,170 L496,164 L478,174 L444,160 L448,132 Z" />
-            <path d="M446,108 L462,104 L465,128 L448,130 Z" />
-            <path d="M442,184 L512,176 L568,198 L594,242 L566,314 L530,372 L496,366 L482,300 L446,260 L434,216 Z" />
-            <path d="M574,90 L688,70 L822,84 L882,120 L856,162 L836,196 L794,224 L744,234 L704,212 L670,242 L632,218 L592,214 L574,176 L568,136 Z" />
-            <path d="M854,152 L876,138 L884,164 L864,182 L850,174 Z" />
-            <path d="M778,258 L816,256 L826,276 L788,278 Z" />
-            <path d="M794,306 L876,300 L906,342 L880,384 L814,376 L788,342 Z" />
-          </g>
-          <!-- Clickable Circuit Pins (well-spaced callouts so none overlap!) -->
+        <svg id="wc-world-map-svg" class="wc-world-map-svg" viewBox="0 0 1000 460" preserveAspectRatio="xMidYMid meet">
+          <!-- Retro Lat/Lon Graticule Grid (hydrated offline from Natural Earth 110m data) -->
+          <path id="wc-map-graticule" class="wc-map-graticule" d="" />
+          <!-- Real Natural Earth 110m Coastlines & Major Islands -->
+          <path id="wc-map-land-path" class="wc-map-land-path" d="" />
+          <!-- Subtle Interior Country Borders -->
+          <path id="wc-map-borders-path" class="wc-map-borders-path" d="" />
+          <!-- Clickable Circuit Pins (true lat/lon with staggered leader lines, zero overlap!) -->
           <g id="wc-map-pins" class="wc-map-pins">
-            <g class="wc-pin" data-map-track="silverstone" data-region="europe" transform="translate(456,118)" role="button" tabindex="0">
-              <circle class="wc-pin-hit" r="22" />
-              <line class="wc-pin-leader" x1="0" y1="0" x2="-34" y2="-22" />
-              <circle class="wc-pin-ring" r="12" /><circle class="wc-pin-dot" r="5" />
-              <text x="-38" y="-26" text-anchor="end">SILVERSTONE</text>
+            <g class="wc-pin" data-map-track="silverstone" data-region="europe" transform="translate(497.2,138.4)" role="button" tabindex="0">
+              <circle class="wc-pin-hit" r="14" />
+              <line class="wc-pin-leader" x1="0" y1="0" x2="-46" y2="-22" />
+              <circle class="wc-pin-ring" r="7" /><circle class="wc-pin-dot" r="3" />
+              <text x="-50" y="-23" text-anchor="end">SILVERSTONE</text>
             </g>
-            <g class="wc-pin" data-map-track="spa" data-region="europe" transform="translate(486,124)" role="button" tabindex="0">
-              <circle class="wc-pin-hit" r="22" />
-              <line class="wc-pin-leader" x1="0" y1="0" x2="26" y2="-24" />
-              <circle class="wc-pin-ring" r="12" /><circle class="wc-pin-dot" r="5" />
-              <text x="30" y="-26" text-anchor="start">SPA</text>
+            <g class="wc-pin" data-map-track="spa" data-region="europe" transform="translate(516.6,144.1)" role="button" tabindex="0">
+              <circle class="wc-pin-hit" r="14" />
+              <line class="wc-pin-leader" x1="0" y1="0" x2="10" y2="-38" />
+              <circle class="wc-pin-ring" r="7" /><circle class="wc-pin-dot" r="3" />
+              <text x="12" y="-42" text-anchor="start">SPA</text>
             </g>
-            <g class="wc-pin" data-map-track="monaco" data-region="europe" transform="translate(486,154)" role="button" tabindex="0">
-              <circle class="wc-pin-hit" r="22" />
-              <line class="wc-pin-leader" x1="0" y1="0" x2="-30" y2="24" />
-              <circle class="wc-pin-ring" r="12" /><circle class="wc-pin-dot" r="5" />
-              <text x="-34" y="30" text-anchor="end">MONACO</text>
+            <g class="wc-pin" data-map-track="monaco" data-region="europe" transform="translate(520.6,166.5)" role="button" tabindex="0">
+              <circle class="wc-pin-hit" r="14" />
+              <line class="wc-pin-leader" x1="0" y1="0" x2="-44" y2="26" />
+              <circle class="wc-pin-ring" r="7" /><circle class="wc-pin-dot" r="3" />
+              <text x="-48" y="31" text-anchor="end">MONACO</text>
             </g>
-            <g class="wc-pin" data-map-track="monza" data-region="europe" transform="translate(508,148)" role="button" tabindex="0">
-              <circle class="wc-pin-hit" r="22" />
-              <line class="wc-pin-leader" x1="0" y1="0" x2="28" y2="20" />
-              <circle class="wc-pin-ring" r="12" /><circle class="wc-pin-dot" r="5" />
-              <text x="32" y="25" text-anchor="start">MONZA</text>
+            <g class="wc-pin" data-map-track="monza" data-region="europe" transform="translate(525.8,160.4)" role="button" tabindex="0">
+              <circle class="wc-pin-hit" r="14" />
+              <line class="wc-pin-leader" x1="0" y1="0" x2="40" y2="30" />
+              <circle class="wc-pin-ring" r="7" /><circle class="wc-pin-dot" r="3" />
+              <text x="44" y="35" text-anchor="start">MONZA</text>
             </g>
-            <g class="wc-pin" data-map-track="red_bull_ring" data-region="europe" transform="translate(528,134)" role="button" tabindex="0">
-              <circle class="wc-pin-hit" r="22" />
-              <line class="wc-pin-leader" x1="0" y1="0" x2="38" y2="-14" />
-              <circle class="wc-pin-ring" r="12" /><circle class="wc-pin-dot" r="5" />
-              <text x="42" y="-12" text-anchor="start">RED BULL RING</text>
+            <g class="wc-pin" data-map-track="red_bull_ring" data-region="europe" transform="translate(541.0,155.1)" role="button" tabindex="0">
+              <circle class="wc-pin-hit" r="14" />
+              <line class="wc-pin-leader" x1="0" y1="0" x2="54" y2="-10" />
+              <circle class="wc-pin-ring" r="7" /><circle class="wc-pin-dot" r="3" />
+              <text x="58" y="-7" text-anchor="start">RED BULL RING</text>
             </g>
-            <g class="wc-pin" data-map-track="yas_marina" data-region="asia_me" transform="translate(634,212)" role="button" tabindex="0">
-              <circle class="wc-pin-hit" r="22" />
-              <line class="wc-pin-leader" x1="0" y1="0" x2="18" y2="26" />
-              <circle class="wc-pin-ring" r="12" /><circle class="wc-pin-dot" r="5" />
-              <text x="22" y="32" text-anchor="start">YAS MARINA</text>
+            <g class="wc-pin" data-map-track="yas_marina" data-region="asia_me" transform="translate(651.7,224.2)" role="button" tabindex="0">
+              <circle class="wc-pin-hit" r="18" />
+              <line class="wc-pin-leader" x1="0" y1="0" x2="-10" y2="32" />
+              <circle class="wc-pin-ring" r="9" /><circle class="wc-pin-dot" r="4" />
+              <text x="-12" y="42" text-anchor="middle">YAS MARINA</text>
             </g>
-            <g class="wc-pin" data-map-track="macau" data-region="asia_me" transform="translate(794,218)" role="button" tabindex="0">
-              <circle class="wc-pin-hit" r="22" />
-              <line class="wc-pin-leader" x1="0" y1="0" x2="-16" y2="28" />
-              <circle class="wc-pin-ring" r="12" /><circle class="wc-pin-dot" r="5" />
-              <text x="-20" y="34" text-anchor="end">MACAU</text>
+            <g class="wc-pin" data-map-track="macau" data-region="asia_me" transform="translate(815.4,230.5)" role="button" tabindex="0">
+              <circle class="wc-pin-hit" r="18" />
+              <line class="wc-pin-leader" x1="0" y1="0" x2="-16" y2="30" />
+              <circle class="wc-pin-ring" r="9" /><circle class="wc-pin-dot" r="4" />
+              <text x="-20" y="38" text-anchor="end">MACAU</text>
             </g>
-            <g class="wc-pin" data-map-track="suzuka" data-region="asia_me" transform="translate(866,166)" role="button" tabindex="0">
-              <circle class="wc-pin-hit" r="22" />
+            <g class="wc-pin" data-map-track="suzuka" data-region="asia_me" transform="translate(879.3,194.1)" role="button" tabindex="0">
+              <circle class="wc-pin-hit" r="18" />
               <line class="wc-pin-leader" x1="0" y1="0" x2="18" y2="-22" />
-              <circle class="wc-pin-ring" r="12" /><circle class="wc-pin-dot" r="5" />
-              <text x="22" y="-24" text-anchor="start">SUZUKA</text>
+              <circle class="wc-pin-ring" r="9" /><circle class="wc-pin-dot" r="4" />
+              <text x="22" y="-23" text-anchor="start">SUZUKA</text>
             </g>
           </g>
         </svg>
@@ -1138,7 +1119,7 @@
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-  <script type="module" src="src/main.js?v=71"></script>
+  <script type="module" src="src/main.js?v=72"></script>
   <script>
     if (
       "serviceWorker" in navigator &&

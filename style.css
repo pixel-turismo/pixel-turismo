@@ -4046,26 +4046,71 @@ body {
   width: 100%;
   height: 100%;
   display: block;
-  transform-origin: center center;
-  transition: transform 0.34s ease;
 }
-.wc-world-map-svg[data-region-focus="europe"] {
-  transform: scale(1.62) translate(2%, 18%);
-}
-.wc-world-map-svg[data-region-focus="asia_me"] {
-  transform: scale(1.48) translate(-24%, 4%);
-}
-.wc-map-grid line {
-  stroke: rgba(90, 152, 245, 0.28);
-  stroke-width: 1;
-  stroke-dasharray: 4 6;
+.wc-map-graticule {
+  fill: none;
+  stroke: rgba(90, 152, 245, 0.22);
+  stroke-width: 0.7;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 3 5;
   pointer-events: none;
 }
-.wc-map-land path {
-  fill: rgba(28, 64, 128, 0.78);
-  stroke: rgba(118, 186, 255, 0.76);
-  stroke-width: 1.4;
+.wc-map-land-path {
+  fill: rgba(24, 58, 118, 0.84);
+  stroke: rgba(112, 186, 255, 0.78);
+  stroke-width: 1.05;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
   pointer-events: none;
+}
+.wc-map-borders-path {
+  fill: none;
+  stroke: rgba(132, 198, 255, 0.34);
+  stroke-width: 0.65;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.wc-pin-leader {
+  stroke: rgba(110, 188, 255, 0.68);
+  stroke-width: 1.15;
+  vector-effect: non-scaling-stroke;
+}
+.wc-world-map-svg[data-region-focus="europe"] .wc-pin text {
+  font-size: 4.8px;
+  stroke-width: 1.6px;
+  letter-spacing: 0.25px;
+}
+.wc-world-map-svg[data-region-focus="europe"] .wc-pin-ring {
+  r: 3.4;
+  stroke-width: 0.9px;
+}
+.wc-world-map-svg[data-region-focus="europe"] .wc-pin-dot {
+  r: 1.7;
+  stroke-width: 0.7px;
+}
+.wc-world-map-svg[data-region-focus="europe"] .wc-pin.active .wc-pin-ring {
+  r: 5.2;
+}
+.wc-world-map-svg[data-region-focus="europe"] .wc-pin.active .wc-pin-dot {
+  r: 2.3;
+}
+.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin text {
+  font-size: 7.4px;
+  stroke-width: 2.4px;
+  letter-spacing: 0.4px;
+}
+.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin-ring {
+  r: 5.8;
+  stroke-width: 1.1px;
+}
+.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin-dot {
+  r: 2.8;
+}
+.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin.active .wc-pin-ring {
+  r: 8.2;
+}
+.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin.active .wc-pin-dot {
+  r: 3.6;
 }
 .wc-pin {
   cursor: pointer;

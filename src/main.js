@@ -2,6 +2,12 @@ import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=2";
 import { MeshBuilder, RetroRenderer } from "./renderer.js?v=34";
 import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=32";
 import {
+  WORLD_MAP_GRATICULE,
+  WORLD_MAP_LAND,
+  WORLD_MAP_BORDERS,
+  WORLD_MAP_REGION_VIEWS,
+} from "./worldMapData.js?v=1";
+import {
   CAR_DEFS,
   UPGRADE_PARTS,
   UPGRADE_STAGE_NAMES,
@@ -719,6 +725,7 @@ class PixelTurismoApp {
     this.tachoCtx = this.tachoCanvas.getContext("2d");
 
     this._applySavedSettings();
+    this._initWorldMapSVG();
     this._bindUI();
     this._bindInputs();
     this._populateGarage();
@@ -3122,6 +3129,58 @@ class PixelTurismoApp {
     if (aiValEl) aiValEl.textContent = `${aiCount} AI`;
   }
 
+  _initWorldMapSVG() {
+    const grat = document.getElementById("wc-map-graticule");
+    const land = document.getElementById("wc-map-land-path");
+    const borders = document.getElementById("wc-map-borders-path");
+    if (grat) grat.setAttribute("d", WORLD_MAP_GRATICULE);
+    if (land) land.setAttribute("d", WORLD_MAP_LAND);
+    if (borders) borders.setAttribute("d", WORLD_MAP_BORDERS);
+    this._wmCurrentView = [...(WORLD_MAP_REGION_VIEWS.all || [0, 0, 1000, 460])];
+    this._wmRafId = null;
+  }
+
+  _animateWorldMapViewBox(region = "all") {
+    const mapSvg = document.getElementById("wc-world-map-svg");
+    if (!mapSvg) return;
+    const target = WORLD_MAP_REGION_VIEWS[region] || WORLD_MAP_REGION_VIEWS.all;
+    const start = this._wmCurrentView ? [...this._wmCurrentView] : [...WORLD_MAP_REGION_VIEWS.all];
+    if (this._wmRafId) {
+      cancelAnimationFrame(this._wmRafId);
+      this._wmRafId = null;
+    }
+    if (
+      Math.abs(start[0] - target[0]) < 0.2 &&
+      Math.abs(start[1] - target[1]) < 0.2 &&
+      Math.abs(start[2] - target[2]) < 0.2 &&
+      Math.abs(start[3] - target[3]) < 0.2
+    ) {
+      mapSvg.setAttribute("viewBox", target.join(" "));
+      this._wmCurrentView = [...target];
+      return;
+    }
+    const t0 = performance.now();
+    const dur = 380;
+    const step = (now) => {
+      const p = Math.min(1, Math.max(0, (now - t0) / dur));
+      const e = 1 - Math.pow(1 - p, 3);
+      const cur = [
+        start[0] + (target[0] - start[0]) * e,
+        start[1] + (target[1] - start[1]) * e,
+        start[2] + (target[2] - start[2]) * e,
+        start[3] + (target[3] - start[3]) * e,
+      ];
+      this._wmCurrentView = cur;
+      mapSvg.setAttribute("viewBox", cur.map((v) => v.toFixed(2)).join(" "));
+      if (p < 1) {
+        this._wmRafId = requestAnimationFrame(step);
+      } else {
+        this._wmRafId = null;
+      }
+    };
+    this._wmRafId = requestAnimationFrame(step);
+  }
+
   _syncWorldMapPins() {
     const selectedTrack = TRACK_DEFS[this.selectedTrackIdx];
     const selectedId = selectedTrack ? selectedTrack.id : "monza";
@@ -3129,6 +3188,7 @@ class PixelTurismoApp {
     const mapSvg = document.getElementById("wc-world-map-svg");
     if (mapSvg) {
       mapSvg.dataset.regionFocus = region;
+      this._animateWorldMapViewBox(region);
     }
     document.querySelectorAll("#wc-map-pins .wc-pin").forEach((pin) => {
       const tid = pin.dataset.mapTrack;
