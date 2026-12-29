@@ -1,5 +1,5 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=2";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=29";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=30";
 import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=31";
 import {
   CAR_DEFS,
@@ -207,7 +207,6 @@ function defaultSave() {
       scanlines: true,
       fxClearcoat: false,
       fxEnvRefl: false,
-      fxHeatHaze: false,
       fxMotionBlur: false,
       fxWaterRefl: false,
       fxGodRays: false,
@@ -303,7 +302,6 @@ export function normalizeSave(raw) {
       ...(raw.settings && typeof raw.settings === "object" ? raw.settings : {}),
       fxClearcoat: !!raw.settings?.fxClearcoat,
       fxEnvRefl: !!raw.settings?.fxEnvRefl,
-      fxHeatHaze: !!raw.settings?.fxHeatHaze,
       fxMotionBlur: !!raw.settings?.fxMotionBlur,
       fxWaterRefl: !!raw.settings?.fxWaterRefl,
       fxGodRays: !!raw.settings?.fxGodRays,
@@ -738,7 +736,6 @@ class PixelTurismoApp {
     this.renderer.scanlines = s.scanlines !== false;
     this.renderer.fxClearcoat = !!s.fxClearcoat;
     this.renderer.fxEnvRefl = !!s.fxEnvRefl;
-    this.renderer.fxHeatHaze = !!s.fxHeatHaze;
     this.renderer.fxMotionBlur = !!s.fxMotionBlur;
     this.renderer.fxWaterRefl = !!s.fxWaterRefl;
     this.renderer.fxGodRays = !!s.fxGodRays;
@@ -789,7 +786,6 @@ class PixelTurismoApp {
     const fxMap = [
       ["set-fx-clearcoat", this.renderer.fxClearcoat],
       ["set-fx-envrefl", this.renderer.fxEnvRefl],
-      ["set-fx-heathaze", this.renderer.fxHeatHaze],
       ["set-fx-motionblur", this.renderer.fxMotionBlur],
       ["set-fx-waterrefl", this.renderer.fxWaterRefl],
       ["set-fx-godrays", this.renderer.fxGodRays],
@@ -1743,7 +1739,6 @@ class PixelTurismoApp {
               scanlines: true,
               fxClearcoat: false,
               fxEnvRefl: false,
-              fxHeatHaze: false,
               fxMotionBlur: false,
               fxWaterRefl: false,
               fxGodRays: false,
@@ -1753,7 +1748,6 @@ class PixelTurismoApp {
             ? {
                 fxClearcoat: true,
                 fxEnvRefl: true,
-                fxHeatHaze: true,
                 fxMotionBlur: true,
                 fxWaterRefl: true,
                 fxGodRays: false,
@@ -1762,7 +1756,6 @@ class PixelTurismoApp {
             : {
                 fxClearcoat: true,
                 fxEnvRefl: true,
-                fxHeatHaze: true,
                 fxMotionBlur: true,
                 fxWaterRefl: true,
                 fxGodRays: true,
@@ -1780,7 +1773,6 @@ class PixelTurismoApp {
       const pairs = [
         ["set-fx-clearcoat", "fxClearcoat"],
         ["set-fx-envrefl", "fxEnvRefl"],
-        ["set-fx-heathaze", "fxHeatHaze"],
         ["set-fx-motionblur", "fxMotionBlur"],
         ["set-fx-waterrefl", "fxWaterRefl"],
         ["set-fx-godrays", "fxGodRays"],
@@ -1810,7 +1802,6 @@ class PixelTurismoApp {
       this.renderer.scanlines = document.getElementById("set-scanlines").checked;
       this.renderer.fxClearcoat = !!document.getElementById("set-fx-clearcoat")?.checked;
       this.renderer.fxEnvRefl = !!document.getElementById("set-fx-envrefl")?.checked;
-      this.renderer.fxHeatHaze = !!document.getElementById("set-fx-heathaze")?.checked;
       this.renderer.fxMotionBlur = !!document.getElementById("set-fx-motionblur")?.checked;
       this.renderer.fxWaterRefl = !!document.getElementById("set-fx-waterrefl")?.checked;
       this.renderer.fxGodRays = !!document.getElementById("set-fx-godrays")?.checked;
@@ -1859,7 +1850,6 @@ class PixelTurismoApp {
         scanlines: this.renderer.scanlines,
         fxClearcoat: this.renderer.fxClearcoat,
         fxEnvRefl: this.renderer.fxEnvRefl,
-        fxHeatHaze: this.renderer.fxHeatHaze,
         fxMotionBlur: this.renderer.fxMotionBlur,
         fxWaterRefl: this.renderer.fxWaterRefl,
         fxGodRays: this.renderer.fxGodRays,
@@ -6597,29 +6587,12 @@ class PixelTurismoApp {
 
     this.renderer.drawParticles(this.particles);
 
-    // Compute lightweight screen-space Post-FX parameters (Heat Haze, Per-Object Speed Blur, God Rays)
-    const postFx = { timeSec: this.raceTime || 0, speedBlur: 0, heatStrength: 0, sunVisible: 0 };
+    // Compute lightweight screen-space Post-FX parameters (Per-Object Speed Blur, God Rays)
+    const postFx = { timeSec: this.raceTime || 0, speedBlur: 0, sunVisible: 0 };
 
     if (this.renderer.fxMotionBlur && !isFinishCinema && this.state === "RACING") {
       const spd = Math.abs(pPose.speed || 0);
       postFx.speedBlur = Math.max(0, Math.min(1, (spd - 38) / 56));
-    }
-
-    if (this.renderer.fxHeatHaze && !isFinishCinema && !lookingBack && this.camMode < 2) {
-      const exhaustWorld = [
-        pPose.pos[0] - fwd[0] * 2.25,
-        pPose.pos[1] + 0.38,
-        pPose.pos[2] - fwd[2] * 2.25,
-      ];
-      const ep = Mat4.projectToUV(exhaustWorld, this.renderer.proj, this.renderer.view);
-      if (ep.inFront && ep.u > 0.05 && ep.u < 0.95 && ep.v > 0.02 && ep.v < 0.95) {
-        const thr = Math.max(0, Math.min(1, p.throttleInput || 0));
-        const rpmFrac = Math.max(0, Math.min(1, (p.rpm || 0) / Math.max(1000, p.def.redlineRPM || 8000)));
-        const backfire = (p.shiftFlash || 0) > 0 ? 0.55 : 0;
-        const boost = p.momActive ? 0.35 : 0;
-        postFx.heatPos = [ep.u, ep.v];
-        postFx.heatStrength = Math.min(1.25, thr * (0.28 + 0.58 * rpmFrac) + backfire + boost);
-      }
     }
 
     if (this.renderer.fxGodRays && !sSample.tunnel) {

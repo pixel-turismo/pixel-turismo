@@ -909,9 +909,6 @@ uniform sampler2D uFrame;
 uniform vec2 uRes;
 uniform float uScanlines;
 uniform float uTime;
-uniform float uFxHeatHaze;
-uniform vec2 uHeatPos;
-uniform float uHeatStrength;
 uniform float uFxMotionBlur;
 uniform float uSpeedBlur;
 uniform float uHorizonY;
@@ -928,28 +925,9 @@ void main() {
   float edgeFade = smoothstep(0.0, 0.045, min(edgeDist.x, edgeDist.y));
   vec4 center = texture(uFrame, uv);
 
-  // 1. Exhaust Heat Haze Shimmer (localized rising heat plume behind tailpipes during acceleration / backfire)
-  if (uFxHeatHaze > 0.5 && uHeatStrength > 0.01) {
-    vec2 diff = uv - uHeatPos;
-    diff.x *= 1.45;
-    // Plume rises slightly upward from exhaust
-    diff.y -= 0.028;
-    diff.y *= 1.25;
-    float r2 = dot(diff, diff);
-    float plume = exp(-r2 * 64.0) * smoothstep(-0.05, 0.04, uv.y - uHeatPos.y + 0.04);
-    if (plume > 0.01) {
-      float wave1 = sin(uv.y * 105.0 - uTime * 26.0 + uv.x * 22.0);
-      float wave2 = cos(uv.y * 68.0 - uTime * 19.0 - uv.x * 32.0);
-      float carShield = mix(1.0, 0.15, center.a);
-      vec2 disp = vec2(wave1 * 0.0042, wave2 * 0.0024) * plume * uHeatStrength * carShield * edgeFade;
-      uv = clamp(uv + disp, uvMargin, 1.0 - uvMargin);
-      center = texture(uFrame, uv);
-    }
-  }
-
   vec3 col = center.rgb;
 
-  // 2. Per-Object Speed Motion Blur (player car stays 100% razor-sharp via alpha == 1.0 mask!)
+  // 1. Per-Object Speed Motion Blur (player car stays 100% razor-sharp via alpha == 1.0 mask!)
   if (uFxMotionBlur > 0.5 && uSpeedBlur > 0.01 && center.a < 0.5) {
     vec2 vanish = vec2(0.5, clamp(uHorizonY, 0.25, 0.72));
     vec2 radial = uv - vanish;
@@ -1099,7 +1077,6 @@ export class RetroRenderer {
     // Advanced Visual FX flags (all OFF by default to preserve 100% classic PS1 look & 120 FPS performance)
     this.fxClearcoat = false;
     this.fxEnvRefl = false;
-    this.fxHeatHaze = false;
     this.fxMotionBlur = false;
     this.fxWaterRefl = false;
     this.fxGodRays = false;
@@ -1525,7 +1502,6 @@ export class RetroRenderer {
     gl.disable(gl.CULL_FACE);
 
     const fx = postFx || {};
-    const heatPos = fx.heatPos || [0.5, 0.35];
     const sunScreenPos = fx.sunScreenPos || [0.5, 0.72];
     const sunColor = fx.sunColor || [1.0, 0.86, 0.62];
 
@@ -1536,9 +1512,6 @@ export class RetroRenderer {
     gl.uniform2f(gl.getUniformLocation(this.blitProg, "uRes"), this.internalW, this.internalH);
     gl.uniform1f(gl.getUniformLocation(this.blitProg, "uScanlines"), this.scanlines ? 1.0 : 0.0);
     gl.uniform1f(gl.getUniformLocation(this.blitProg, "uTime"), fx.timeSec ?? this.lastTimeSec ?? 0);
-    gl.uniform1f(gl.getUniformLocation(this.blitProg, "uFxHeatHaze"), this.fxHeatHaze ? 1.0 : 0.0);
-    gl.uniform2f(gl.getUniformLocation(this.blitProg, "uHeatPos"), heatPos[0], heatPos[1]);
-    gl.uniform1f(gl.getUniformLocation(this.blitProg, "uHeatStrength"), fx.heatStrength || 0);
     gl.uniform1f(gl.getUniformLocation(this.blitProg, "uFxMotionBlur"), this.fxMotionBlur ? 1.0 : 0.0);
     gl.uniform1f(gl.getUniformLocation(this.blitProg, "uSpeedBlur"), fx.speedBlur || 0);
     gl.uniform1f(gl.getUniformLocation(this.blitProg, "uHorizonY"), fx.horizonY ?? this.lastHorizonY ?? 0.5);
