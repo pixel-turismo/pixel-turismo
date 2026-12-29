@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=34" />
+  <link rel="stylesheet" href="style.css?v=35" />
 </head>
 <body>
   <div id="app" class="has-global-bar" style="touch-action: manipulation;">
@@ -707,6 +707,10 @@
               <label>轉向／搖桿靈敏度 <b id="set-sens-val">1.00×</b></label>
               <input type="range" id="set-sens" min="0.6" max="1.5" step="0.05" value="1.0" />
             </div>
+            <div class="setting-row">
+              <label>觸控按鍵位置與大小 Touch Layout</label>
+              <button id="btn-edit-touch-settings" class="gt-btn small" type="button">🛠 自訂觸控按鍵佈局 / EDIT</button>
+            </div>
             <div class="dualsense-card">
               <div class="dualsense-head">
                 <span class="dualsense-title">🎮 PS5 DualSense 自適應扳機（實驗性 · 僅限電腦 Chrome / Edge）</span>
@@ -809,12 +813,16 @@
             <div class="steer-crosshair-v"></div>
             <div id="tc-steer-knob" class="steer-knob"></div>
           </div>
+          <div id="tc-steer-buttons" class="steer-btn-row hidden">
+            <button id="tc-left" class="tc-btn steer-dir-btn" type="button">◀<br /><small>左轉</small></button>
+            <button id="tc-right" class="tc-btn steer-dir-btn" type="button">▶<br /><small>右轉</small></button>
+          </div>
         </div>
         <div class="touch-right">
-          <button id="tc-boost" class="tc-btn boost">DRIFT</button>
+          <button id="tc-boost" class="tc-btn boost" type="button">DRIFT</button>
           <div class="pedal-row">
-            <button id="tc-brake" class="tc-btn brake">BRAKE<br /><small>煞車</small></button>
-            <button id="tc-gas" class="tc-btn gas">GAS<br /><small>油門</small></button>
+            <button id="tc-brake" class="tc-btn brake" type="button">BRAKE<br /><small>煞車</small></button>
+            <button id="tc-gas" class="tc-btn gas" type="button">GAS<br /><small>油門</small></button>
           </div>
         </div>
       </div>
@@ -868,6 +876,7 @@
         </div>
 
         <button id="btn-resume" class="gt-btn primary full">▶ 繼續比賽 RESUME</button>
+        <button id="btn-edit-touch-pause" class="gt-btn full" type="button">🛠 自訂觸控按鍵佈局 / EDIT TOUCH</button>
         <button id="btn-pause-skip-fp" class="gt-btn full weekend-action-btn hidden">⏭ 跳過練習賽 → 進入排位賽</button>
         <button id="btn-pause-skip-quali" class="gt-btn full weekend-action-btn hidden">⏭ 結束排位賽 → 查看起跑順位 (P20)</button>
         <button id="btn-restart" class="gt-btn full">↻ 重新開始 RESTART</button>
@@ -1079,12 +1088,47 @@
         </div>
       </div>
     </div>
+    <!-- CUSTOM TOUCH CONTROLS LAYOUT EDITOR -->
+    <div id="screen-touch-editor" class="touch-editor-overlay hidden" role="dialog" aria-modal="true" aria-label="自訂觸控按鍵佈局">
+      <div class="te-canvas-stage" id="te-stage">
+        <div class="te-header-hint">🛠 直接拖曳按鍵移動位置 · 點選後於下方調整大小與透明度</div>
+        <div id="te-items-layer" class="te-items-layer"></div>
+      </div>
+
+      <div class="te-toolbar">
+        <div class="te-toolbar-top">
+          <span class="te-sel-label">選中：<b id="te-selected-name">油門 GAS</b></span>
+          <div class="te-style-toggle" role="group" aria-label="轉向模式">
+            <button type="button" class="te-style-btn active" data-steer-style="pad">搖桿模式</button>
+            <button type="button" class="te-style-btn" data-steer-style="buttons">左右鍵模式</button>
+          </div>
+        </div>
+
+        <div class="te-sliders-row">
+          <label class="te-slider-item">
+            <span>大小 <b id="te-scale-val">1.00×</b></span>
+            <input type="range" id="te-scale-slider" min="0.6" max="1.8" step="0.05" value="1.0" />
+          </label>
+          <label class="te-slider-item">
+            <span>透明度 <b id="te-opacity-val">90%</b></span>
+            <input type="range" id="te-opacity-slider" min="0.35" max="1.0" step="0.05" value="0.9" />
+          </label>
+        </div>
+
+        <div class="te-actions-row">
+          <button type="button" id="btn-te-reset" class="gt-btn small">↺ 還原預設佈局</button>
+          <button type="button" id="btn-te-cancel" class="gt-btn small">✕ 取消</button>
+          <button type="button" id="btn-te-save" class="gt-btn small primary">💾 儲存佈局</button>
+        </div>
+      </div>
+    </div>
+
     <!-- GAMEPAD STATUS TOAST (shown briefly only when a controller connects) -->
     <div id="gamepad-toast" class="gamepad-toast hidden" role="status" aria-live="polite">🎮 Controller Connected</div>
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-  <script type="module" src="src/main.js?v=64"></script>
+  <script type="module" src="src/main.js?v=65"></script>
   <script>
     if (
       "serviceWorker" in navigator &&

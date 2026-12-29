@@ -4320,3 +4320,241 @@ body {
     display: none;
   }
 }
+
+/* ===== MULTI-TOUCH HARDENING & CUSTOM TOUCH LAYOUT EDITOR ===== */
+#hud,
+.touch-controls,
+.tc-btn,
+.steer-pad,
+.hud-btn {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.steer-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tc-btn.steer-dir-btn {
+  width: clamp(64px, 12.5vmin, 108px);
+  height: clamp(60px, 11.5vmin, 98px);
+  border-color: #5c9bff;
+  font-size: clamp(16px, 2.8vmin, 24px);
+}
+.tc-btn.steer-dir-btn.pressed {
+  background: rgba(45, 118, 240, 0.72);
+  box-shadow: 0 0 14px rgba(88, 168, 255, 0.7);
+}
+
+/* Custom positioned controls applied when player saves a layout */
+.tc-custom-placed {
+  position: fixed !important;
+  transform: translate(-50%, -50%) scale(var(--tc-scale, 1)) !important;
+  transform-origin: center center !important;
+  margin: 0 !important;
+  opacity: var(--tc-opacity, 0.9);
+  pointer-events: auto !important;
+  z-index: 22;
+}
+#touch-controls.has-custom-layout .touch-left,
+#touch-controls.has-custom-layout .touch-right,
+#touch-controls.has-custom-layout .pedal-row,
+#touch-controls.has-custom-layout .steer-btn-row {
+  display: contents;
+}
+
+/* Fullscreen Custom Touch Layout Editor Overlay */
+.touch-editor-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 10, 22, 0.76);
+  z-index: 48;
+  display: flex;
+  flex-direction: column;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.te-canvas-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background:
+    linear-gradient(rgba(74, 128, 214, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(74, 128, 214, 0.14) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.te-header-hint {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #cfe4ff;
+  background: rgba(8, 15, 30, 0.9);
+  border: 1px solid #3f6099;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+.te-items-layer {
+  position: absolute;
+  inset: 0;
+}
+.te-node {
+  position: absolute;
+  transform: translate(-50%, -50%) scale(var(--te-scale, 1));
+  transform-origin: center center;
+  opacity: var(--te-opacity, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: rgba(14, 24, 46, 0.88);
+  border: 2px dashed #6ca4ff;
+  border-radius: 8px;
+  color: #eef5ff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.15;
+  padding: 6px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+.te-node:active {
+  cursor: grabbing;
+}
+.te-node.selected {
+  border-style: solid;
+  border-color: #ffd15c;
+  box-shadow: 0 0 18px rgba(255, 209, 92, 0.55);
+  z-index: 5;
+}
+.te-node[data-control="steerPad"] {
+  border-radius: 50%;
+  width: 112px;
+  height: 112px;
+  border-color: #5ca8ff;
+}
+.te-node[data-control="steerLeft"],
+.te-node[data-control="steerRight"] {
+  width: 78px;
+  height: 70px;
+  border-color: #5ca8ff;
+}
+.te-node[data-control="gas"] {
+  width: 96px;
+  height: 88px;
+  border-color: #38d67a;
+}
+.te-node[data-control="brake"] {
+  width: 82px;
+  height: 76px;
+  border-color: #ef3b45;
+}
+.te-node[data-control="boost"] {
+  width: 116px;
+  height: 44px;
+  border-color: #1ae0f0;
+}
+.te-node[data-control="lookback"] {
+  width: 96px;
+  height: 36px;
+  border-color: #9cb4de;
+}
+.te-node[data-control="cam"],
+.te-node[data-control="pause"] {
+  width: 88px;
+  height: 34px;
+  border-color: #ffd15c;
+}
+.te-node small {
+  font-size: 9px;
+  color: #a8c2eb;
+  font-weight: 700;
+}
+
+.te-toolbar {
+  flex-shrink: 0;
+  background: rgba(8, 13, 25, 0.96);
+  border-top: 1px solid #3f5d96;
+  padding: 10px max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.te-toolbar-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.te-sel-label {
+  font-size: 12px;
+  color: #b7cae8;
+}
+.te-sel-label b {
+  color: #ffd15c;
+}
+.te-style-toggle {
+  display: inline-flex;
+  gap: 4px;
+}
+.te-style-btn {
+  appearance: none;
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  background: #141f36;
+  border: 1px solid #3f5888;
+  color: #b7cae8;
+  cursor: pointer;
+}
+.te-style-btn.active {
+  background: #2b67dc;
+  border-color: #6ce5ff;
+  color: #ffffff;
+}
+.te-sliders-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.te-slider-item {
+  flex: 1 1 180px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #c8d8f2;
+}
+.te-slider-item b {
+  color: #7ee3ff;
+  min-width: 40px;
+  display: inline-block;
+}
+.te-slider-item input[type="range"] {
+  flex: 1;
+}
+.te-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
