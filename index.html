@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=35" />
+  <link rel="stylesheet" href="style.css?v=36" />
 </head>
 <body>
   <div id="app" class="has-global-bar" style="touch-action: manipulation;">
@@ -743,6 +743,7 @@
 
     <!-- IN-RACE HUD -->
     <div id="hud" class="hud hidden">
+      <canvas id="cockpitCanvas" class="cockpit-canvas hidden" width="640" height="360"></canvas>
       <div class="hud-top-left">
         <div class="hud-tl-header">
           <div class="pos-box" id="hud-pos-box">
@@ -1124,7 +1125,7 @@
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-  <script type="module" src="src/main.js?v=66"></script>
+  <script type="module" src="src/main.js?v=67"></script>
   <script>
     if (
       "serviceWorker" in navigator &&

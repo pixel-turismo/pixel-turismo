@@ -1265,7 +1265,7 @@ export class RetroRenderer {
     }
   }
 
-  beginFrame(theme, cameraEye, cameraTarget, fovDeg = 62, timeSec = 0) {
+  beginFrame(theme, cameraEye, cameraTarget, fovDeg = 62, timeSec = 0, nearPlane = 0.28) {
     const gl = this.gl;
     this.resizeCanvas();
 
@@ -1295,7 +1295,8 @@ export class RetroRenderer {
 
     const aspect = (this.canvas.width / Math.max(1, this.canvas.height)) || (this.internalW / this.internalH);
     const effectiveFov = aspect < 1.0 ? Math.min(82, fovDeg + (1.0 - aspect) * 26) : fovDeg;
-    this.proj = Mat4.perspective((effectiveFov * Math.PI) / 180, aspect, 0.28, 1600.0);
+    const zNear = Math.max(0.06, Math.min(0.5, Number.isFinite(nearPlane) ? nearPlane : 0.28));
+    this.proj = Mat4.perspective((effectiveFov * Math.PI) / 180, aspect, zNear, 1600.0);
     this.view = Mat4.lookAt(cameraEye, cameraTarget, [0, 1, 0]);
 
     const shadowsActive = this.fxShadows && this._shadowReady;
