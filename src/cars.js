@@ -2246,62 +2246,99 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   const brakeLights = new MeshBuilder();
   const activeWing = new MeshBuilder();
 
-  if (carDef.bodyStyle === "f1_2026") {
-    // === 2026 F1 PROTOTYPE (Open-Wheel, Halo, Active Aero, Narrower 2026 chassis!) ===
-    // Survival cell / tub & tapered nose (+Z front)
-    body.addPrism(0, 0.22, 0.56, -0.34, -0.8, 0.34, 0.85, -0.26, -0.7, 0.26, 0.72, primary, accent);
-    // Narrow 2026 nose cone sloping down to front wing
-    body.addPrism(0, 0.16, 0.44, -0.24, 0.85, 0.24, 2.05, -0.1, 0.85, 0.1, 2.05, primary, accent);
-    // Floor / Venturi plank
-    body.addBox(0, 0.12, -0.05, 1.38, 0.06, 2.55, carbon);
-    // Sculpted sidepods
-    body.addPrism(-0.48, 0.16, 0.52, -0.22, -0.85, 0.22, 0.42, -0.15, -0.78, 0.15, 0.35, primary, accent2);
-    body.addPrism(0.48, 0.16, 0.52, -0.22, -0.85, 0.22, 0.42, -0.15, -0.78, 0.15, 0.35, primary, accent2);
-    // Engine cover & shark fin
-    body.addPrism(0, 0.48, 0.88, -0.24, -1.45, 0.24, -0.15, -0.1, -1.4, 0.1, -0.15, primary, accent);
-    body.addBox(0, 0.74, -0.9, 0.05, 0.34, 1.05, accent);
-    // Airbox intake above driver + FIA T-Cam pod
-    body.addBox(0, 0.78, -0.18, 0.24, 0.22, 0.32, carbon);
-    body.addBox(0, 0.94, -0.16, 0.34, 0.04, 0.08, accent);
-    body.addBox(0, 0.91, -0.16, 0.06, 0.08, 0.14, carbon);
-    // Sidepod radiator intakes & floor edge fences
-    body.addBox(-0.48, 0.34, 0.4, 0.3, 0.2, 0.06, [0.05, 0.05, 0.06]);
-    body.addBox(0.48, 0.34, 0.4, 0.3, 0.2, 0.06, [0.05, 0.05, 0.06]);
-    body.addBox(-0.69, 0.17, 0.05, 0.04, 0.12, 1.5, accent);
-    body.addBox(0.69, 0.17, 0.05, 0.04, 0.12, 1.5, accent);
-    // Driver Helmet (visor + shell)
-    body.addBox(0, 0.62, 0.18, 0.24, 0.22, 0.26, accent2);
-    body.addBox(0, 0.64, 0.28, 0.2, 0.08, 0.08, [0.05, 0.07, 0.1]);
-    // Titanium HALO protection!
-    body.addBox(0, 0.76, 0.38, 0.05, 0.05, 0.48, carbon);
-    body.addBox(-0.22, 0.68, 0.22, 0.05, 0.05, 0.54, carbon);
-    body.addBox(0.22, 0.68, 0.22, 0.05, 0.05, 0.54, carbon);
-    body.addBox(0, 0.75, 0.14, 0.48, 0.05, 0.06, carbon);
-    // Multi-element Front Wing (2026 narrower 1.8m spec)
-    body.addBox(0, 0.14, 2.02, 1.78, 0.06, 0.42, carbon);
-    body.addBox(0, 0.2, 1.94, 1.72, 0.05, 0.22, accent);
-    body.addBox(-0.88, 0.24, 1.98, 0.05, 0.24, 0.46, accent);
-    body.addBox(0.88, 0.24, 1.98, 0.05, 0.24, 0.46, accent);
-    // Suspension wishbones + brake ducts
-    body.addBox(0, 0.28, 1.42, 1.56, 0.04, 0.12, carbon);
-    body.addBox(0, 0.28, -1.32, 1.56, 0.04, 0.14, carbon);
-    body.addBox(-0.66, 0.32, 1.42, 0.06, 0.22, 0.22, carbon);
-    body.addBox(0.66, 0.32, 1.42, 0.06, 0.22, 0.22, carbon);
-    // Rear Wing endplates, lower beam & DRS actuator pod
-    body.addBox(-0.52, 0.72, -1.9, 0.05, 0.68, 0.46, carbon);
-    body.addBox(0.52, 0.72, -1.9, 0.05, 0.68, 0.46, carbon);
-    body.addBox(0, 0.48, -1.92, 1.0, 0.06, 0.22, carbon);
-    body.addBox(0, 0.86, -1.86, 0.08, 0.14, 0.24, carbon);
-    // Rear Diffuser + Center F1 Exhaust Pipe
-    body.addBox(0, 0.16, -1.78, 0.96, 0.12, 0.38, carbon);
-    body.addBox(0, 0.36, -1.94, 0.11, 0.11, 0.14, [0.58, 0.60, 0.65]);
-    // Active Aero upper rear wing element (pivots around y=0.96, z=-1.92!)
-    activeWing.addBox(0, 0, 0, 1.04, 0.06, 0.32, accent);
-    // Rear rain / ERS harvest LED light
-    brakeLights.addBox(0, 0.3, -1.98, 0.14, 0.14, 0.08, [1.0, 0.15, 0.15]);
+  const addF1SuspensionAndAero = (frontZ, rearZ, frontX, rearX, hasHalo, haloCol, haloAccent, mirrorCol, mirrorAccent) => {
+    const metalCol = [0.62, 0.66, 0.72];
+    for (const s of [-1, 1]) {
+      // Real exposed V-shaped Front Double Wishbones + Diagonal Pushrod + Steering Arm + Brake Duct
+      const fHubX = s * (frontX - 0.14);
+      const fMonoX = s * 0.20;
+      addCockpitStrut(body, [fMonoX, 0.41, frontZ + 0.20], [fHubX, 0.39, frontZ], 0.026, 0.018, carbon);
+      addCockpitStrut(body, [fMonoX, 0.41, frontZ - 0.24], [fHubX, 0.39, frontZ], 0.026, 0.018, carbon);
+      addCockpitStrut(body, [fMonoX, 0.21, frontZ + 0.18], [fHubX, 0.23, frontZ], 0.028, 0.018, carbon);
+      addCockpitStrut(body, [fMonoX, 0.21, frontZ - 0.22], [fHubX, 0.23, frontZ], 0.028, 0.018, carbon);
+      addCockpitStrut(body, [fMonoX * 0.92, 0.44, frontZ - 0.08], [fHubX, 0.25, frontZ], 0.020, 0.018, metalCol);
+      body.addBox(s * (frontX - 0.16), 0.33, frontZ, 0.06, 0.22, 0.22, carbon);
 
-    // Exposed F1 Wheels (18-inch style with colored aero wheel cover ring)
-    const wheelMesh = buildWheelMesh(gl, 0.34, 0.34, carbon, rim, 16, false, "aero_f1");
+      // Real exposed V-shaped Rear Double Wishbones + Pullrod + Driveshaft
+      const rHubX = s * (rearX - 0.16);
+      const rGearX = s * 0.18;
+      addCockpitStrut(body, [rGearX, 0.40, rearZ + 0.24], [rHubX, 0.39, rearZ], 0.026, 0.018, carbon);
+      addCockpitStrut(body, [rGearX, 0.40, rearZ - 0.18], [rHubX, 0.39, rearZ], 0.026, 0.018, carbon);
+      addCockpitStrut(body, [rGearX, 0.21, rearZ + 0.22], [rHubX, 0.23, rearZ], 0.028, 0.018, carbon);
+      addCockpitStrut(body, [rGearX, 0.21, rearZ - 0.16], [rHubX, 0.23, rearZ], 0.028, 0.018, carbon);
+      addCockpitStrut(body, [rGearX, 0.31, rearZ], [rHubX, 0.31, rearZ], 0.024, 0.024, metalCol);
+
+      // Sculpted Aero Wing Mirrors on slim stalks
+      addCockpitStrut(body, [s * 0.34, 0.54, 0.56], [s * 0.52, 0.62, 0.62], 0.018, 0.018, carbon);
+      body.addBox(s * 0.54, 0.63, 0.63, 0.13, 0.055, 0.08, mirrorCol, [2, 2], mirrorAccent);
+    }
+
+    if (hasHalo) {
+      // Smooth curved 3D Titanium HALO ring + central front pillar
+      const pts = [
+        [0.32, 0.60, 0.08],
+        [0.29, 0.74, 0.32],
+        [0.18, 0.82, 0.52],
+        [0.0, 0.84, 0.62],
+        [-0.18, 0.82, 0.52],
+        [-0.29, 0.74, 0.32],
+        [-0.32, 0.60, 0.08],
+      ];
+      for (let i = 0; i < pts.length - 1; i++) {
+        addCockpitStrut(body, pts[i], pts[i + 1], 0.044, 0.036, haloCol, haloAccent);
+      }
+      addCockpitStrut(body, [0, 0.52, 0.70], [0, 0.84, 0.62], 0.036, 0.044, haloCol, haloCol);
+    }
+  };
+
+  if (carDef.bodyStyle === "f1_2026") {
+    // === 2026 F1 PROTOTYPE (Sculpted Open-Wheel, Curved Halo, Exposed Wishbones, Active Aero) ===
+    // Survival cell / tub & 2-stage needle-tapered nose (+Z front)
+    body.addPrism(0, 0.20, 0.56, -0.34, -0.82, 0.34, 0.86, -0.25, -0.72, 0.25, 0.76, primary, accent);
+    body.addPrism(0, 0.19, 0.50, -0.24, 0.86, 0.24, 1.56, -0.15, 0.86, 0.15, 1.56, primary, accent);
+    body.addPrism(0, 0.16, 0.36, -0.16, 1.56, 0.16, 2.12, -0.07, 1.56, 0.07, 2.12, primary, accent);
+    // Venturi Floor / Plank + sculpted floor edge fences
+    body.addPrism(0, 0.10, 0.15, -0.70, -1.45, 0.70, 0.92, -0.66, -1.42, 0.66, 0.88, carbon);
+    body.addBox(-0.69, 0.17, 0.05, 0.04, 0.11, 1.52, accent);
+    body.addBox(0.69, 0.17, 0.05, 0.04, 0.11, 1.52, accent);
+    // Sculpted undercut sidepods + coke-bottle rear taper
+    for (const s of [-1, 1]) {
+      body.addPrism(s * 0.48, 0.18, 0.52, -0.22, -0.50, 0.22, 0.44, -0.16, -0.46, 0.16, 0.36, primary, accent2);
+      body.addPrism(s * 0.36, 0.16, 0.46, -0.20, -1.32, 0.20, -0.50, -0.11, -1.28, 0.11, -0.50, primary, primary);
+      body.addBox(s * 0.48, 0.36, 0.43, 0.28, 0.18, 0.06, [0.04, 0.05, 0.07]);
+    }
+    // Tapered engine cover, shark fin, roll-hoop airbox & FIA T-Cam
+    body.addPrism(0, 0.48, 0.88, -0.23, -1.48, 0.23, -0.14, -0.09, -1.42, 0.09, -0.14, primary, accent);
+    body.addBox(0, 0.74, -0.92, 0.045, 0.34, 1.06, accent);
+    body.addPrism(0, 0.68, 0.90, -0.13, -0.34, 0.13, -0.04, -0.10, -0.30, 0.10, -0.06, primary, carbon);
+    body.addBox(0, 0.80, -0.04, 0.16, 0.14, 0.05, [0.04, 0.05, 0.07]);
+    body.addBox(0, 0.95, -0.14, 0.34, 0.035, 0.07, accent);
+    body.addBox(0, 0.92, -0.14, 0.05, 0.08, 0.12, carbon);
+    // Sculpted Driver Helmet & Visor
+    body.addPrism(0, 0.54, 0.72, -0.12, 0.05, 0.12, 0.30, -0.09, 0.08, 0.09, 0.27, accent2, accent2);
+    body.addBox(0, 0.63, 0.28, 0.18, 0.07, 0.07, [0.05, 0.07, 0.11]);
+    // Multi-element Swept Front Wing + Nose Pylons + Sculpted Endplates
+    body.addBox(0, 0.13, 2.04, 1.78, 0.05, 0.36, carbon);
+    body.addPrism(0, 0.17, 0.23, -0.86, 1.84, 0.86, 2.04, -0.84, 1.86, 0.84, 1.98, accent, accent);
+    body.addBox(-0.10, 0.22, 1.98, 0.03, 0.14, 0.22, carbon);
+    body.addBox(0.10, 0.22, 1.98, 0.03, 0.14, 0.22, carbon);
+    body.addPrism(-0.89, 0.13, 0.37, -0.03, 1.76, 0.03, 2.22, -0.02, 1.84, 0.02, 2.16, accent, accent);
+    body.addPrism(0.89, 0.13, 0.37, -0.03, 1.76, 0.03, 2.22, -0.02, 1.84, 0.02, 2.16, accent, accent);
+    // Exposed 3D Double-Wishbone Suspension + Curved Halo + Aero Mirrors
+    addF1SuspensionAndAero(1.42, -1.32, 0.82, 0.84, true, carbon, accent, primary, accent);
+    // Rear Wing endplates, lower beam, central swan pylon & DRS pod
+    body.addPrism(-0.52, 0.38, 1.04, -0.03, -2.14, 0.03, -1.66, -0.025, -2.10, 0.025, -1.72, carbon, accent);
+    body.addPrism(0.52, 0.38, 1.04, -0.03, -2.14, 0.03, -1.66, -0.025, -2.10, 0.025, -1.72, carbon, accent);
+    body.addBox(0, 0.48, -1.92, 1.02, 0.055, 0.22, carbon);
+    body.addBox(0, 0.72, -1.86, 0.05, 0.42, 0.18, carbon);
+    body.addBox(0, 0.86, -1.86, 0.08, 0.14, 0.24, carbon);
+    // Sculpted Rear Diffuser + Center F1 Exhaust + Rain LED
+    body.addPrism(0, 0.12, 0.26, -0.50, -1.96, 0.50, -1.58, -0.44, -1.94, 0.44, -1.62, carbon);
+    body.addBox(0, 0.36, -1.94, 0.11, 0.11, 0.14, [0.58, 0.60, 0.65]);
+    activeWing.addBox(0, 0, 0, 1.04, 0.055, 0.30, accent);
+    brakeLights.addBox(0, 0.30, -1.98, 0.13, 0.14, 0.08, [1.0, 0.15, 0.15]);
+
+    const wheelMesh = buildWheelMesh(gl, 0.34, 0.34, carbon, rim, 16, false, "aero_f1", [0.14, 0.88, 0.96]);
     return {
       body: body.build(gl),
       brakeLights: brakeLights.build(gl),
@@ -2317,7 +2354,7 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   }
 
   if (carDef.bodyStyle === "f1_classic") {
-    // === CLASSIC & 2000s FORMULA 1 (Open Cockpit NO Halo, Era-Authentic Wings & Livery) ===
+    // === CLASSIC & 2000s FORMULA 1 (Sculpted Open Cockpit, Exposed Wishbones, Era-Authentic Wings) ===
     const era = carDef.f1Era || "mp4_4";
     const is80s90s = era === "mp4_4" || era === "fw14b";
     const isBgp = era === "bgp001";
@@ -2326,83 +2363,78 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     const isMp4 = era === "mp4_4";
     const isFw14 = era === "fw14b";
 
-    // Low monocoque survival cell & tapered nose (higher stepped 2013 nose on RB9!)
+    // Low monocoque survival cell & 2-stage needle-tapered nose
     const noseTopCol = isMp4 ? accent : isFw14 ? accent : isRb9 ? accent : primary;
+    const noseSideCol = isFw14 ? accent : isMp4 ? accent : primary;
     body.addPrism(0, 0.18, isRb9 ? 0.54 : 0.50, -0.34, -0.82, 0.34, 0.86, -0.24, -0.74, 0.24, 0.78, primary, noseTopCol);
-    body.addPrism(0, 0.15, is80s90s ? 0.36 : isRb9 ? 0.48 : 0.42, -0.24, 0.86, 0.24, 2.02, -0.11, 0.86, 0.11, 2.02, isFw14 ? accent : isMp4 ? accent : primary, isBgp ? accent : noseTopCol);
+    body.addPrism(0, 0.17, is80s90s ? 0.42 : isRb9 ? 0.50 : 0.45, -0.23, 0.86, 0.23, 1.54, -0.15, 0.86, 0.15, 1.54, noseSideCol, isBgp ? accent : noseTopCol);
+    body.addPrism(0, 0.15, is80s90s ? 0.32 : isRb9 ? 0.42 : 0.35, -0.15, 1.54, 0.15, 2.08, -0.07, 1.54, 0.07, 2.08, noseSideCol, isBgp ? accent : noseTopCol);
     // Flat floor / diffuser plank
-    body.addBox(0, 0.10, -0.10, 1.42, 0.05, 2.48, carbon);
-    // Sculpted sidepods (low & wide on MP4/4, undercut on F2007 / BGP 001)
-    const podCol = isMp4 ? primary : isFw14 ? primary : primary;
-    const podTopCol = isMp4 ? accent : isFw14 ? accent : isBgp ? accent : accent;
-    body.addPrism(-0.50, 0.13, is80s90s ? 0.44 : 0.50, -0.23, -0.88, 0.23, 0.40, -0.16, -0.80, 0.16, 0.34, podCol, podTopCol);
-    body.addPrism(0.50, 0.13, is80s90s ? 0.44 : 0.50, -0.23, -0.88, 0.23, 0.40, -0.16, -0.80, 0.16, 0.34, podCol, podTopCol);
-    // Sidepod radiator intakes
-    body.addBox(-0.50, 0.30, 0.39, 0.32, 0.18, 0.05, [0.05, 0.05, 0.06]);
-    body.addBox(0.50, 0.30, 0.39, 0.32, 0.18, 0.05, [0.05, 0.05, 0.06]);
-    // Engine cover & classic roll hoop / overhead airbox (low on MP4/4, tall on FW14B / F2007 / BGP001)
+    body.addPrism(0, 0.09, 0.14, -0.72, -1.42, 0.72, 0.84, -0.68, -1.40, 0.68, 0.80, carbon);
+    // Sculpted undercut sidepods + coke-bottle taper
+    const podTopCol = isMp4 || isFw14 || isBgp ? accent : accent;
+    for (const s of [-1, 1]) {
+      body.addPrism(s * 0.50, 0.14, is80s90s ? 0.44 : 0.50, -0.23, -0.52, 0.23, 0.42, -0.16, -0.48, 0.16, 0.34, primary, podTopCol);
+      body.addPrism(s * 0.36, 0.14, is80s90s ? 0.40 : 0.45, -0.20, -1.28, 0.20, -0.52, -0.11, -1.24, 0.11, -0.52, primary, primary);
+      body.addBox(s * 0.50, 0.31, 0.41, 0.30, 0.18, 0.05, [0.04, 0.05, 0.07]);
+    }
+    // Engine cover & classic roll hoop / overhead airbox
     const coverH = isMp4 ? 0.68 : 0.86;
     const coverCol = isMp4 ? accent : primary;
-    body.addPrism(0, 0.42, coverH, -0.22, -1.46, 0.22, -0.14, -0.09, -1.42, 0.09, -0.14, coverCol, isFw14 ? accent : accent);
+    body.addPrism(0, 0.42, coverH, -0.22, -1.46, 0.22, -0.14, -0.08, -1.42, 0.08, -0.14, coverCol, accent);
     if (!isMp4) {
-      // Overhead intake scoop + T-Cam
-      body.addBox(0, coverH - 0.06, -0.16, 0.22, 0.20, 0.30, carbon);
-      body.addBox(0, coverH + 0.07, -0.16, 0.28, 0.04, 0.07, accent2);
+      body.addPrism(0, coverH - 0.14, coverH + 0.02, -0.12, -0.32, 0.12, -0.04, -0.09, -0.28, 0.09, -0.06, primary, carbon);
+      body.addBox(0, coverH - 0.05, -0.04, 0.15, 0.13, 0.05, [0.04, 0.05, 0.07]);
+      body.addBox(0, coverH + 0.07, -0.15, 0.28, 0.035, 0.065, accent2);
     } else {
-      // MP4/4 classic exposed rollbar + white/red livery chevron
-      body.addBox(0, 0.70, -0.14, 0.18, 0.16, 0.12, carbon);
+      body.addPrism(0, 0.58, 0.74, -0.11, -0.22, 0.11, -0.06, -0.07, -0.20, 0.07, -0.08, carbon);
     }
     if (isF2007) {
-      // Iconic F2007 sidepod winglets & white rear-engine accents
       body.addBox(-0.56, 0.54, -0.25, 0.12, 0.18, 0.32, primary);
       body.addBox(0.56, 0.54, -0.25, 0.12, 0.18, 0.32, primary);
       body.addBox(0, 0.56, -0.82, 0.36, 0.18, 0.56, accent);
     } else if (isBgp) {
-      // Brawn BGP 001 iconic black/fluorescent-yellow side stripes
       body.addBox(-0.70, 0.18, -0.18, 0.04, 0.10, 1.38, accent2);
       body.addBox(0.70, 0.18, -0.18, 0.04, 0.10, 1.38, accent2);
       body.addBox(-0.68, 0.28, -0.18, 0.04, 0.06, 1.32, accent);
       body.addBox(0.68, 0.28, -0.18, 0.04, 0.06, 1.32, accent);
     } else if (isFw14) {
-      // Williams FW14B red stripe & white engine trim
       body.addBox(0, 0.50, -0.95, 0.36, 0.08, 0.72, [0.95, 0.96, 0.98]);
       body.addBox(-0.68, 0.28, -0.20, 0.04, 0.08, 1.25, accent2);
       body.addBox(0.68, 0.28, -0.20, 0.04, 0.08, 1.25, accent2);
     } else if (isRb9) {
-      // Red Bull RB9 yellow airbox nose bull crest, crimson sidepod bull stripe & Coanda exhaust ramps!
       body.addBox(0, 0.82, -0.34, 0.24, 0.20, 0.42, accent);
-      body.addBox(0, 0.64, -0.90, 0.05, 0.30, 0.92, accent2);
+      body.addBox(0, 0.64, -0.90, 0.045, 0.30, 0.92, accent2);
       body.addBox(-0.56, 0.32, -0.35, 0.06, 0.16, 0.96, accent2);
       body.addBox(0.56, 0.32, -0.35, 0.06, 0.16, 0.96, accent2);
     }
     // Open-cockpit Driver Helmet (NO Halo!)
-    body.addBox(0, 0.58, 0.18, 0.24, 0.22, 0.26, accent2);
-    body.addBox(0, 0.60, 0.28, 0.20, 0.08, 0.08, [0.05, 0.07, 0.10]);
-    // Era-accurate Front Wing (wide low 2009 wing on BGP001, compact classic wing on MP4/4 & FW14B)
+    body.addPrism(0, 0.50, 0.68, -0.12, 0.05, 0.12, 0.29, -0.09, 0.08, 0.09, 0.26, accent2, accent2);
+    body.addBox(0, 0.59, 0.27, 0.18, 0.07, 0.07, [0.05, 0.07, 0.11]);
+    // Era-accurate Multi-Element Front Wing + Endplates
     const fwW = isBgp || isRb9 ? 1.88 : isF2007 ? 1.66 : 1.56;
     const fwCol = isBgp ? accent : isRb9 ? primary : isMp4 ? accent : isFw14 ? accent : primary;
-    body.addBox(0, 0.12, 2.00, fwW, 0.06, 0.38, carbon);
-    body.addBox(0, 0.18, 1.94, fwW * 0.94, 0.05, 0.22, fwCol);
-    body.addBox(-fwW * 0.49, 0.22, 1.96, 0.05, 0.22, 0.44, isBgp || isRb9 ? accent2 : fwCol);
-    body.addBox(fwW * 0.49, 0.22, 1.96, 0.05, 0.22, 0.44, isBgp || isRb9 ? accent2 : fwCol);
-    // Suspension wishbones
-    body.addBox(0, 0.26, 1.40, 1.56, 0.04, 0.12, carbon);
-    body.addBox(0, 0.26, -1.30, 1.56, 0.04, 0.14, carbon);
-    // Era-accurate Rear Wing (tall narrow 2009–2013 wing on BGP001/RB9, wide low classic wing on MP4/4 & FW14B)
+    body.addBox(0, 0.12, 2.02, fwW, 0.05, 0.34, carbon);
+    body.addPrism(0, 0.16, 0.22, -fwW * 0.47, 1.84, fwW * 0.47, 2.00, -fwW * 0.46, 1.86, fwW * 0.46, 1.96, fwCol, fwCol);
+    body.addPrism(-fwW * 0.49, 0.12, 0.34, -0.025, 1.76, 0.025, 2.18, -0.02, 1.82, 0.02, 2.12, isBgp || isRb9 ? accent2 : fwCol);
+    body.addPrism(fwW * 0.49, 0.12, 0.34, -0.025, 1.76, 0.025, 2.18, -0.02, 1.82, 0.02, 2.12, isBgp || isRb9 ? accent2 : fwCol);
+    // Exposed 3D Double-Wishbone Suspension + Aero Mirrors (NO Halo!)
+    addF1SuspensionAndAero(1.40, -1.30, 0.82, 0.85, false, carbon, accent, primary, accent);
+    // Era-accurate Rear Wing
     const rwW = isBgp || isRb9 ? 0.86 : is80s90s ? 1.12 : 1.02;
     const rwY = isBgp || isRb9 ? 0.96 : is80s90s ? 0.82 : 0.88;
     const rwEndCol = isBgp ? accent2 : isRb9 ? primary : isMp4 ? primary : isF2007 ? accent : primary;
-    body.addBox(-rwW * 0.5, rwY - 0.18, -1.86, 0.05, 0.62, 0.46, rwEndCol);
-    body.addBox(rwW * 0.5, rwY - 0.18, -1.86, 0.05, 0.62, 0.46, rwEndCol);
-    body.addBox(0, rwY, -1.88, rwW, 0.07, 0.34, isBgp ? accent : isMp4 ? accent : isFw14 ? accent : primary);
-    body.addBox(0, rwY - 0.26, -1.88, rwW * 0.96, 0.06, 0.22, carbon);
+    body.addPrism(-rwW * 0.5, rwY - 0.46, rwY + 0.08, -0.025, -2.08, 0.025, -1.64, -0.02, -2.04, 0.02, -1.68, rwEndCol);
+    body.addPrism(rwW * 0.5, rwY - 0.46, rwY + 0.08, -0.025, -2.08, 0.025, -1.64, -0.02, -2.04, 0.02, -1.68, rwEndCol);
+    body.addBox(0, rwY, -1.88, rwW, 0.06, 0.32, isBgp ? accent : isMp4 ? accent : isFw14 ? accent : primary);
+    body.addBox(0, rwY - 0.26, -1.88, rwW * 0.96, 0.055, 0.20, carbon);
     // Rear diffuser + center exhaust + rain light
-    body.addBox(0, 0.15, -1.76, 0.94, 0.12, 0.38, carbon);
+    body.addPrism(0, 0.11, 0.25, -0.48, -1.94, 0.48, -1.56, -0.42, -1.92, 0.42, -1.60, carbon);
     body.addBox(0, 0.34, -1.92, 0.11, 0.11, 0.14, [0.58, 0.60, 0.65]);
-    brakeLights.addBox(0, 0.28, -1.96, 0.14, 0.14, 0.08, [1.0, 0.15, 0.15]);
+    brakeLights.addBox(0, 0.28, -1.96, 0.13, 0.14, 0.08, [1.0, 0.15, 0.15]);
 
     const wStyle = carDef.wheelStyle || "classic5";
-    const wheelMesh = buildWheelMesh(gl, 0.335, is80s90s ? 0.36 : 0.34, [0.10, 0.10, 0.12], rim, 14, is80s90s, wStyle);
+    const wheelMesh = buildWheelMesh(gl, 0.335, is80s90s ? 0.36 : 0.34, [0.10, 0.10, 0.12], rim, 14, is80s90s, wStyle, [0.90, 0.16, 0.18]);
     return {
       body: body.build(gl),
       brakeLights: brakeLights.build(gl),
@@ -2418,48 +2450,47 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   }
 
   if (carDef.bodyStyle === "f1_halo_2020") {
-    // === 2020 MERCEDES-AMG F1 W11 (Wide 2.0m High-Downforce Halo Chassis, Petronas Ribbons & Wide Swept Wings) ===
-    body.addPrism(0, 0.20, 0.54, -0.35, -0.90, 0.35, 0.92, -0.25, -0.80, 0.25, 0.80, primary, primary);
-    body.addPrism(0, 0.15, 0.42, -0.22, 0.92, 0.22, 2.15, -0.10, 0.92, 0.10, 2.15, primary, accent);
+    // === 2020 MERCEDES-AMG F1 W11 (Wide 2.0m High-Downforce Curved Halo Chassis & Exposed Wishbones) ===
+    body.addPrism(0, 0.19, 0.54, -0.35, -0.90, 0.35, 0.92, -0.25, -0.80, 0.25, 0.80, primary, primary);
+    body.addPrism(0, 0.18, 0.48, -0.22, 0.92, 0.22, 1.62, -0.14, 0.92, 0.14, 1.62, primary, accent);
+    body.addPrism(0, 0.15, 0.34, -0.14, 1.62, 0.14, 2.18, -0.07, 1.62, 0.07, 2.18, primary, accent);
     // Wide high-rake 2020 carbon floor & bargeboard aero slats
-    body.addBox(0, 0.11, -0.08, 1.54, 0.05, 2.75, carbon);
-    body.addBox(-0.66, 0.24, 0.62, 0.14, 0.24, 0.46, carbon);
-    body.addBox(0.66, 0.24, 0.62, 0.14, 0.24, 0.46, carbon);
-    // Tightly packaged undercut sidepods + flowing Petronas Teal side stripes
-    body.addPrism(-0.50, 0.15, 0.50, -0.24, -0.96, 0.24, 0.44, -0.16, -0.88, 0.16, 0.36, primary, primary);
-    body.addPrism(0.50, 0.15, 0.50, -0.24, -0.96, 0.24, 0.44, -0.16, -0.88, 0.16, 0.36, primary, primary);
-    body.addBox(-0.74, 0.28, -0.20, 0.04, 0.08, 1.62, accent);
-    body.addBox(0.74, 0.28, -0.20, 0.04, 0.08, 1.62, accent);
-    // Engine cover, silver star lattice accent & FIA shark fin
+    body.addPrism(0, 0.10, 0.14, -0.77, -1.52, 0.77, 0.96, -0.73, -1.48, 0.73, 0.92, carbon);
+    body.addBox(-0.66, 0.24, 0.62, 0.12, 0.24, 0.46, carbon);
+    body.addBox(0.66, 0.24, 0.62, 0.12, 0.24, 0.46, carbon);
+    // Tightly packaged undercut sidepods + coke-bottle taper + Petronas Teal ribbons
+    for (const s of [-1, 1]) {
+      body.addPrism(s * 0.50, 0.16, 0.50, -0.24, -0.56, 0.24, 0.44, -0.16, -0.52, 0.16, 0.36, primary, primary);
+      body.addPrism(s * 0.36, 0.15, 0.45, -0.20, -1.40, 0.20, -0.56, -0.11, -1.36, 0.11, -0.56, primary, primary);
+      body.addBox(s * 0.50, 0.34, 0.43, 0.28, 0.16, 0.05, [0.04, 0.05, 0.07]);
+      body.addBox(s * 0.74, 0.27, -0.20, 0.04, 0.07, 1.62, accent);
+    }
+    // Engine cover, shark fin, airbox & T-Cam
     body.addPrism(0, 0.46, 0.88, -0.24, -1.56, 0.24, -0.16, -0.09, -1.50, 0.09, -0.16, primary, accent2);
-    body.addBox(0, 0.74, -0.98, 0.05, 0.34, 1.12, primary);
-    body.addBox(0, 0.78, -0.18, 0.24, 0.22, 0.34, carbon);
-    body.addBox(0, 0.94, -0.16, 0.34, 0.04, 0.08, accent);
-    // Driver Helmet + Titanium HALO with Petronas Teal aero fairing!
-    body.addBox(0, 0.60, 0.18, 0.24, 0.22, 0.26, [0.46, 0.14, 0.62]);
-    body.addBox(0, 0.62, 0.28, 0.20, 0.08, 0.08, [0.05, 0.07, 0.10]);
-    body.addBox(0, 0.75, 0.38, 0.05, 0.05, 0.50, primary);
-    body.addBox(-0.22, 0.67, 0.22, 0.05, 0.05, 0.56, accent);
-    body.addBox(0.22, 0.67, 0.22, 0.05, 0.05, 0.56, accent);
-    body.addBox(0, 0.74, 0.14, 0.48, 0.05, 0.06, primary);
-    // Wide 2.0m 2020 Multi-Element Front Wing
-    body.addBox(0, 0.12, 2.10, 1.98, 0.06, 0.44, carbon);
-    body.addBox(0, 0.18, 2.02, 1.92, 0.05, 0.24, accent);
-    body.addBox(-0.98, 0.23, 2.06, 0.05, 0.24, 0.48, primary);
-    body.addBox(0.98, 0.23, 2.06, 0.05, 0.24, 0.48, primary);
-    // Suspension wishbones
-    body.addBox(0, 0.28, 1.48, 1.66, 0.04, 0.13, carbon);
-    body.addBox(0, 0.28, -1.38, 1.68, 0.04, 0.15, carbon);
-    // Wide Low-Slung 2020 High-Downforce Rear Wing
-    body.addBox(-0.56, 0.68, -1.96, 0.05, 0.66, 0.48, primary);
-    body.addBox(0.56, 0.68, -1.96, 0.05, 0.66, 0.48, primary);
-    body.addBox(0, 0.90, -1.98, 1.12, 0.07, 0.34, accent);
-    body.addBox(0, 0.62, -1.98, 1.08, 0.06, 0.22, carbon);
-    body.addBox(0, 0.15, -1.84, 1.04, 0.13, 0.40, carbon);
+    body.addBox(0, 0.74, -0.98, 0.045, 0.34, 1.12, primary);
+    body.addPrism(0, 0.68, 0.90, -0.13, -0.34, 0.13, -0.04, -0.10, -0.30, 0.10, -0.06, primary, carbon);
+    body.addBox(0, 0.80, -0.04, 0.16, 0.14, 0.05, [0.04, 0.05, 0.07]);
+    body.addBox(0, 0.95, -0.16, 0.34, 0.035, 0.07, accent);
+    // Sculpted Driver Helmet + Visor
+    body.addPrism(0, 0.52, 0.70, -0.12, 0.05, 0.12, 0.30, -0.09, 0.08, 0.09, 0.27, [0.46, 0.14, 0.62]);
+    body.addBox(0, 0.61, 0.28, 0.18, 0.07, 0.07, [0.05, 0.07, 0.11]);
+    // Wide 2.0m 2020 Multi-Element Front Wing + Endplates
+    body.addBox(0, 0.12, 2.10, 1.98, 0.05, 0.38, carbon);
+    body.addPrism(0, 0.16, 0.22, -0.96, 1.90, 0.96, 2.08, -0.94, 1.92, 0.94, 2.02, accent, accent);
+    body.addPrism(-0.98, 0.12, 0.36, -0.025, 1.82, 0.025, 2.28, -0.02, 1.88, 0.02, 2.22, primary, accent);
+    body.addPrism(0.98, 0.12, 0.36, -0.025, 1.82, 0.025, 2.28, -0.02, 1.88, 0.02, 2.22, primary, accent);
+    // Exposed 3D Double-Wishbone Suspension + Curved Halo + Aero Mirrors
+    addF1SuspensionAndAero(1.48, -1.38, 0.86, 0.88, true, primary, accent, primary, accent);
+    // Wide Low-Slung 2020 High-Downforce Rear Wing + Diffuser
+    body.addPrism(-0.56, 0.36, 0.98, -0.025, -2.18, 0.025, -1.72, -0.02, -2.14, 0.02, -1.76, primary, accent);
+    body.addPrism(0.56, 0.36, 0.98, -0.025, -2.18, 0.025, -1.72, -0.02, -2.14, 0.02, -1.76, primary, accent);
+    body.addBox(0, 0.90, -1.98, 1.12, 0.06, 0.32, accent);
+    body.addBox(0, 0.62, -1.98, 1.08, 0.055, 0.22, carbon);
+    body.addPrism(0, 0.11, 0.26, -0.54, -2.02, 0.54, -1.62, -0.46, -2.00, 0.46, -1.66, carbon);
     body.addBox(0, 0.35, -2.00, 0.12, 0.12, 0.15, [0.58, 0.60, 0.65]);
-    brakeLights.addBox(0, 0.28, -2.04, 0.14, 0.14, 0.08, [1.0, 0.15, 0.15]);
+    brakeLights.addBox(0, 0.28, -2.04, 0.13, 0.14, 0.08, [1.0, 0.15, 0.15]);
 
-    const wheelMesh = buildWheelMesh(gl, 0.34, 0.38, [0.10, 0.10, 0.12], rim, 16, false, "aero_f1");
+    const wheelMesh = buildWheelMesh(gl, 0.34, 0.38, [0.10, 0.10, 0.12], rim, 16, false, "aero_f1", accent);
     return {
       body: body.build(gl),
       brakeLights: brakeLights.build(gl),
@@ -2611,53 +2642,76 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     rearTrackMult = 0.92;
   }
 
-  // Lower chassis skirt + splitter (continuous solid floor)
-  body.addBox(0, 0.22, 0, bodyWidth * 0.96, 0.14, bodyLen * 0.98, carbon);
+  // Lower chassis floor & sculpted diffuser tray
+  body.addPrism(0, 0.19, 0.25, -hw * 0.90, -hz + 0.08, hw * 0.90, hz - 0.08, -hw * 0.94, -hz + 0.05, hw * 0.94, hz - 0.05, carbon);
 
-  // Full continuous main body shell (slightly tapered front hood)
+  // === SCULPTED MULTI-SECTION BEVELED & TAPERED BODY SHELL (Zero Boxy Slabs!) ===
+  const beltY = 0.26 + bodyHeight * 0.44;
+  const topY = 0.26 + bodyHeight;
+  const noseMidZ = 0.55 + (hz - 0.55) * 0.60;
+  const noseMidY = 0.26 + noseHeight * 0.96;
+  const noseTipY = 0.26 + noseHeight * 0.68;
+
+  // 1. Lower rocker undercut (tapers inward at bottom like real sculpted side sills & bumper aprons)
   body.addPrism(
-    0,
-    0.26,
-    0.26 + bodyHeight,
-    -hw,
-    -hz,
-    hw,
-    0.55,
-    -hw * 0.94,
-    -hz + 0.08,
-    hw * 0.94,
-    0.55,
+    0, 0.23, beltY,
+    -hw * 0.92, -hz + 0.10, hw * 0.92, 0.58,
+    -hw * 1.00, -hz + 0.02, hw * 1.00, 0.58,
     primary
   );
-  // Sloped front hood
+  // 2. Upper shoulder / tumblehome body (curves inward cleanly toward cabin & narrows slightly at tail)
   body.addPrism(
-    0,
-    0.26,
-    0.26 + noseHeight,
-    -hw * 0.96,
-    0.55,
-    hw * 0.96,
-    hz,
-    -hw * 0.88,
-    0.55,
-    hw * 0.88,
-    hz - 0.12,
+    0, beltY, topY,
+    -hw * 1.00, -hz + 0.02, hw * 1.00, 0.58,
+    -hw * 0.89, -hz + 0.12, hw * 0.89, 0.55,
+    primary
+  );
+  // 3. 2-stage aerodynamic sloped hood & beveled nose (eliminates vertical brick front!)
+  body.addPrism(
+    0, 0.23, noseMidY,
+    -hw * 0.93, 0.55, hw * 0.93, noseMidZ,
+    -hw * 0.90, 0.55, hw * 0.90, noseMidZ,
+    primary
+  );
+  body.addPrism(
+    0, 0.22, noseTipY,
+    -hw * 0.92, noseMidZ, hw * 0.92, hz,
+    -hw * 0.82, noseMidZ, hw * 0.82, hz - 0.08,
+    primary
+  );
+  // Smooth upper hood wedge bridging cowl to nose tip
+  body.addPrism(
+    0, noseTipY - 0.04, noseMidY,
+    -hw * 0.88, 0.55, hw * 0.88, hz - 0.14,
+    -hw * 0.84, 0.55, hw * 0.84, noseMidZ + 0.08,
     primary
   );
 
-  // Subtle thin fender arch lips right above the 4 wheels for crisp flush detail
+  // 4. Sculpted Flared Wheel Arches / Muscular Haunches (flush with wheel width, zero clipping)
   const frontX = hw * frontTrackMult;
   const rearX = hw * rearTrackMult;
-  const lipY = wheelRadius * 2 + 0.015;
-  const lipColor = carDef.bodyStyle === "lemans_gt1" || carDef.bodyStyle === "hyper_lm" ? carbon : primary;
-  if (carDef.bodyStyle !== "lemans_gt1") {
-    body.addBox(-(frontX + wheelWidth * 0.2), lipY, zF, 0.07, 0.045, 0.60, lipColor);
-    body.addBox(frontX + wheelWidth * 0.2, lipY, zF, 0.07, 0.045, 0.60, lipColor);
+  const archTopY = Math.min(topY + 0.025, wheelRadius * 2 + 0.055);
+  const archColor = carDef.bodyStyle === "lemans_gt1" || carDef.bodyStyle === "hyper_lm" ? primary : primary;
+  for (const s of [-1, 1]) {
+    // Front muscular fender flare
+    if (carDef.bodyStyle !== "lemans_gt1") {
+      body.addPrism(
+        s * (frontX + wheelWidth * 0.02), beltY * 0.96, archTopY,
+        -0.14, zF - 0.42, 0.14, zF + 0.40,
+        -0.08, zF - 0.28, 0.08, zF + 0.28,
+        archColor
+      );
+    }
+    // Rear muscular haunch flare (wider on GT / supercars / 911 / Supra / RX-7!)
+    body.addPrism(
+      s * (rearX + wheelWidth * 0.03), beltY * 0.95, archTopY + 0.02,
+      -0.16, zR - 0.44, 0.16, zR + 0.46,
+      -0.09, zR - 0.30, 0.09, zR + 0.32,
+      archColor
+    );
   }
-  body.addBox(-(rearX + wheelWidth * 0.2), lipY, zR, 0.07, 0.045, 0.62, lipColor);
-  body.addBox(rearX + wheelWidth * 0.2, lipY, zR, 0.07, 0.045, 0.62, lipColor);
 
-  // Cabin / Greenhouse (Open-top Roadster for MX-5 NA, steep hatch for EK9/Delta, fastback for AE86)
+  // Cabin / Greenhouse (Streamlined multi-facet windshield, fastback rear glass, pillars & roof crown)
   const roofY0 = 0.26 + bodyHeight - 0.04;
   const roofY1 = roofY0 + cabinHeight;
   const roofCol = carDef.blackRoof ? carbon : primary;
@@ -2665,19 +2719,25 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   const isRoadster = carDef.bodyStyle === "roadster_na" || carDef.bodyStyle === "roadster_modern";
   const isOpenTarga = !!carDef.openTarga;
   const isHotHatch = carDef.bodyStyle === "hot_hatch";
+  const isFastback240 = carDef.bodyStyle === "classic_fastback";
 
   if (isRoadster || isOpenTarga) {
-    // Open-top Roadster / Targa (MX-5 NA8C, Honda S2000 AP1, Porsche Carrera GT): sloped windshield frame, dark cockpit & bucket seats!
+    // Open-top Roadster / Targa (MX-5 NA8C, Honda S2000 AP1, Porsche Carrera GT)
     const wZ1 = isOpenTarga ? 0.80 : 0.42;
     const wZ0 = isOpenTarga ? 0.32 : 0.16;
-    body.addPrism(0, roofY0, roofY1, -hw * 0.80, wZ0, hw * 0.80, wZ1, -hw * 0.72, wZ0 - 0.14, hw * 0.72, wZ1 - 0.24, darkGlass, carbon);
+    body.addPrism(0, roofY0, roofY1, -hw * 0.78, wZ0, hw * 0.78, wZ1, -hw * 0.68, wZ0 - 0.14, hw * 0.68, wZ1 - 0.26, darkGlass, carbon);
+    // Angled A-pillar windshield frame rails
+    for (const s of [-1, 1]) {
+      addCockpitStrut(body, [s * hw * 0.76, roofY0, wZ1 - 0.04], [s * hw * 0.68, roofY1, wZ1 - 0.26], 0.045, 0.045, primary);
+    }
     body.addBox(0, roofY0 + 0.02, isOpenTarga ? -0.10 : -0.45, bodyWidth * 0.72, 0.06, 0.96, [0.10, 0.11, 0.14]);
     body.addBox(-0.32, roofY0 + 0.16, isOpenTarga ? -0.28 : -0.62, 0.34, 0.28, 0.22, carbon);
     body.addBox(0.32, roofY0 + 0.16, isOpenTarga ? -0.28 : -0.62, 0.34, 0.28, 0.22, carbon);
     if (isOpenTarga) {
-      // Porsche Carrera GT twin sculpted speedster roll hoops & silver mesh V10 engine deck!
-      body.addPrism(-0.34, roofY0, roofY0 + 0.30, -0.20, -1.15, 0.20, -0.32, -0.14, -1.05, 0.14, -0.34, primary, [0.74, 0.77, 0.82]);
-      body.addPrism(0.34, roofY0, roofY0 + 0.30, -0.20, -1.15, 0.20, -0.32, -0.14, -1.05, 0.14, -0.34, primary, [0.74, 0.77, 0.82]);
+      // Porsche Carrera GT twin sculpted speedster humps & silver mesh V10 engine deck!
+      body.addPrism(-0.34, roofY0, roofY0 + 0.30, -0.20, -1.20, 0.20, -0.30, -0.13, -1.06, 0.13, -0.34, primary, [0.74, 0.77, 0.82]);
+      body.addPrism(0.34, roofY0, roofY0 + 0.30, -0.20, -1.20, 0.20, -0.30, -0.13, -1.06, 0.13, -0.34, primary, [0.74, 0.77, 0.82]);
+      body.addBox(0, roofY0 + 0.06, -0.82, 0.34, 0.04, 0.78, [0.68, 0.72, 0.78]);
     } else {
       // Twin roll hoops behind S2000 / chrome rollbar on MX-5
       body.addBox(0, roofY0 + 0.30, -0.82, 0.96, 0.05, 0.06, [0.80, 0.82, 0.86]);
@@ -2685,28 +2745,38 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
       body.addBox(0.46, roofY0 + 0.16, -0.82, 0.05, 0.28, 0.06, [0.80, 0.82, 0.86]);
     }
     if (carDef.bodyStyle === "roadster_na") {
-      // Classic Raised Pop-Up Headlights ONLY on MX-5 NA8C (S2000 AP1 uses sleek flush xenon headlamps!)
-      body.addBox(-hw * 0.62, 0.26 + noseHeight + 0.05, hz - 0.34, 0.28, 0.12, 0.24, primary);
-      body.addBox(hw * 0.62, 0.26 + noseHeight + 0.05, hz - 0.34, 0.28, 0.12, 0.24, primary);
-      body.addBox(-hw * 0.62, 0.26 + noseHeight + 0.05, hz - 0.21, 0.22, 0.09, 0.04, headlight);
-      body.addBox(hw * 0.62, 0.26 + noseHeight + 0.05, hz - 0.21, 0.22, 0.09, 0.04, headlight);
+      // Classic Raised Pop-Up Headlights ONLY on MX-5 NA8C
+      body.addBox(-hw * 0.62, 0.26 + noseHeight + 0.04, hz - 0.36, 0.28, 0.12, 0.24, primary);
+      body.addBox(hw * 0.62, 0.26 + noseHeight + 0.04, hz - 0.36, 0.28, 0.12, 0.24, primary);
+      body.addBox(-hw * 0.62, 0.26 + noseHeight + 0.04, hz - 0.23, 0.22, 0.09, 0.04, headlight);
+      body.addBox(hw * 0.62, 0.26 + noseHeight + 0.04, hz - 0.23, 0.22, 0.09, 0.04, headlight);
     }
   } else {
+    const cabBotW = hw * (isAE86 || isHotHatch ? 0.84 : 0.80);
+    const cabTopW = hw * (isAE86 || isHotHatch ? 0.72 : 0.62);
+    const topZ0 = isAE86 ? -0.92 : isHotHatch ? cabinZ0 + 0.18 : isFastback240 ? cabinZ0 + 0.56 : cabinZ0 + 0.38;
+    const topZ1 = cabinZ1 - (isAE86 || isHotHatch ? 0.30 : 0.44);
     body.addPrism(
-      0,
-      roofY0,
-      roofY1,
-      -hw * (isAE86 || isHotHatch ? 0.85 : 0.82),
-      cabinZ0,
-      hw * (isAE86 || isHotHatch ? 0.85 : 0.82),
-      cabinZ1,
-      -hw * (isAE86 || isHotHatch ? 0.74 : 0.66),
-      isAE86 ? -0.92 : isHotHatch ? cabinZ0 + 0.16 : cabinZ0 + 0.35,
-      hw * (isAE86 || isHotHatch ? 0.74 : 0.66),
-      cabinZ1 - (isAE86 || isHotHatch ? 0.30 : 0.42),
-      darkGlass,
-      roofCol
+      0, roofY0, roofY1,
+      -cabBotW, cabinZ0, cabBotW, cabinZ1,
+      -cabTopW, topZ0, cabTopW, topZ1,
+      darkGlass, roofCol
     );
+    // Crisp sculpted roof crown & body-colored A/C pillars (breaks up boxy trapezoid look!)
+    body.addPrism(
+      0, roofY1 - 0.02, roofY1 + 0.035,
+      -cabTopW, topZ0, cabTopW, topZ1,
+      -cabTopW * 0.90, topZ0 + 0.06, cabTopW * 0.90, topZ1 - 0.06,
+      roofCol, roofCol
+    );
+    for (const s of [-1, 1]) {
+      addCockpitStrut(body, [s * cabBotW * 0.98, roofY0 + 0.02, cabinZ1 - 0.04], [s * cabTopW * 0.98, roofY1, topZ1], 0.042, 0.042, primary);
+      addCockpitStrut(body, [s * cabBotW * 0.98, roofY0 + 0.02, cabinZ0 + 0.06], [s * cabTopW * 0.98, roofY1, topZ0], 0.055, 0.048, primary);
+    }
+    if (isFastback240) {
+      // Fairlady 240Z iconic long sloped fastback rear hatch blending smoothly into tail!
+      body.addPrism(0, roofY0, roofY1 - 0.04, -hw * 0.72, -hz + 0.12, hw * 0.72, cabinZ0 + 0.18, -hw * 0.56, -hz + 0.38, hw * 0.56, topZ0, primary, darkGlass);
+    }
   }
 
   // Toyota AE86 Panda Two-Tone Bumpers, Beltline Cladding, Pop-Up Headlights & Rear Lip Spoiler
@@ -2738,10 +2808,17 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(0.36, roofY1 + 0.04, -0.25, 0.04, 0.08, 0.9, carbon);
   }
 
-  // Side mirrors (stalk + housing)
-  const mirrorCol = carDef.id === "r35_nismo" || carDef.id === "toyota_gt_one" ? carbon : primary;
-  body.addBox(-hw - 0.08, roofY0 + 0.08, 0.45, 0.16, 0.1, 0.16, mirrorCol);
-  body.addBox(hw + 0.08, roofY0 + 0.08, 0.45, 0.16, 0.1, 0.16, mirrorCol);
+  // Sculpted Side Mirrors on angled stalks + subtle door handle / side intake accents
+  const mirrorCol = carDef.id === "r35_nismo" || carDef.id === "toyota_gt_one" || carDef.id === "mclaren_p1" ? carbon : primary;
+  for (const s of [-1, 1]) {
+    addCockpitStrut(body, [s * hw * 0.86, roofY0 + 0.02, 0.48], [s * (hw + 0.10), roofY0 + 0.10, 0.44], 0.026, 0.024, carbon);
+    body.addBox(s * (hw + 0.12), roofY0 + 0.11, 0.44, 0.15, 0.085, 0.12, mirrorCol);
+    body.addBox(s * (hw + 0.12), roofY0 + 0.11, 0.378, 0.12, 0.065, 0.01, [0.58, 0.72, 0.86]);
+    // Recessed mid-engine side air intake duct on MR supercars
+    if (carDef.drivetrain === "MR") {
+      body.addBox(s * (hw * 0.99), beltY + 0.06, -0.32, 0.04, 0.18, 0.46, [0.06, 0.07, 0.09]);
+    }
+  }
 
   // Front Splitter / Chin Lip, Intercooler Grille, Side Skirts & Rear Carbon Diffuser
   body.addBox(0, 0.32, hz - 0.01, bodyWidth * 0.58, 0.18, 0.06, [0.06, 0.07, 0.09]);
@@ -2987,59 +3064,58 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(hw + 0.01, 0.52, -0.02, 0.04, 0.18, 1.82, sc);
   }
 
-  // Rear Wings / Spoilers
+  // Sculpted Rear Wings / Spoilers with tapered aero foils & endplates
   const rearZ = -hz + 0.25;
   const deckY = 0.26 + bodyHeight;
   if (carDef.wingStyle === "gt" || carDef.wingStyle === "swan_gt3") {
-    const wy = carDef.wingStyle === "swan_gt3" ? deckY + 0.42 : deckY + 0.3;
-    body.addBox(-0.46, deckY + 0.16, rearZ, 0.06, wy - deckY, 0.22, carbon);
-    body.addBox(0.46, deckY + 0.16, rearZ, 0.06, wy - deckY, 0.22, carbon);
-    body.addBox(0, wy, rearZ - 0.04, bodyWidth * 0.92, 0.06, 0.3, carbon);
-    body.addBox(-hw * 0.92, wy, rearZ - 0.04, 0.05, 0.22, 0.34, primary);
-    body.addBox(hw * 0.92, wy, rearZ - 0.04, 0.05, 0.22, 0.34, primary);
+    const wy = carDef.wingStyle === "swan_gt3" ? deckY + 0.42 : deckY + 0.30;
+    addCockpitStrut(body, [-0.46, deckY, rearZ + 0.06], [-0.46, wy, rearZ - 0.04], 0.05, 0.16, carbon);
+    addCockpitStrut(body, [0.46, deckY, rearZ + 0.06], [0.46, wy, rearZ - 0.04], 0.05, 0.16, carbon);
+    body.addPrism(0, wy - 0.03, wy + 0.035, -hw * 0.92, rearZ - 0.20, hw * 0.92, rearZ + 0.12, -hw * 0.90, rearZ - 0.18, hw * 0.90, rearZ + 0.08, carbon);
+    body.addPrism(-hw * 0.93, wy - 0.12, wy + 0.13, -0.025, rearZ - 0.22, 0.025, rearZ + 0.14, -0.02, rearZ - 0.18, 0.02, rearZ + 0.10, primary);
+    body.addPrism(hw * 0.93, wy - 0.12, wy + 0.13, -0.025, rearZ - 0.22, 0.025, rearZ + 0.14, -0.02, rearZ - 0.18, 0.02, rearZ + 0.10, primary);
   } else if (carDef.wingStyle === "hoop" || carDef.wingStyle === "f40" || carDef.wingStyle === "rally") {
     const wy = deckY + 0.34;
-    body.addBox(-hw * 0.8, deckY + 0.17, rearZ, 0.12, 0.34, 0.26, primary);
-    body.addBox(hw * 0.8, deckY + 0.17, rearZ, 0.12, 0.34, 0.26, primary);
-    body.addBox(0, wy, rearZ, bodyWidth * 0.9, 0.07, 0.28, primary);
+    body.addPrism(-hw * 0.80, deckY, wy, -0.06, rearZ - 0.14, 0.06, rearZ + 0.14, -0.045, rearZ - 0.12, 0.045, rearZ + 0.10, primary);
+    body.addPrism(hw * 0.80, deckY, wy, -0.06, rearZ - 0.14, 0.06, rearZ + 0.14, -0.045, rearZ - 0.12, 0.045, rearZ + 0.10, primary);
+    body.addPrism(0, wy - 0.03, wy + 0.04, -hw * 0.88, rearZ - 0.15, hw * 0.88, rearZ + 0.13, -hw * 0.86, rearZ - 0.13, hw * 0.86, rearZ + 0.09, primary);
   } else if (carDef.wingStyle === "gt1") {
-    body.addBox(-0.6, deckY + 0.22, rearZ - 0.05, 0.08, 0.44, 0.35, accent);
-    body.addBox(0.6, deckY + 0.22, rearZ - 0.05, 0.08, 0.44, 0.35, accent);
-    body.addBox(0, deckY + 0.44, rearZ - 0.1, bodyWidth * 0.96, 0.07, 0.36, primary);
+    body.addPrism(-0.62, deckY, deckY + 0.44, -0.04, rearZ - 0.22, 0.04, rearZ + 0.12, -0.03, rearZ - 0.18, 0.03, rearZ + 0.08, accent);
+    body.addPrism(0.62, deckY, deckY + 0.44, -0.04, rearZ - 0.22, 0.04, rearZ + 0.12, -0.03, rearZ - 0.18, 0.03, rearZ + 0.08, accent);
+    body.addPrism(0, deckY + 0.41, deckY + 0.48, -hw * 0.96, rearZ - 0.28, hw * 0.96, rearZ + 0.08, -hw * 0.94, rearZ - 0.24, hw * 0.94, rearZ + 0.04, primary);
   } else if (carDef.wingStyle === "dtm") {
-    // E30 M3 Sport Evolution raised rear wing with gurney lip
-    body.addBox(-hw * 0.78, deckY + 0.14, rearZ, 0.09, 0.28, 0.24, primary);
-    body.addBox(hw * 0.78, deckY + 0.14, rearZ, 0.09, 0.28, 0.24, primary);
-    body.addBox(0, deckY + 0.28, rearZ, bodyWidth * 0.88, 0.06, 0.26, primary);
+    body.addPrism(-hw * 0.78, deckY, deckY + 0.28, -0.045, rearZ - 0.12, 0.045, rearZ + 0.12, -0.035, rearZ - 0.10, 0.035, rearZ + 0.08, primary);
+    body.addPrism(hw * 0.78, deckY, deckY + 0.28, -0.045, rearZ - 0.12, 0.045, rearZ + 0.12, -0.035, rearZ - 0.10, 0.035, rearZ + 0.08, primary);
+    body.addBox(0, deckY + 0.28, rearZ, bodyWidth * 0.88, 0.055, 0.26, primary);
     body.addBox(0, deckY + 0.31, rearZ - 0.10, bodyWidth * 0.86, 0.04, 0.06, accent);
   } else if (carDef.wingStyle === "hatch_wing" || carDef.wingStyle === "rally_hatch") {
-    // Roof-mounted hatchback spoiler (EK9 Type R / Lancia Delta HF Evo II)
     const wy = roofY1 + (carDef.wingStyle === "rally_hatch" ? 0.10 : 0.04);
-    body.addBox(-hw * 0.62, roofY1 + 0.02, cabinZ0 + 0.20, 0.07, 0.14, 0.20, primary);
-    body.addBox(hw * 0.62, roofY1 + 0.02, cabinZ0 + 0.20, 0.07, 0.14, 0.20, primary);
-    body.addBox(0, wy, cabinZ0 + 0.12, bodyWidth * 0.76, 0.07, 0.26, primary);
+    body.addBox(-hw * 0.62, roofY1 + 0.02, cabinZ0 + 0.20, 0.06, 0.14, 0.20, primary);
+    body.addBox(hw * 0.62, roofY1 + 0.02, cabinZ0 + 0.20, 0.06, 0.14, 0.20, primary);
+    body.addPrism(0, wy - 0.03, wy + 0.04, -hw * 0.76, cabinZ0 - 0.02, hw * 0.76, cabinZ0 + 0.24, -hw * 0.74, cabinZ0, hw * 0.74, cabinZ0 + 0.20, primary);
   } else if (carDef.wingStyle === "zonda") {
-    // Pagani Zonda split twin-deck wing style
-    body.addBox(-0.48, deckY + 0.14, rearZ, 0.06, 0.26, 0.22, carbon);
-    body.addBox(0.48, deckY + 0.14, rearZ, 0.06, 0.26, 0.22, carbon);
-    body.addBox(0, deckY + 0.26, rearZ - 0.04, bodyWidth * 0.88, 0.06, 0.26, primary);
+    body.addBox(-0.48, deckY + 0.14, rearZ, 0.05, 0.26, 0.20, carbon);
+    body.addBox(0.48, deckY + 0.14, rearZ, 0.05, 0.26, 0.20, carbon);
+    body.addPrism(0, deckY + 0.24, deckY + 0.30, -hw * 0.88, rearZ - 0.16, hw * 0.88, rearZ + 0.10, -hw * 0.86, rearZ - 0.14, hw * 0.86, rearZ + 0.08, primary);
   } else if (carDef.wingStyle === "lip" && !isAE86) {
-    // Subtle integrated rear deck aero lip (e.g. Ferrari F8 Tributo)
-    body.addBox(0, deckY + 0.04, -hz + 0.12, bodyWidth * 0.88, 0.07, 0.20, primary);
+    body.addPrism(0, deckY, deckY + 0.08, -hw * 0.86, -hz + 0.04, hw * 0.86, -hz + 0.24, -hw * 0.82, -hz + 0.02, hw * 0.82, -hz + 0.14, primary);
   }
 
-  // Headlights (skip flush bumper headlights on pop-up AE86 & MX-5 NA, use front amber indicators instead)
+  // Sculpted Headlights with dark recessed bezels & bright lenses
+  const hlY = 0.24 + noseHeight * 0.56;
   if (carDef.bodyStyle === "ae86_hatch" || carDef.bodyStyle === "roadster_na") {
-    body.addBox(-hw * 0.64, 0.36, hz + 0.04, 0.22, 0.06, 0.03, [0.95, 0.58, 0.12]);
-    body.addBox(hw * 0.64, 0.36, hz + 0.04, 0.22, 0.06, 0.03, [0.95, 0.58, 0.12]);
+    body.addBox(-hw * 0.62, 0.35, hz - 0.01, 0.22, 0.06, 0.04, [0.95, 0.58, 0.12]);
+    body.addBox(hw * 0.62, 0.35, hz - 0.01, 0.22, 0.06, 0.04, [0.95, 0.58, 0.12]);
   } else if (carDef.id === "lancia_delta_hf" || carDef.id === "bmw_m3_e30") {
-    // Classic European quad round headlamps
-    [-0.68, -0.48, 0.48, 0.68].forEach((hx) => {
-      body.addBox(hx, 0.26 + noseHeight * 0.62, hz - 0.01, 0.14, 0.13, 0.06, headlight);
+    [-0.64, -0.46, 0.46, 0.64].forEach((hx) => {
+      body.addBox(hx, hlY, hz - 0.04, 0.15, 0.14, 0.05, [0.08, 0.09, 0.12]);
+      body.addBox(hx, hlY, hz - 0.015, 0.12, 0.11, 0.04, headlight);
     });
   } else {
-    body.addBox(-hw * 0.64, 0.26 + noseHeight * 0.62, hz - 0.02, 0.32, 0.13, 0.06, headlight);
-    body.addBox(hw * 0.64, 0.26 + noseHeight * 0.62, hz - 0.02, 0.32, 0.13, 0.06, headlight);
+    for (const s of [-1, 1]) {
+      body.addBox(s * hw * 0.60, hlY, hz - 0.05, 0.34, 0.14, 0.06, [0.08, 0.10, 0.14]);
+      body.addBox(s * hw * 0.60, hlY, hz - 0.025, 0.29, 0.10, 0.04, headlight);
+    }
   }
 
   // Taillights (Model-Specific: GT-R/F40 quad round, GT3 RS/NSX full-width lightbar, RX-7 bezel, GT40 round, etc.)
@@ -3070,9 +3146,26 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
 
   const wStyle = carDef.wheelStyle || "nismo6";
   const wheelSegs =
-    wStyle === "watanabe8" ? 16 : wStyle === "classic5" ? 10 : wStyle === "centerlock" ? 14 : 12;
+    wStyle === "watanabe8" ? 16 : wStyle === "classic5" ? 12 : wStyle === "centerlock" ? 14 : 12;
   const deepDish = wStyle === "watanabe8" || wStyle === "classic5";
-  const wheelMesh = buildWheelMesh(gl, wheelRadius, wheelWidth, [0.11, 0.11, 0.13], rim, wheelSegs, deepDish, wStyle);
+  const isYellowCaliper =
+    carDef.id === "porsche_gt3rs" ||
+    carDef.id === "porsche_carrera_gt" ||
+    carDef.id === "ferrari_f8" ||
+    carDef.id === "ferrari_enzo" ||
+    carDef.id === "mclaren_p1" ||
+    carDef.id === "lexus_lfa";
+  const isGoldCaliper =
+    carDef.id === "r34_gtr" ||
+    carDef.id === "subaru_22b" ||
+    carDef.id === "evo6_tme" ||
+    carDef.id === "evo9_gsr";
+  const caliperCol = isYellowCaliper
+    ? [0.96, 0.78, 0.10]
+    : isGoldCaliper
+      ? [0.88, 0.68, 0.18]
+      : [0.92, 0.16, 0.18];
+  const wheelMesh = buildWheelMesh(gl, wheelRadius, wheelWidth, [0.11, 0.11, 0.13], rim, wheelSegs, deepDish, wStyle, caliperCol);
   return {
     body: body.build(gl),
     brakeLights: brakeLights.build(gl),
@@ -3087,13 +3180,19 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   };
 }
 
-function buildWheelMesh(gl, radius, width, tireCol, rimCol, segs = 12, deepDish = false, wheelStyle = "nismo6") {
+function buildWheelMesh(gl, radius, width, tireCol, rimCol, segs = 12, deepDish = false, wheelStyle = "nismo6", caliperCol = [0.90, 0.16, 0.18]) {
   const mb = new MeshBuilder();
-  mb.addWheel(0, 0, 0, radius, width, segs, tireCol, rimCol, deepDish);
-  // Centerlock racing nut hub accent for GT3 RS / McLaren F1 LM / Toyota GT-One / 2026 F1
+  const spokeCount =
+    wheelStyle === "watanabe8" ? 8 :
+    wheelStyle === "nismo6" ? 6 :
+    wheelStyle === "rally_gold" ? 7 :
+    wheelStyle === "centerlock" ? 7 :
+    wheelStyle === "aero_f1" ? 6 : 5;
+  mb.addWheel(0, 0, 0, radius, width, segs, tireCol, rimCol, deepDish, caliperCol, spokeCount);
+  // Centerlock racing nut hub accent for GT3 RS / McLaren F1 LM / Toyota GT-One / F1
   if (wheelStyle === "centerlock" || wheelStyle === "aero_f1") {
     const nutCol = wheelStyle === "aero_f1" ? rimCol : [0.92, 0.18, 0.20];
-    mb.addBox(0, 0, 0, width * 0.94, radius * 0.24, radius * 0.24, nutCol);
+    mb.addBox(0, 0, 0, width * 0.90, radius * 0.22, radius * 0.22, nutCol);
   }
   return mb.build(gl);
 }

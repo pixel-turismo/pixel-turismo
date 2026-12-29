@@ -1,5 +1,5 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=2";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=32";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=33";
 import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=31";
 import {
   CAR_DEFS,
@@ -18,7 +18,7 @@ import {
   isF1Car,
   normalizeCarUpgrades,
   pickRandomDrivers,
-} from "./cars.js?v=27";
+} from "./cars.js?v=28";
 import { CAR_STORIES } from "./carStories.js?v=2";
 import {
   CarEntity,

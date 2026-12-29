@@ -132,14 +132,45 @@ export class MeshBuilder {
     this.addQuad(b2, b1, t1, t2, sc, tile);
   }
 
-  // Low-poly cylinder along X axis (for wheels)
-  addWheel(cx, cy, cz, radius, width, segs = 10, tireColor = [0.12, 0.12, 0.14], rimColor = [0.78, 0.8, 0.84], deepDish = false) {
+  // Sculpted low-poly performance wheel along X axis: beveled tire shoulders, recessed alloy barrel,
+  // distinct 3D spokes, and visible inner brake rotor + colored brake caliper!
+  addWheel(
+    cx,
+    cy,
+    cz,
+    radius,
+    width,
+    segs = 12,
+    tireColor = [0.11, 0.11, 0.13],
+    rimColor = [0.78, 0.80, 0.84],
+    deepDish = false,
+    caliperColor = [0.90, 0.16, 0.18],
+    spokeCount = 5
+  ) {
     const x0 = cx - width * 0.5;
     const x1 = cx + width * 0.5;
-    const rimR = radius * (deepDish ? 0.61 : 0.58);
-    const dishX1 = deepDish ? x1 - width * 0.14 : x1;
-    const dishX0 = deepDish ? x0 + width * 0.14 : x0;
+    const treadX0 = cx - width * 0.42;
+    const treadX1 = cx + width * 0.42;
+    const shoulderR = radius * 0.93;
+    const rimR = radius * (deepDish ? 0.64 : 0.62);
+    const innerLipR = rimR * 0.87;
+    const discR = rimR * 0.72;
+    const hubR = rimR * 0.25;
+    const dishX1 = x1 - width * (deepDish ? 0.22 : 0.14);
+    const dishX0 = x0 + width * (deepDish ? 0.22 : 0.14);
+    const discX1 = dishX1 - width * 0.06;
+    const discX0 = dishX0 + width * 0.06;
     const [u0, v0, u1, v1] = MeshBuilder.tileUV(2, 2);
+
+    const sidewallCol = [tireColor[0] * 1.15, tireColor[1] * 1.15, tireColor[2] * 1.18];
+    const barrelDark = [0.06, 0.07, 0.09];
+    const lipCol = [
+      Math.min(1, rimColor[0] * 1.08),
+      Math.min(1, rimColor[1] * 1.08),
+      Math.min(1, rimColor[2] * 1.08),
+    ];
+    const discCol = [0.58, 0.61, 0.67];
+    const hubCol = [rimColor[0] * 0.82, rimColor[1] * 0.82, rimColor[2] * 0.85];
 
     for (let i = 0; i < segs; i++) {
       const a0 = (i / segs) * Math.PI * 2;
@@ -149,40 +180,70 @@ export class MeshBuilder {
 
       const y00 = cy + c0 * radius, z00 = cz + s0 * radius;
       const y01 = cy + c1 * radius, z01 = cz + s1 * radius;
+      const sy0 = cy + c0 * shoulderR, sz0 = cz + s0 * shoulderR;
+      const sy1 = cy + c1 * shoulderR, sz1 = cz + s1 * shoulderR;
       const n = Vec3.norm([0, (c0 + c1) * 0.5, (s0 + s1) * 0.5]);
 
-      // Tread
-      this.addQuad(
-        [x0, y00, z00],
-        [x1, y00, z00],
-        [x1, y01, z01],
-        [x0, y01, z01],
-        tireColor,
-        [3, 2],
-        [0, 0, 1, 1],
-        n
-      );
+      // Center tread + beveled tire shoulders (eliminates sharp-edge cylinder look)
+      this.addQuad([treadX0, y00, z00], [treadX1, y00, z00], [treadX1, y01, z01], [treadX0, y01, z01], tireColor, [3, 2], [0, 0, 1, 1], n);
+      this.addQuad([treadX1, y00, z00], [x1, sy0, sz0], [x1, sy1, sz1], [treadX1, y01, z01], sidewallCol, [2, 2]);
+      this.addQuad([x0, sy0, sz0], [treadX0, y00, z00], [treadX0, y01, z01], [x0, sy1, sz1], sidewallCol, [2, 2]);
 
-      // Sidewalls + Rims
       const ry0 = cy + c0 * rimR, rz0 = cz + s0 * rimR;
       const ry1 = cy + c1 * rimR, rz1 = cz + s1 * rimR;
+      const ly0 = cy + c0 * innerLipR, lz0 = cz + s0 * innerLipR;
+      const ly1 = cy + c1 * innerLipR, lz1 = cz + s1 * innerLipR;
 
-      // Outer sidewall (+X and -X)
-      this.addQuad([x1, ry0, rz0], [x1, y00, z00], [x1, y01, z01], [x1, ry1, rz1], tireColor, [2, 2], [0, 0, 1, 1], [1, 0, 0]);
-      this.addQuad([x0, y00, z00], [x0, ry0, rz0], [x0, ry1, rz1], [x0, y01, z01], tireColor, [2, 2], [0, 0, 1, 1], [-1, 0, 0]);
+      // Sidewalls (+X and -X)
+      this.addQuad([x1, ry0, rz0], [x1, sy0, sz0], [x1, sy1, sz1], [x1, ry1, rz1], sidewallCol, [2, 2], [0, 0, 1, 1], [1, 0, 0]);
+      this.addQuad([x0, sy0, sz0], [x0, ry0, rz0], [x0, ry1, rz1], [x0, sy1, sz1], sidewallCol, [2, 2], [0, 0, 1, 1], [-1, 0, 0]);
 
-      if (deepDish) {
-        // Polished outer deep-dish lip barrel
-        const lipShade = [0.68, 0.70, 0.75];
-        this.addQuad([dishX1, ry0, rz0], [x1, ry0, rz0], [x1, ry1, rz1], [dishX1, ry1, rz1], lipShade, [2, 2]);
-        this.addQuad([x0, ry0, rz0], [dishX0, ry0, rz0], [dishX0, ry1, rz1], [x0, ry1, rz1], lipShade, [2, 2]);
-      }
+      // Outer metallic rim lip ring
+      this.addQuad([x1, ly0, lz0], [x1, ry0, rz0], [x1, ry1, rz1], [x1, ly1, lz1], lipCol, [2, 2], [0, 0, 1, 1], [1, 0, 0]);
+      this.addQuad([x0, ry0, rz0], [x0, ly0, lz0], [x0, ly1, lz1], [x0, ry1, rz1], lipCol, [2, 2], [0, 0, 1, 1], [-1, 0, 0]);
 
-      // Rim cap (alternating dark gaps form crisp 8 spokes when segs = 16)
-      const spokeDark = deepDish ? 0.36 : 0.72;
-      const spokeShade = i % 2 === 0 ? rimColor : [rimColor[0] * spokeDark, rimColor[1] * spokeDark, rimColor[2] * spokeDark];
-      this.addTri([dishX1, cy, cz], [dishX1, ry0, rz0], [dishX1, ry1, rz1], [1, 0, 0], spokeShade, spokeShade, spokeShade, [u0, v0], [u1, v0], [u1, v1]);
-      this.addTri([dishX0, cy, cz], [dishX0, ry1, rz1], [dishX0, ry0, rz0], [-1, 0, 0], spokeShade, spokeShade, spokeShade, [u0, v0], [u1, v0], [u1, v1]);
+      // Recessed rim barrel wall (creates real depth!)
+      this.addQuad([dishX1, ly0, lz0], [x1, ly0, lz0], [x1, ly1, lz1], [dishX1, ly1, lz1], deepDish ? lipCol : barrelDark, [2, 2]);
+      this.addQuad([x0, ly0, lz0], [dishX0, ly0, lz0], [dishX0, ly1, lz1], [x0, ly1, lz1], deepDish ? lipCol : barrelDark, [2, 2]);
+
+      // Recessed dark wheel backing + metallic brake rotor visible through spokes
+      const dy0 = cy + c0 * discR, dz0 = cz + s0 * discR;
+      const dy1 = cy + c1 * discR, dz1 = cz + s1 * discR;
+      this.addQuad([discX1, dy0, dz0], [discX1, ly0, lz0], [discX1, ly1, lz1], [discX1, dy1, dz1], barrelDark, [2, 2], [0, 0, 1, 1], [1, 0, 0]);
+      this.addQuad([discX0, ly0, lz0], [discX0, dy0, dz0], [discX0, dy1, dz1], [discX0, ly1, lz1], barrelDark, [2, 2], [0, 0, 1, 1], [-1, 0, 0]);
+      this.addTri([discX1, cy, cz], [discX1, dy0, dz0], [discX1, dy1, dz1], [1, 0, 0], discCol, discCol, discCol, [u0, v0], [u1, v0], [u1, v1]);
+      this.addTri([discX0, cy, cz], [discX0, dy1, dz1], [discX0, dy0, dz0], [-1, 0, 0], discCol, discCol, discCol, [u0, v0], [u1, v0], [u1, v1]);
+
+      // Center hub cap
+      const hy0 = cy + c0 * hubR, hz0 = cz + s0 * hubR;
+      const hy1 = cy + c1 * hubR, hz1 = cz + s1 * hubR;
+      this.addTri([dishX1 + 0.008, cy, cz], [dishX1 + 0.008, hy0, hz0], [dishX1 + 0.008, hy1, hz1], [1, 0, 0], hubCol, hubCol, hubCol, [u0, v0], [u1, v0], [u1, v1]);
+      this.addTri([dishX0 - 0.008, cy, cz], [dishX0 - 0.008, hy1, hz1], [dishX0 - 0.008, hy0, hz0], [-1, 0, 0], hubCol, hubCol, hubCol, [u0, v0], [u1, v0], [u1, v1]);
+    }
+
+    // Distinct 3D Alloy Spokes proud of the brake disc
+    const nSpokes = Math.max(4, Math.min(10, spokeCount || 5));
+    const spokeThick = radius * (nSpokes >= 8 ? 0.075 : 0.105);
+    const spokeDepth = width * 0.055;
+    for (let k = 0; k < nSpokes; k++) {
+      const a = (k / nSpokes) * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const midR = (hubR + innerLipR) * 0.5;
+      const spLen = innerLipR - hubR + 0.01;
+      const upDir = [0, ca, sa];
+      const tangDir = [0, -sa, ca];
+      this.addOrientedBox([dishX1 + 0.004, cy + ca * midR, cz + sa * midR], [1, 0, 0], upDir, tangDir, spokeDepth, spLen, spokeThick, rimColor);
+      this.addOrientedBox([dishX0 - 0.004, cy + ca * midR, cz + sa * midR], [1, 0, 0], upDir, tangDir, spokeDepth, spLen, spokeThick, rimColor);
+    }
+
+    // Visible 3D Brake Caliper tucked behind the spokes (adds instant mechanical realism!)
+    if (caliperColor) {
+      const calR = discR * 0.86;
+      const calA = 0.72; // ~2 o'clock position
+      const cyCal = cy + Math.cos(calA) * calR;
+      const czCal = cz + Math.sin(calA) * calR;
+      this.addBox(discX1 + 0.006, cyCal, czCal, width * 0.06, radius * 0.24, radius * 0.13, caliperColor);
+      this.addBox(discX0 - 0.006, cyCal, czCal, width * 0.06, radius * 0.24, radius * 0.13, caliperColor);
     }
   }
 
