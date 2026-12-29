@@ -2376,7 +2376,7 @@ class PixelTurismoApp {
       steerKnob.style.top = "50%";
     }
     ["tc-left", "tc-right", "tc-gas", "tc-brake", "tc-boost", "tc-lookback"].forEach((id) => {
-      document.getElementById(id)?.classList.remove("pressed");
+      document.getElementById(id)?.classList.remove("pressed", "auto-gas-active");
     });
   }
 
@@ -4759,7 +4759,10 @@ class PixelTurismoApp {
 
   _readPlayerInput() {
     const gp = this.gamepadState;
-    const keyOrTouchThrottle = this.keys["KeyW"] || this.keys["ArrowUp"] || this.touchState.gas ? 1 : 0;
+    const isF12026 = !!this.playerCar?.def?.isF12026;
+    const touchMomAutoGas = isF12026 && !!this.touchState.boost;
+    const keyOrTouchThrottle =
+      this.keys["KeyW"] || this.keys["ArrowUp"] || this.touchState.gas || touchMomAutoGas ? 1 : 0;
     const keyOrTouchBrake = this.keys["KeyS"] || this.keys["ArrowDown"] || this.touchState.brake ? 1 : 0;
     const throttle = Math.max(keyOrTouchThrottle, gp.throttle || 0);
     const brake = Math.max(keyOrTouchBrake, gp.brake || 0);
@@ -4770,12 +4773,14 @@ class PixelTurismoApp {
     if (this.keys["KeyD"] || this.keys["ArrowRight"]) steer -= 1;
     steer = Math.max(-1, Math.min(1, steer * this.steerSensitivity));
     const space = !!(this.keys["Space"] || this.touchState.boost || gp.handbrakeOrBoost);
+    const gasEl = document.getElementById("tc-gas");
+    if (gasEl) gasEl.classList.toggle("auto-gas-active", touchMomAutoGas && !this.touchState.gas);
     return {
       throttle,
       brake,
       steer,
-      handbrake: space && !this.playerCar.def.isF12026,
-      boost: space && this.playerCar.def.isF12026,
+      handbrake: space && !isF12026,
+      boost: space && isF12026,
     };
   }
 

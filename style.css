@@ -1668,7 +1668,8 @@ body {
   width: clamp(72px, 13.5vmin, 122px);
   height: clamp(66px, 12.5vmin, 112px);
 }
-.tc-btn.gas.pressed {
+.tc-btn.gas.pressed,
+.tc-btn.gas.auto-gas-active {
   background: rgba(34, 148, 80, 0.72);
   box-shadow: 0 0 14px rgba(56, 214, 122, 0.6);
 }
