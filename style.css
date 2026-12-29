@@ -1209,30 +1209,13 @@ body {
   z-index: 20;
 }
 
-.cockpit-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.hud-top-left,
-.hud-top-center,
-.hud-top-right,
-#tachoCanvas,
-.hud-tip,
-.touch-controls {
-  z-index: 3;
-}
-
 .hud.cockpit-active #tachoCanvas {
-  width: clamp(190px, 19vw, 258px);
+  width: clamp(160px, 15.5vw, 210px);
+  opacity: 0.78;
 }
 
 .hud.touch-active.cockpit-active #tachoCanvas {
-  opacity: 0.88;
+  opacity: 0.76;
 }
 
 .hud-top-left {

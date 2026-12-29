@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=36" />
+  <link rel="stylesheet" href="style.css?v=37" />
 </head>
 <body>
   <div id="app" class="has-global-bar" style="touch-action: manipulation;">
@@ -564,6 +564,14 @@
               <label>顯示 FPS 計數器 Show FPS</label>
               <input type="checkbox" id="set-show-fps" />
             </div>
+            <div class="setting-row">
+              <label>F1 車廂 Halo 中柱 Halo Pillar</label>
+              <select id="set-halo-mode">
+                <option value="transparent" selected>半透明（推薦 · 唔擋視線）</option>
+                <option value="hidden">隱藏中柱（保留上方保護環）</option>
+                <option value="solid">實體（完全寫實）</option>
+              </select>
+            </div>
           </div>
 
           <div class="settings-group">
@@ -743,7 +751,6 @@
 
     <!-- IN-RACE HUD -->
     <div id="hud" class="hud hidden">
-      <canvas id="cockpitCanvas" class="cockpit-canvas hidden" width="640" height="360"></canvas>
       <div class="hud-top-left">
         <div class="hud-tl-header">
           <div class="pos-box" id="hud-pos-box">
@@ -1125,7 +1132,7 @@
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-  <script type="module" src="src/main.js?v=67"></script>
+  <script type="module" src="src/main.js?v=68"></script>
   <script>
     if (
       "serviceWorker" in navigator &&

@@ -1,4 +1,5 @@
 import { MeshBuilder } from "./renderer.js";
+import { Vec3 } from "./math.js";
 
 export const DRIVER_ROSTER = [
   { id: "jp_takahashi", name: "K. Takahashi", flag: "🇯🇵", country: "JPN" },
@@ -3095,4 +3096,432 @@ function buildWheelMesh(gl, radius, width, tireCol, rimCol, segs = 12, deepDish 
     mb.addBox(0, 0, 0, width * 0.94, radius * 0.24, radius * 0.24, nutCol);
   }
   return mb.build(gl);
+}
+
+function addCockpitStrut(mb, pA, pB, thickX, thickY, color, topColor = null) {
+  const diff = Vec3.sub(pB, pA);
+  const len = Vec3.len(diff);
+  if (len < 0.0005) return;
+  const fwd = Vec3.scale(diff, 1 / len);
+  const refUp = Math.abs(fwd[1]) > 0.92 ? [0, 0, 1] : [0, 1, 0];
+  const right = Vec3.norm(Vec3.cross(refUp, fwd));
+  const up = Vec3.norm(Vec3.cross(fwd, right));
+  const center = [
+    (pA[0] + pB[0]) * 0.5,
+    (pA[1] + pB[1]) * 0.5,
+    (pA[2] + pB[2]) * 0.5,
+  ];
+  mb.addOrientedBox(center, right, up, fwd, thickX, thickY, len, color, [2, 2], topColor);
+}
+
+/**
+ * Builds dedicated real-3D first-person cockpit meshes in car-local space:
+ * - F1 / Open-Wheel: open monocoque tub, cockpit rim/headrest, tapered nose cone,
+ *   front wing endplates, double-wishbone suspension, wing mirrors, curved 3D Halo
+ *   (separated into haloRing + haloPillar for transparent/hidden/solid mode), and
+ *   a 3D butterfly F1 steering wheel with steering column.
+ * - Road / GT / Le Mans: sculpted 3D hood & front fenders, full-width 3D dashboard
+ *   with gauge binnacle & center console, angled 3D A-pillars & roof header, 3D
+ *   interior & exterior mirrors with reflective glass, and a 3D 3-spoke sport wheel.
+ */
+export function buildCockpitMeshes(gl, carDef, colorIdx = 0) {
+  const col = carDef.colors[colorIdx] || carDef.colors[0];
+  const primary = hexToRgb(col.hex);
+  const accent = hexToRgb(col.accent || col.hex);
+  const accent2 = hexToRgb(col.accent2 || col.accent || col.hex);
+  const carbon = [0.11, 0.12, 0.15];
+  const alcantara = [0.08, 0.09, 0.11];
+  const darkTrim = [0.14, 0.16, 0.20];
+  const metal = [0.56, 0.60, 0.66];
+  const mirrorGlass = [0.62, 0.76, 0.90];
+  const dialFace = [0.05, 0.07, 0.11];
+
+  const isF1 = !!(carDef.isF12026 || carDef.isOpenWheel);
+
+  if (isF1) {
+    const hasHalo = !!(carDef.isF12026 || carDef.bodyStyle === "f1_halo_2020");
+    const isW11 = carDef.bodyStyle === "f1_halo_2020";
+    const frontWheelZ = isW11 ? 1.48 : carDef.isF12026 ? 1.42 : 1.40;
+    const frontWheelX = isW11 ? 0.86 : 0.82;
+    const fwHalfW = isW11 ? 0.98 : carDef.isF12026 ? 0.89 : 0.84;
+
+    const chassis = new MeshBuilder();
+
+    // Open monocoque survival cell floor & inner carbon tub walls
+    chassis.addBox(0, 0.23, 0.36, 0.62, 0.06, 1.10, carbon);
+    // Left (+X) & Right (-X) sculpted cockpit side walls (outer painted, inner carbon)
+    for (const s of [-1, 1]) {
+      chassis.addBox(s * 0.36, 0.44, 0.42, 0.08, 0.34, 1.04, primary, [2, 2], accent);
+      chassis.addBox(s * 0.31, 0.45, 0.40, 0.04, 0.28, 0.98, carbon);
+      // Padded headrest / cockpit rim collar
+      chassis.addBox(s * 0.29, 0.61, 0.12, 0.07, 0.10, 0.56, alcantara, [2, 2], accent);
+      // Cockpit coaming ridge sloping into nose deck
+      chassis.addPrism(
+        s * 0.32, 0.52, 0.62,
+        -0.05, 0.38, 0.05, 0.92,
+        -0.04, 0.42, 0.04, 0.86,
+        primary, accent
+      );
+      // Sidepod leading edge visible in peripheral lower corners
+      chassis.addPrism(
+        s * 0.58, 0.22, 0.50,
+        -0.18, 0.12, 0.18, 0.66,
+        -0.14, 0.16, 0.14, 0.58,
+        primary, primary
+      );
+      chassis.addBox(s * 0.58, 0.36, 0.64, 0.24, 0.16, 0.06, [0.05, 0.06, 0.08]);
+    }
+
+    // Forward cockpit bulkhead & upper nose cowl
+    chassis.addPrism(
+      0, 0.24, 0.55,
+      -0.33, 0.60, 0.33, 0.94,
+      -0.25, 0.62, 0.25, 0.92,
+      primary, primary
+    );
+    chassis.addBox(0, 0.555, 0.78, 0.12, 0.012, 0.32, accent);
+
+    // Tapered F1 Nose Cone extending forward to front wing
+    chassis.addPrism(
+      0, 0.17, 0.51,
+      -0.23, 0.92, 0.23, 2.14,
+      -0.09, 0.92, 0.09, 2.14,
+      primary, primary
+    );
+    // Center livery racing stripe down the nose cone
+    chassis.addPrism(
+      0, 0.28, 0.518,
+      -0.065, 0.92, 0.065, 2.08,
+      -0.04, 0.92, 0.04, 2.08,
+      accent, accent
+    );
+    // Nose tip accent & pitot sensor mast
+    chassis.addBox(0, 0.22, 2.14, 0.17, 0.09, 0.08, accent2);
+    chassis.addBox(0, 0.54, 1.04, 0.012, 0.055, 0.012, metal);
+
+    // 3D Double-Wishbone Front Suspension + Pushrods + Brake Ducts
+    for (const s of [-1, 1]) {
+      const hubX = s * (frontWheelX - 0.14);
+      const monoX = s * 0.20;
+      // Upper wishbone V-arms
+      addCockpitStrut(chassis, [monoX, 0.44, frontWheelZ + 0.18], [hubX, 0.42, frontWheelZ], 0.024, 0.018, carbon);
+      addCockpitStrut(chassis, [monoX, 0.44, frontWheelZ - 0.24], [hubX, 0.42, frontWheelZ], 0.024, 0.018, carbon);
+      // Lower wishbone V-arms
+      addCockpitStrut(chassis, [monoX, 0.22, frontWheelZ + 0.18], [hubX, 0.24, frontWheelZ], 0.026, 0.018, carbon);
+      addCockpitStrut(chassis, [monoX, 0.22, frontWheelZ - 0.22], [hubX, 0.24, frontWheelZ], 0.026, 0.018, carbon);
+      // Diagonal pushrod
+      addCockpitStrut(chassis, [monoX * 0.95, 0.46, frontWheelZ - 0.08], [hubX, 0.26, frontWheelZ], 0.018, 0.018, darkTrim);
+      // Steering track rod
+      addCockpitStrut(chassis, [monoX, 0.35, frontWheelZ + 0.04], [hubX, 0.34, frontWheelZ + 0.04], 0.016, 0.016, metal);
+      // Carbon brake duct scoop beside wheel
+      chassis.addBox(s * (frontWheelX - 0.16), 0.34, frontWheelZ, 0.06, 0.22, 0.22, carbon);
+    }
+
+    // Front Wing Mainplane, Flaps & Endplates (visible cleanly at far front edges)
+    const wingZ = isW11 ? 2.08 : 2.02;
+    chassis.addBox(0, 0.14, wingZ, fwHalfW * 2, 0.05, 0.38, carbon);
+    chassis.addBox(0, 0.19, wingZ - 0.06, fwHalfW * 1.94, 0.04, 0.20, accent);
+    for (const s of [-1, 1]) {
+      chassis.addBox(s * fwHalfW, 0.25, wingZ, 0.045, 0.24, 0.44, isW11 ? primary : accent);
+    }
+
+    // Left & Right 3D F1 Wing Mirrors on sleek aero stalks
+    for (const s of [-1, 1]) {
+      addCockpitStrut(chassis, [s * 0.35, 0.56, 0.64], [s * 0.49, 0.63, 0.69], 0.018, 0.018, carbon);
+      chassis.addBox(s * 0.51, 0.64, 0.70, 0.115, 0.048, 0.065, primary, [2, 2], accent);
+      // Reflective mirror glass facing driver (-Z)
+      chassis.addBox(s * 0.51, 0.64, 0.664, 0.098, 0.036, 0.008, mirrorGlass);
+    }
+
+    // Steering column shaft extending from bulkhead toward steering wheel
+    chassis.addBox(0, 0.51, 0.66, 0.032, 0.032, 0.22, carbon);
+
+    // 3D Halo (split into upper hoop ring + central vertical pillar for transparent/hidden/solid toggle)
+    let haloRingMesh = null;
+    let haloPillarMesh = null;
+    if (hasHalo) {
+      const hRing = new MeshBuilder();
+      const hCol = isW11 ? primary : carbon;
+      const hTop = accent;
+      const pts = [
+        [0.34, 0.62, 0.10],
+        [0.31, 0.77, 0.34],
+        [0.20, 0.89, 0.57],
+        [0.0, 0.93, 0.68],
+        [-0.20, 0.89, 0.57],
+        [-0.31, 0.77, 0.34],
+        [-0.34, 0.62, 0.10],
+      ];
+      for (let i = 0; i < pts.length - 1; i++) {
+        addCockpitStrut(hRing, pts[i], pts[i + 1], 0.042, 0.036, hCol, hTop);
+      }
+      haloRingMesh = hRing.build(gl);
+
+      const hPillar = new MeshBuilder();
+      addCockpitStrut(hPillar, [0, 0.54, 0.75], [0, 0.93, 0.68], 0.032, 0.040, hCol, hCol);
+      haloPillarMesh = hPillar.build(gl);
+    }
+
+    // 3D Butterfly F1 Steering Wheel (centered at local origin, faces -Z toward driver)
+    const wheel = new MeshBuilder();
+    // Main sculpted carbon plate
+    wheel.addBox(0, 0, 0, 0.25, 0.125, 0.022, carbon);
+    // Top brow bar (houses 15 shift LEDs) & bottom bar
+    wheel.addBox(0, 0.064, -0.002, 0.19, 0.020, 0.026, darkTrim);
+    wheel.addBox(0, -0.062, 0, 0.17, 0.018, 0.022, darkTrim);
+    // Ergonomic sculpted left & right grips
+    for (const s of [-1, 1]) {
+      wheel.addBox(s * 0.128, 0.0, -0.005, 0.032, 0.118, 0.034, alcantara);
+      wheel.addBox(s * 0.122, 0.048, -0.007, 0.030, 0.018, 0.030, accent);
+      // Rear carbon shift paddles
+      wheel.addBox(s * 0.095, 0.01, 0.024, 0.055, 0.022, 0.008, metal);
+    }
+    // Recessed dark LCD display bezel facing -Z
+    wheel.addBox(0, 0.005, -0.012, 0.116, 0.064, 0.006, [0.18, 0.23, 0.32]);
+    wheel.addBox(0, 0.005, -0.014, 0.106, 0.056, 0.004, [0.03, 0.05, 0.09]);
+    // 3D colored rotary dials & pushbuttons on left/right cheeks
+    wheel.addBox(0.084, 0.024, -0.016, 0.014, 0.014, 0.010, [0.95, 0.18, 0.18]);
+    wheel.addBox(0.084, -0.018, -0.016, 0.014, 0.014, 0.010, [0.98, 0.78, 0.12]);
+    wheel.addBox(-0.084, 0.024, -0.016, 0.014, 0.014, 0.010, [0.16, 0.85, 0.38]);
+    wheel.addBox(-0.084, -0.018, -0.016, 0.014, 0.014, 0.010, [0.12, 0.78, 0.96]);
+    // Bottom center rotary selector dials
+    wheel.addBox(-0.034, -0.044, -0.016, 0.016, 0.016, 0.012, metal);
+    wheel.addBox(0.0, -0.044, -0.016, 0.016, 0.016, 0.012, accent);
+    wheel.addBox(0.034, -0.044, -0.016, 0.016, 0.016, 0.012, metal);
+    // Quick-release hub behind wheel
+    wheel.addBox(0, 0, 0.035, 0.046, 0.046, 0.055, metal);
+
+    return {
+      isF1: true,
+      hasHalo,
+      eyePos: [0, hasHalo ? 0.81 : 0.77, 0.08],
+      wheelPos: [0, 0.565, 0.54],
+      wheelTilt: 0.28,
+      fov: 62,
+      steerGain: 1.85,
+      chassis: chassis.build(gl),
+      wheel: wheel.build(gl),
+      haloRing: haloRingMesh,
+      haloPillar: haloPillarMesh,
+    };
+  }
+
+  // === ROAD / GT / LE MANS REAL 3D COCKPIT ===
+  const isCenterSeat =
+    carDef.id === "mclaren_f1_lm" ||
+    carDef.bodyStyle === "lemans_gt1" ||
+    carDef.bodyStyle === "lemans_classic";
+  const origin = (carDef.origin || "").toUpperCase();
+  const isRHD =
+    !isCenterSeat &&
+    (origin.includes("JAPAN") ||
+      origin.includes("UK") ||
+      origin.includes("BRITAIN") ||
+      origin.includes("ENGLAND"));
+  // +X is driver's LEFT, -X is driver's RIGHT
+  const seatX = isCenterSeat ? 0 : isRHD ? -0.26 : 0.26;
+
+  const isLowCabin =
+    carDef.bodyStyle === "lemans_gt1" ||
+    carDef.bodyStyle === "lemans_classic" ||
+    carDef.bodyStyle === "xj220" ||
+    carDef.bodyStyle === "wedge_mr" ||
+    carDef.bodyStyle === "wedge_extreme" ||
+    carDef.bodyStyle === "hyper_lm";
+
+  const eyeY = isLowCabin ? 0.96 : 1.06;
+  const dashY = isLowCabin ? 0.74 : 0.83;
+  const roofY = eyeY + 0.24;
+  const hoodY = isLowCabin ? 0.67 : 0.78;
+  const cabinHalfW = isLowCabin ? 0.78 : 0.82;
+
+  const chassis = new MeshBuilder();
+
+  // 3D Sculpted Hood & Front Fenders visible through the windshield
+  chassis.addPrism(
+    0, hoodY - 0.22, hoodY,
+    -0.68, 0.84, 0.68, 2.12,
+    -0.58, 0.84, 0.58, 2.08,
+    primary, primary
+  );
+  // Subtle hood slope drop toward front bumper
+  chassis.addPrism(
+    0, hoodY - 0.28, hoodY - 0.08,
+    -0.64, 1.55, 0.64, 2.18,
+    -0.54, 1.55, 0.54, 2.14,
+    primary, primary
+  );
+  // Sculpted left & right front fender crowns
+  for (const s of [-1, 1]) {
+    chassis.addPrism(
+      s * 0.72, hoodY - 0.16, hoodY + 0.035,
+      -0.14, 0.84, 0.14, 2.06,
+      -0.09, 0.86, 0.09, 1.98,
+      primary, primary
+    );
+  }
+  // Racing stripes on hood for Viper / GT40 / Le Mans stripe cars
+  if (carDef.id === "viper_gts" || carDef.id === "ford_gt40") {
+    chassis.addBox(-0.14, hoodY + 0.006, 1.46, 0.12, 0.008, 1.18, accent);
+    chassis.addBox(0.14, hoodY + 0.006, 1.46, 0.12, 0.008, 1.18, accent);
+  }
+
+  // Full-width 3D Dashboard Deck & Lower Fascia
+  chassis.addBox(0, dashY - 0.035, 0.70, cabinHalfW * 2.0, 0.07, 0.42, alcantara, [2, 2], darkTrim);
+  chassis.addBox(0, dashY - 0.18, 0.66, cabinHalfW * 1.96, 0.22, 0.30, [0.06, 0.07, 0.09]);
+  // Subtle trim accent strip across dashboard
+  chassis.addBox(0, dashY - 0.072, 0.505, cabinHalfW * 1.88, 0.014, 0.018, accent);
+
+  // Raised 3D Gauge Binnacle Hood in front of the driver
+  chassis.addPrism(
+    seatX, dashY - 0.01, dashY + 0.075,
+    -0.21, 0.52, 0.21, 0.78,
+    -0.16, 0.54, 0.16, 0.74,
+    darkTrim, darkTrim
+  );
+  // Recessed dark instrument cluster panel + twin circular gauge bezels
+  chassis.addBox(seatX, dashY + 0.025, 0.535, 0.30, 0.085, 0.016, dialFace);
+  for (const gx of [-0.065, 0.065]) {
+    chassis.addBox(seatX + gx, dashY + 0.025, 0.526, 0.068, 0.068, 0.008, [0.22, 0.27, 0.36]);
+    chassis.addBox(seatX + gx, dashY + 0.025, 0.523, 0.056, 0.056, 0.006, dialFace);
+    // Subtle red gauge needle accent
+    chassis.addBox(seatX + gx + 0.010, dashY + 0.030, 0.519, 0.024, 0.005, 0.004, [0.95, 0.22, 0.22]);
+  }
+
+  // Center Console Stack (air vents & retro display buttons)
+  chassis.addBox(0, dashY - 0.13, 0.54, 0.26, 0.20, 0.14, darkTrim);
+  chassis.addBox(0, dashY - 0.06, 0.468, 0.18, 0.042, 0.010, [0.04, 0.05, 0.07]);
+  chassis.addBox(0, dashY - 0.125, 0.468, 0.16, 0.036, 0.010, [0.08, 0.24, 0.32]);
+
+  // Inner Door Cards / Window Sills
+  for (const s of [-1, 1]) {
+    chassis.addBox(s * (cabinHalfW + 0.02), dashY - 0.14, 0.35, 0.08, 0.32, 1.04, alcantara, [2, 2], darkTrim);
+    // Exterior Door Mirrors visible outside the A-pillars
+    addCockpitStrut(chassis, [s * cabinHalfW, dashY + 0.02, 0.72], [s * (cabinHalfW + 0.14), dashY + 0.08, 0.70], 0.024, 0.022, carbon);
+    chassis.addBox(s * (cabinHalfW + 0.16), dashY + 0.09, 0.71, 0.14, 0.075, 0.075, primary, [2, 2], primary);
+    chassis.addBox(s * (cabinHalfW + 0.16), dashY + 0.09, 0.67, 0.12, 0.058, 0.008, mirrorGlass);
+  }
+
+  // 3D Angled A-Pillars & Windshield Roof Header (sloped forward so both A-pillars & header frame the windshield!)
+  for (const s of [-1, 1]) {
+    addCockpitStrut(
+      chassis,
+      [s * (cabinHalfW - 0.02), dashY - 0.02, 0.88],
+      [s * (cabinHalfW - 0.14), roofY, 0.44],
+      0.058,
+      0.068,
+      alcantara,
+      darkTrim
+    );
+  }
+  // Windshield top frame / roof headliner
+  chassis.addBox(0, roofY + 0.032, 0.44, (cabinHalfW - 0.10) * 2.0, 0.072, 0.18, alcantara);
+
+  // 3D Sculpted Interior Rearview Mirror with reflective metallic-sky glass (NOT a flat black box)
+  addCockpitStrut(chassis, [0, roofY + 0.01, 0.48], [0, roofY - 0.055, 0.54], 0.016, 0.016, darkTrim);
+  chassis.addBox(0, roofY - 0.062, 0.55, 0.21, 0.048, 0.028, darkTrim, [2, 2], carbon);
+  chassis.addBox(0, roofY - 0.062, 0.534, 0.192, 0.034, 0.008, mirrorGlass);
+
+  // Steering Column Stalk connecting steering wheel to dashboard
+  chassis.addBox(seatX, dashY - 0.03, 0.56, 0.052, 0.052, 0.24, carbon);
+
+  // 3D Circular 3-Spoke Sport Steering Wheel (centered at local origin, faces -Z toward driver)
+  const wheel = new MeshBuilder();
+  const wheelR = 0.168;
+  const segs = 20;
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i / segs) * Math.PI * 2;
+    const a1 = ((i + 1) / segs) * Math.PI * 2;
+    const p0 = [Math.cos(a0) * wheelR, Math.sin(a0) * wheelR, 0];
+    const p1 = [Math.cos(a1) * wheelR, Math.sin(a1) * wheelR, 0];
+    // Top-dead-center racing stripe at angle ~PI/2
+    const midA = (a0 + a1) * 0.5;
+    const isTopMarker = Math.abs(midA - Math.PI * 0.5) < 0.22;
+    addCockpitStrut(wheel, p0, p1, 0.025, 0.025, isTopMarker ? accent : alcantara);
+  }
+  // 3 brushed-aluminum spokes (9 o'clock, 3 o'clock, 6 o'clock)
+  addCockpitStrut(wheel, [-wheelR + 0.01, -0.006, 0.006], [wheelR - 0.01, -0.006, 0.006], 0.024, 0.014, metal);
+  addCockpitStrut(wheel, [0, -0.01, 0.006], [0, -wheelR + 0.01, 0.006], 0.026, 0.014, metal);
+  // 3D Horn Boss + Metallic Ring
+  wheel.addBox(0, -0.004, -0.004, 0.072, 0.072, 0.028, carbon, [2, 2], darkTrim);
+  wheel.addBox(0, -0.004, -0.019, 0.036, 0.036, 0.006, accent);
+  wheel.addBox(0, -0.004, 0.028, 0.048, 0.048, 0.044, darkTrim);
+
+  return {
+    isF1: false,
+    hasHalo: false,
+    eyePos: [seatX, eyeY, -0.05],
+    wheelPos: [seatX, dashY - 0.025, 0.44],
+    wheelTilt: 0.26,
+    fov: 70,
+    steerGain: 2.55,
+    shiftLedPos: [seatX, dashY + 0.064, 0.522],
+    chassis: chassis.build(gl),
+    wheel: wheel.build(gl),
+    haloRing: null,
+    haloPillar: null,
+  };
+}
+
+/**
+ * Shared tiny 3D unlit meshes for F1 steering wheel LEDs, ERS bar & 3D 7-segment Gear/Speed digits.
+ */
+export function buildCockpitDisplayAssets(gl) {
+  const makeBox = (sx, sy, sz, color) => {
+    const mb = new MeshBuilder();
+    mb.addBox(0, 0, 0, sx, sy, sz, color);
+    return mb.build(gl);
+  };
+
+  // 7-segment layout in wheel-local space (facing -Z, so +X is left, -X is right!)
+  // Segment indices: 0=top, 1=top-left, 2=top-right, 3=mid, 4=bot-left, 5=bot-right, 6=bot
+  const segMaps = {
+    "0": [1, 1, 1, 0, 1, 1, 1],
+    "1": [0, 0, 1, 0, 0, 1, 0],
+    "2": [1, 0, 1, 1, 1, 0, 1],
+    "3": [1, 0, 1, 1, 0, 1, 1],
+    "4": [0, 1, 1, 1, 0, 1, 0],
+    "5": [1, 1, 0, 1, 0, 1, 1],
+    "6": [1, 1, 0, 1, 1, 1, 1],
+    "7": [1, 0, 1, 0, 0, 1, 0],
+    "8": [1, 1, 1, 1, 1, 1, 1],
+    "9": [1, 1, 1, 1, 0, 1, 1],
+    "R": [1, 1, 0, 1, 1, 0, 0],
+    "N": [0, 1, 1, 1, 1, 1, 0],
+  };
+
+  const buildDigitSet = (color) => {
+    const out = {};
+    const hw = 0.0055;
+    const hh = 0.0105;
+    const t = 0.0022;
+    const d = 0.002;
+    for (const [ch, mask] of Object.entries(segMaps)) {
+      const mb = new MeshBuilder();
+      if (mask[0]) mb.addBox(0, hh, 0, hw * 2, t, d, color); // top
+      if (mask[1]) mb.addBox(hw, hh * 0.5, 0, t, hh, d, color); // top-left (+X)
+      if (mask[2]) mb.addBox(-hw, hh * 0.5, 0, t, hh, d, color); // top-right (-X)
+      if (mask[3]) mb.addBox(0, 0, 0, hw * 2, t, d, color); // mid
+      if (mask[4]) mb.addBox(hw, -hh * 0.5, 0, t, hh, d, color); // bot-left (+X)
+      if (mask[5]) mb.addBox(-hw, -hh * 0.5, 0, t, hh, d, color); // bot-right (-X)
+      if (mask[6]) mb.addBox(0, -hh, 0, hw * 2, t, d, color); // bot
+      out[ch] = mb.build(gl);
+    }
+    return out;
+  };
+
+  return {
+    ledOff: makeBox(0.0062, 0.0062, 0.005, [0.12, 0.15, 0.22]),
+    ledGreen: makeBox(0.0062, 0.0062, 0.005, [0.14, 0.96, 0.42]),
+    ledRed: makeBox(0.0062, 0.0062, 0.005, [1.0, 0.20, 0.20]),
+    ledCyan: makeBox(0.0062, 0.0062, 0.005, [0.12, 0.90, 1.0]),
+    ledWhite: makeBox(0.0062, 0.0062, 0.005, [1.0, 1.0, 1.0]),
+    ledYellow: makeBox(0.0085, 0.0085, 0.006, [1.0, 0.82, 0.14]),
+    barBg: makeBox(0.088, 0.0065, 0.0025, [0.10, 0.14, 0.22]),
+    barCyan: makeBox(0.088, 0.0065, 0.0032, [0.12, 0.88, 1.0]),
+    barOrange: makeBox(0.088, 0.0065, 0.0032, [1.0, 0.58, 0.10]),
+    digitsCyan: buildDigitSet([0.14, 0.92, 1.0]),
+    digitsRed: buildDigitSet([1.0, 0.28, 0.28]),
+    digitsWhite: buildDigitSet([0.94, 0.97, 1.0]),
+  };
 }

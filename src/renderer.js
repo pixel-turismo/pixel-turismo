@@ -703,6 +703,7 @@ uniform float uFxClearcoat;
 uniform float uFxEnvRefl;
 uniform float uFxWaterRefl;
 uniform float uFxShadows;
+uniform float uMeshAlpha;
 
 out vec4 outColor;
 
@@ -888,7 +889,7 @@ void main() {
     col = clamp(floor((col + d) * 31.0 + 0.5) / 31.0, 0.0, 1.0);
   }
 
-  outColor = vec4(col, uIsPlayerCar > 0.5 ? 1.0 : 0.0);
+  outColor = vec4(col, uMeshAlpha < 0.999 ? uMeshAlpha : (uIsPlayerCar > 0.5 ? 1.0 : 0.0));
 }
 `;
 
@@ -1347,6 +1348,8 @@ export class RetroRenderer {
   drawMesh(mesh, modelMatrix = null, unlit = false, opts = null) {
     if (!mesh || mesh.vertexCount === 0) return;
     const gl = this.gl;
+    const meshAlpha = opts && typeof opts.alpha === "number" ? opts.alpha : 1.0;
+    const translucent = meshAlpha < 0.999;
     gl.uniformMatrix4fv(
       gl.getUniformLocation(this.sceneProg, "uModel"),
       false,
@@ -1355,8 +1358,18 @@ export class RetroRenderer {
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uUnlit"), unlit ? 1.0 : 0.0);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uIsCar"), opts && opts.isCar ? 1.0 : 0.0);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uIsPlayerCar"), opts && opts.isPlayerCar ? 1.0 : 0.0);
+    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uMeshAlpha"), meshAlpha);
+    if (translucent) {
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+      gl.depthMask(false);
+    }
     gl.bindVertexArray(mesh.vao);
     gl.drawArrays(gl.TRIANGLES, 0, mesh.vertexCount);
+    if (translucent) {
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
   }
 
   drawParticles(particles) {

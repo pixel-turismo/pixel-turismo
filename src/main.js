@@ -1,11 +1,13 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=2";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=31";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=32";
 import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=31";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,
   UPGRADE_STAGE_NAMES,
   buildCarMeshes,
+  buildCockpitMeshes,
+  buildCockpitDisplayAssets,
   calcCarPP,
   defaultUpgrades,
   getPPBadgeTier,
@@ -16,7 +18,7 @@ import {
   isF1Car,
   normalizeCarUpgrades,
   pickRandomDrivers,
-} from "./cars.js?v=26";
+} from "./cars.js?v=27";
 import { CAR_STORIES } from "./carStories.js?v=2";
 import {
   CarEntity,
@@ -213,6 +215,7 @@ function defaultSave() {
       fxShadows: false,
       targetFps: 120,
       showFps: false,
+      haloMode: "transparent",
       lastLaps: 3,
       lastAiCount: 5,
       muted: false,
@@ -698,6 +701,8 @@ class PixelTurismoApp {
     this.cockpitRoll = 0;
 
     this.carMeshCache = new Map();
+    this.cockpitMeshCache = new Map();
+    this.cockpitDisplayAssets = buildCockpitDisplayAssets(this.renderer.gl);
     this.trackInstance = null;
     this.cars = [];
     this.particles = [];
@@ -712,8 +717,6 @@ class PixelTurismoApp {
     this.minimapCtx = this.minimapCanvas.getContext("2d");
     this.tachoCanvas = document.getElementById("tachoCanvas");
     this.tachoCtx = this.tachoCanvas.getContext("2d");
-    this.cockpitCanvas = document.getElementById("cockpitCanvas");
-    this.cockpitCtx = this.cockpitCanvas ? this.cockpitCanvas.getContext("2d") : null;
 
     this._applySavedSettings();
     this._bindUI();
@@ -768,6 +771,7 @@ class PixelTurismoApp {
     this._syncRaceOptionSliders();
     this.targetFps = sanitizeTargetFps(s.targetFps);
     this.showFps = !!s.showFps;
+    this.haloMode = ["transparent", "hidden", "solid"].includes(s.haloMode) ? s.haloMode : "transparent";
     this._fpsFrames = 0;
     this._fpsElapsed = 0;
     this._physicsAccum = 0;
@@ -803,6 +807,8 @@ class PixelTurismoApp {
     if (setTargetFpsEl) setTargetFpsEl.value = String(this.targetFps);
     const setShowFpsEl = document.getElementById("set-show-fps");
     if (setShowFpsEl) setShowFpsEl.checked = !!this.showFps;
+    const setHaloEl = document.getElementById("set-halo-mode");
+    if (setHaloEl) setHaloEl.value = this.haloMode;
     const fpsEl = document.getElementById("fps-counter");
     if (fpsEl) fpsEl.classList.toggle("hidden", !this.showFps);
     document.getElementById("set-assist-line").value = this.assistLineMode;
@@ -832,6 +838,14 @@ class PixelTurismoApp {
       this.carMeshCache.set(key, buildCarMeshes(this.renderer.gl, CAR_DEFS[carIdx], colorIdx));
     }
     return this.carMeshCache.get(key);
+  }
+
+  _getCockpitMeshes(carIdx, colorIdx) {
+    const key = `${carIdx}_${colorIdx}`;
+    if (!this.cockpitMeshCache.has(key)) {
+      this.cockpitMeshCache.set(key, buildCockpitMeshes(this.renderer.gl, CAR_DEFS[carIdx], colorIdx));
+    }
+    return this.cockpitMeshCache.get(key);
   }
 
   _updateGlobalClock() {
@@ -912,7 +926,6 @@ class PixelTurismoApp {
     const hud = document.getElementById("hud");
     hud.classList.add("hidden");
     hud.classList.remove("cockpit-active");
-    if (this.cockpitCanvas) this.cockpitCanvas.classList.add("hidden");
     const cinema = document.getElementById("finish-cinema");
     if (cinema) cinema.classList.add("hidden");
 
@@ -1815,6 +1828,8 @@ class PixelTurismoApp {
       this.targetFps = sanitizeTargetFps(document.getElementById("set-target-fps")?.value);
       this._lastRenderTime = 0;
       this.showFps = !!document.getElementById("set-show-fps")?.checked;
+      const haloSel = document.getElementById("set-halo-mode")?.value;
+      this.haloMode = ["transparent", "hidden", "solid"].includes(haloSel) ? haloSel : "transparent";
       this._fpsFrames = 0;
       this._fpsElapsed = 0;
       const fpsEl = document.getElementById("fps-counter");
@@ -1862,6 +1877,7 @@ class PixelTurismoApp {
         fxShadows: this.renderer.fxShadows,
         targetFps: this.targetFps,
         showFps: !!this.showFps,
+        haloMode: this.haloMode,
         assistLineMode: this.assistLineMode,
         towerDisplay: this.towerDisplay,
         playerName: this.playerName,
@@ -6314,52 +6330,6 @@ class PixelTurismoApp {
     }
   }
 
-  _getCockpitCamMount(carDef) {
-    const hood = this._getHoodCamMount(carDef);
-    if (carDef.isF12026 || carDef.isOpenWheel) {
-      const hasHalo = !!(carDef.isF12026 || carDef.bodyStyle === "f1_halo_2020");
-      return {
-        isF1: true,
-        hasHalo,
-        sideOffset: 0,
-        seatSide: "CENTER",
-        y: hasHalo ? 0.82 : 0.78,
-        z: hasHalo ? 0.68 : 0.56,
-        fov: 75,
-      };
-    }
-    const isCenterSeat =
-      carDef.id === "mclaren_f1_lm" ||
-      carDef.bodyStyle === "lemans_gt1" ||
-      carDef.bodyStyle === "lemans_classic";
-    if (isCenterSeat) {
-      return {
-        isF1: false,
-        hasHalo: false,
-        sideOffset: 0,
-        seatSide: "CENTER",
-        y: hood.y + 0.04,
-        z: hood.z + 0.02,
-        fov: 74,
-      };
-    }
-    const origin = (carDef.origin || "").toUpperCase();
-    const isRHD =
-      origin.includes("JAPAN") ||
-      origin.includes("UK") ||
-      origin.includes("BRITAIN") ||
-      origin.includes("ENGLAND");
-    return {
-      isF1: false,
-      hasHalo: false,
-      sideOffset: isRHD ? 0.28 : -0.28,
-      seatSide: isRHD ? "RHD" : "LHD",
-      y: hood.y + 0.04,
-      z: hood.z + 0.02,
-      fov: 74,
-    };
-  }
-
   _shortCarLabel(carDef) {
     const map = {
       r34_gtr: "GT-R R34",
@@ -6408,7 +6378,9 @@ class PixelTurismoApp {
       this.state === "RACING" &&
       !!(this.keys["KeyQ"] || this.touchState.lookBack || this.gamepadState?.lookBack);
     const hoodMount = this._getHoodCamMount(p.def);
-    const cockpitMount = this._getCockpitCamMount(p.def);
+    const inCockpitPOV = this.camMode === 3 && !isFinishCinema && !lookingBack;
+    const playerCarIdx = CAR_DEFS.indexOf(p.def);
+    const playerCockpit = inCockpitPOV ? this._getCockpitMeshes(playerCarIdx, p.colorIdx) : null;
 
     // Smooth camera heading & vertical slope with dt-independent exponential damping,
     // then place chase camera at a RIGID offset from interpolated pPose.pos so distance NEVER jitters!
@@ -6492,22 +6464,23 @@ class PixelTurismoApp {
       desiredTarget = Vec3.add(pPose.pos, Vec3.add(Vec3.scale(fwd, 24), [0, hy - 0.16 + sSample.tangent[1] * 8, 0]));
       fov = 72;
     } else {
-      // COCKPIT / DRIVER POV: road-aligned driver eye position + tight near plane (0.10) + smooth G-force micro-dynamics
+      // REAL 3D COCKPIT / DRIVER POV: seated inside the 3D cockpit geometry with smooth 120Hz G-force micro-dynamics
       const hX = Math.sin(pPose.heading);
       const hZ = Math.cos(pPose.heading);
       const slopeAlongH = -(hX * sSample.up[0] + hZ * sSample.up[2]) / Math.max(0.25, sSample.up[1]);
       const pFwd = Vec3.norm([hX, slopeAlongH, hZ]);
-      const pLeft = Vec3.norm(Vec3.cross(sSample.up, pFwd));
+      const pLeft = Vec3.norm(Vec3.cross(sSample.up, pFwd)); // matches car-local +X!
       const pUp = Vec3.norm(Vec3.cross(pFwd, pLeft));
-      const driverRight = Vec3.scale(pLeft, -1);
 
-      const latOff = cockpitMount.sideOffset - this.cockpitRoll * 0.55;
-      const vertOff = cockpitMount.y - this.cockpitPitch * 0.30;
+      const ep = playerCockpit.eyePos;
+      const lx = ep[0] + this.cockpitRoll * 0.34;
+      const ly = ep[1] - this.cockpitPitch * 0.20;
+      const lz = ep[2];
       desiredEye = Vec3.add(
         pPose.pos,
         Vec3.add(
-          Vec3.scale(pFwd, cockpitMount.z),
-          Vec3.add(Vec3.scale(pUp, vertOff), Vec3.scale(driverRight, latOff))
+          Vec3.scale(pFwd, lz),
+          Vec3.add(Vec3.scale(pUp, ly), Vec3.scale(pLeft, lx))
         )
       );
       desiredTarget = Vec3.add(
@@ -6515,13 +6488,13 @@ class PixelTurismoApp {
         Vec3.add(
           Vec3.scale(pFwd, 24.0),
           Vec3.add(
-            Vec3.scale(pUp, -0.34 - this.cockpitPitch * 2.6),
-            Vec3.scale(driverRight, this.cockpitRoll * 1.2)
+            Vec3.scale(pUp, -0.58 - this.cockpitPitch * 2.1),
+            Vec3.scale(pLeft, -this.cockpitRoll * 0.85)
           )
         )
       );
-      fov = cockpitMount.fov + Math.min(6, Math.abs(pPose.speed) * 0.055);
-      nearPlane = 0.10;
+      fov = playerCockpit.fov + Math.min(5, Math.abs(pPose.speed) * 0.045);
+      nearPlane = 0.08;
     }
 
     if (!isFinishCinema) {
@@ -6661,17 +6634,21 @@ class PixelTurismoApp {
 
     for (const item of carRenderItems) {
       const { car, pose, baseMat, bodyMat, meshes } = item;
-      this._drawCarModel(
-        car.def,
-        meshes,
-        bodyMat,
-        pose.steerAngle,
-        pose.wheelSpin,
-        car.braking,
-        car.activeWingOpen,
-        baseMat,
-        !!car.isPlayer
-      );
+      if (car.isPlayer && inCockpitPOV && playerCockpit) {
+        this._draw3DCockpitCar(car, pose, baseMat, bodyMat, meshes, playerCockpit);
+      } else {
+        this._drawCarModel(
+          car.def,
+          meshes,
+          bodyMat,
+          pose.steerAngle,
+          pose.wheelSpin,
+          car.braking,
+          car.activeWingOpen,
+          baseMat,
+          !!car.isPlayer
+        );
+      }
     }
 
     this.renderer.drawParticles(this.particles);
@@ -6702,312 +6679,119 @@ class PixelTurismoApp {
     }
 
     this.renderer.endFrame(postFx);
-    this._updateCockpitOverlay(p, pPose, cockpitMount, isFinishCinema, lookingBack);
+    const hudEl = document.getElementById("hud");
+    if (hudEl) hudEl.classList.toggle("cockpit-active", inCockpitPOV && (this.state === "RACING" || this.state === "PAUSED"));
   }
 
-  _updateCockpitOverlay(p, pPose, cockpitMount, isFinishCinema, lookingBack) {
-    const hud = document.getElementById("hud");
-    const canvas = this.cockpitCanvas;
-    const ctx = this.cockpitCtx;
-    if (!canvas || !ctx) return;
+  _draw3DCockpitCar(car, pose, baseMat, bodyMat, meshes, cockpit) {
+    const bodyOpts = { isCar: true, isPlayerCar: true };
+    const partOpts = { isCar: false, isPlayerCar: true };
+    const assets = this.cockpitDisplayAssets;
 
-    const showCockpit =
-      this.camMode === 3 &&
-      !isFinishCinema &&
-      !lookingBack &&
-      (this.state === "RACING" || this.state === "PAUSED");
+    // 1. Real 3D forward cockpit chassis (open tub + nose/hood + suspension/A-pillars + mirrors)
+    this.renderer.drawMesh(cockpit.chassis, bodyMat, false, bodyOpts);
 
-    if (hud) hud.classList.toggle("cockpit-active", showCockpit);
-    canvas.classList.toggle("hidden", !showCockpit);
-    if (!showCockpit) return;
+    // 2. For F1 / Open-Wheel: render the car's real 3D front wheels spinning & steering at the ends of the wishbones!
+    if (cockpit.isF1) {
+      for (const [wx, wy, wz, isFront] of meshes.wheelPositions) {
+        if (!isFront) continue;
+        let wm = Mat4.multiply(baseMat, Mat4.translation(wx, wy, wz));
+        if (Math.abs(pose.steerAngle) > 0.001) {
+          wm = Mat4.multiply(wm, Mat4.rotateY(pose.steerAngle));
+        }
+        wm = Mat4.multiply(wm, Mat4.rotateX(pose.wheelSpin));
+        this.renderer.drawMesh(meshes.wheel, wm, false, partOpts);
+      }
+    }
 
-    this._drawCockpitOverlay(ctx, canvas.width, canvas.height, p, pPose, cockpitMount);
-  }
+    // 3. Real 3D rotating steering wheel mounted at cockpit.wheelPos
+    const wp = cockpit.wheelPos;
+    let wheelMat = Mat4.multiply(bodyMat, Mat4.translation(wp[0], wp[1], wp[2]));
+    wheelMat = Mat4.multiply(wheelMat, Mat4.rotateX(cockpit.wheelTilt));
+    wheelMat = Mat4.multiply(wheelMat, Mat4.rotateZ(-(pose.steerAngle || 0) * cockpit.steerGain));
+    this.renderer.drawMesh(cockpit.wheel, wheelMat, false, partOpts);
 
-  _drawCockpitOverlay(ctx, w, h, p, pPose, cockpitMount) {
-    ctx.clearRect(0, 0, w, h);
+    // 4. Live 3D cockpit telemetry (3D LEDs + 3D 7-segment Gear & Speed on F1 wheel; shift LED on GT dash)
+    const redline = car.def.redlineRPM || 8500;
+    const rpmFrac = Math.max(0, Math.min(1, (car.rpm || 1200) / redline));
 
-    const gSwayX = -(this.cockpitRoll || 0) * 140;
-    const gPitchY = (this.cockpitPitch || 0) * 120;
-    const colorDef = p.def.colors?.[p.colorIdx] || { hex: "#e62424", accent: "#e62424" };
-    const accentHex = colorDef.accent || colorDef.hex || "#ff3b3b";
-    const redline = p.def.redlineRPM || 8500;
-    const rpmFrac = Math.max(0, Math.min(1, (p.rpm || 1200) / redline));
-    const speedKmh = Math.round(Math.abs(pPose.speed || 0) * 3.6);
-    const gearStr = p.gear === -1 ? "R" : p.gear === 0 ? "N" : String(p.gear || 1);
-
-    if (cockpitMount.isF1) {
-      // === F1 / OPEN-WHEEL COCKPIT OVERLAY ===
-      // Slim dark visor brow along very top (non-obstructive)
-      const browGrad = ctx.createLinearGradient(0, 0, 0, h * 0.055);
-      browGrad.addColorStop(0, "rgba(6, 9, 16, 0.72)");
-      browGrad.addColorStop(1, "rgba(6, 9, 16, 0)");
-      ctx.fillStyle = browGrad;
-      ctx.fillRect(0, 0, w, h * 0.055);
-
-      // Low carbon cockpit tub side shoulders (bottom-left & bottom-right)
-      ctx.fillStyle = "#0e121a";
-      ctx.beginPath();
-      ctx.moveTo(0, h * 0.74 + gPitchY);
-      ctx.lineTo(w * 0.17 + gSwayX * 0.4, h * 0.87 + gPitchY);
-      ctx.lineTo(w * 0.25 + gSwayX * 0.4, h);
-      ctx.lineTo(0, h);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(w, h * 0.74 + gPitchY);
-      ctx.lineTo(w * 0.83 + gSwayX * 0.4, h * 0.87 + gPitchY);
-      ctx.lineTo(w * 0.75 + gSwayX * 0.4, h);
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fill();
-
-      // Team-colored cockpit rim piping
-      ctx.strokeStyle = accentHex;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, h * 0.74 + gPitchY);
-      ctx.lineTo(w * 0.17 + gSwayX * 0.4, h * 0.87 + gPitchY);
-      ctx.moveTo(w, h * 0.74 + gPitchY);
-      ctx.lineTo(w * 0.83 + gSwayX * 0.4, h * 0.87 + gPitchY);
-      ctx.stroke();
-
-      // Steering column cowl
-      const cx = w * 0.50 + gSwayX;
-      const cy = h * 0.89 + gPitchY;
-      ctx.fillStyle = "#0a0d14";
-      ctx.fillRect(cx - 26, cy, 52, h - cy + 10);
-
-      // Rotating rectangular F1 Steering Wheel
-      const wheelRot = -(pPose.steerAngle || 0) * 1.85;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(wheelRot);
-
-      // Outer carbon butterfly plate
-      const ww = 166;
-      const wh = 96;
-      ctx.fillStyle = "#161b26";
-      ctx.strokeStyle = "#3a4660";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(-ww * 0.5, -wh * 0.5, ww, wh, 14);
-      ctx.fill();
-      ctx.stroke();
-
-      // Ergonomic side grips (left & right)
-      ctx.fillStyle = "#0c0f16";
-      ctx.strokeStyle = "#2b354b";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(-ww * 0.5 - 6, -wh * 0.36, 22, wh * 0.76, 8);
-      ctx.roundRect(ww * 0.5 - 16, -wh * 0.36, 22, wh * 0.76, 8);
-      ctx.fill();
-      ctx.stroke();
-
-      // Top 15-LED Shift Light Bar
+    if (cockpit.isF1 && assets) {
+      // 15 tiny 3D shift LEDs along the top brow of the F1 wheel (x from +0.068 left to -0.068 right)
       const ledCount = 15;
-      const ledSpan = 104;
       const flash = rpmFrac > 0.94 && Math.floor((this.raceTime || 0) * 16) % 2 === 0;
       for (let i = 0; i < ledCount; i++) {
-        const lx = -ledSpan * 0.5 + (i / (ledCount - 1)) * ledSpan;
+        const lx = 0.068 - (i / (ledCount - 1)) * 0.136;
         const threshold = 0.52 + (i / ledCount) * 0.44;
-        const lit = rpmFrac >= threshold;
-        let col = "#1d2433";
-        if (lit) {
-          if (flash) col = "#ffffff";
-          else if (i < 5) col = "#22e568";
-          else if (i < 10) col = "#ff3838";
-          else col = "#1ae0f0";
+        let ledMesh = assets.ledOff;
+        if (rpmFrac >= threshold) {
+          if (flash) ledMesh = assets.ledWhite;
+          else if (i < 5) ledMesh = assets.ledGreen;
+          else if (i < 10) ledMesh = assets.ledRed;
+          else ledMesh = assets.ledCyan;
         }
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.arc(lx, -wh * 0.38, 2.6, 0, Math.PI * 2);
-        ctx.fill();
+        const lm = Mat4.multiply(wheelMat, Mat4.translation(lx, 0.064, -0.0155));
+        this.renderer.drawMesh(ledMesh, lm, true, partOpts);
       }
 
-      // Central retro LCD screen
-      ctx.fillStyle = "#070b14";
-      ctx.strokeStyle = "#2c3d5e";
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(-44, -26, 88, 52);
-      ctx.strokeRect(-44, -26, 88, 52);
-
-      // Gear readout
-      ctx.fillStyle = rpmFrac > 0.92 ? "#ff4c4c" : "#1ae0f0";
-      ctx.font = "bold 24px monospace";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(gearStr, -16, -2);
-
-      // Digital speed readout
-      ctx.fillStyle = "#eef4ff";
-      ctx.font = "bold 13px monospace";
-      ctx.textAlign = "right";
-      ctx.fillText(String(speedKmh).padStart(3, "0"), 38, -7);
-      ctx.fillStyle = "#7c94be";
-      ctx.font = "bold 8px monospace";
-      ctx.fillText("KM/H", 38, 5);
-
-      // ERS / MOM or RPM bar along bottom of LCD
-      const barFrac = p.def.isF12026 ? Math.max(0, Math.min(1, p.ersCharge ?? 1)) : rpmFrac;
-      ctx.fillStyle = "#182235";
-      ctx.fillRect(-38, 15, 76, 6);
-      ctx.fillStyle = p.def.isF12026 ? (p.momActive ? "#ff9518" : "#1ae0f0") : accentHex;
-      ctx.fillRect(-38, 15, 76 * barFrac, 6);
-
-      // Retro rotary dials & buttons on left/right cheeks
-      const btnColors = ["#e62424", "#f5c418", "#22c55e", "#38bdf8"];
-      for (let b = 0; b < 2; b++) {
-        ctx.fillStyle = btnColors[b];
-        ctx.beginPath();
-        ctx.arc(-58, -12 + b * 22, 4.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = btnColors[b + 2];
-        ctx.beginPath();
-        ctx.arc(58, -12 + b * 22, 4.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    } else {
-      // === ROAD / GT / LE MANS COCKPIT OVERLAY ===
-      // Slim upper windshield sunstrip
-      ctx.fillStyle = "rgba(8, 11, 18, 0.78)";
-      ctx.fillRect(0, 0, w, h * 0.045);
-      ctx.fillStyle = "rgba(18, 25, 40, 0.45)";
-      ctx.fillRect(0, h * 0.045, w, h * 0.018);
-
-      // Subtle retro center rearview mirror housing (small, clear of track horizon)
-      ctx.fillStyle = "#0b0e15";
-      ctx.strokeStyle = "#2b354b";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(w * 0.43 + gSwayX * 0.25, h * 0.032, w * 0.14, h * 0.048, 4);
-      ctx.fill();
-      ctx.stroke();
-
-      // Slim angled A-pillars on far left & right edges (preserves wide peripheral FOV)
-      ctx.fillStyle = "#0d111a";
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(w * 0.055 + gSwayX * 0.2, 0);
-      ctx.lineTo(w * 0.025 + gSwayX * 0.2, h * 0.80 + gPitchY * 0.5);
-      ctx.lineTo(0, h * 0.80 + gPitchY * 0.5);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(w, 0);
-      ctx.lineTo(w * 0.945 + gSwayX * 0.2, 0);
-      ctx.lineTo(w * 0.975 + gSwayX * 0.2, h * 0.80 + gPitchY * 0.5);
-      ctx.lineTo(w, h * 0.80 + gPitchY * 0.5);
-      ctx.closePath();
-      ctx.fill();
-
-      // Dashboard cowl across bottom edge
-      const wheelCx =
-        w * (cockpitMount.seatSide === "RHD" ? 0.52 : cockpitMount.seatSide === "LHD" ? 0.48 : 0.50) +
-        gSwayX;
-      const dashY = h * 0.835 + gPitchY;
-      ctx.fillStyle = "#10141e";
-      ctx.beginPath();
-      ctx.moveTo(0, dashY + 12);
-      ctx.lineTo(wheelCx - 110, dashY + 4);
-      ctx.quadraticCurveTo(wheelCx, dashY - 30, wheelCx + 110, dashY + 4);
-      ctx.lineTo(w, dashY + 12);
-      ctx.lineTo(w, h + 10);
-      ctx.lineTo(0, h + 10);
-      ctx.closePath();
-      ctx.fill();
-
-      // Subtle dashboard ridge highlight
-      ctx.strokeStyle = "#2b3752";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, dashY + 12);
-      ctx.lineTo(wheelCx - 110, dashY + 4);
-      ctx.quadraticCurveTo(wheelCx, dashY - 30, wheelCx + 110, dashY + 4);
-      ctx.lineTo(w, dashY + 12);
-      ctx.stroke();
-
-      // Dashboard shift-light pip behind wheel binnacle
-      if (rpmFrac > 0.88) {
-        const blink = rpmFrac < 0.95 || Math.floor((this.raceTime || 0) * 14) % 2 === 0;
-        if (blink) {
-          ctx.fillStyle = rpmFrac > 0.94 ? "#ff3838" : "#f5c418";
-          ctx.beginPath();
-          ctx.arc(wheelCx, dashY - 12, 3.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
+      // 3D 7-segment Gear indicator on the left side of the wheel LCD (+X is screen left)
+      const gearChar = car.gear === -1 ? "R" : car.gear === 0 ? "N" : String(Math.min(9, Math.max(1, car.gear || 1)));
+      const gearSet = rpmFrac > 0.92 ? assets.digitsRed : assets.digitsCyan;
+      const gearMesh = gearSet[gearChar] || gearSet["1"];
+      if (gearMesh) {
+        const gm = Mat4.multiply(
+          wheelMat,
+          Mat4.multiply(Mat4.translation(0.030, 0.008, -0.0168), Mat4.scale(1.32, 1.32, 1.0))
+        );
+        this.renderer.drawMesh(gearMesh, gm, true, partOpts);
       }
 
-      // Rotating Circular 3-Spoke Sport Steering Wheel
-      const wheelCy = h * 0.94 + gPitchY;
-      const wheelR = 76;
-      const wheelRot = -(pPose.steerAngle || 0) * 2.45;
-      ctx.save();
-      ctx.translate(wheelCx, wheelCy);
-      ctx.rotate(wheelRot);
+      // 3D 7-segment 3-digit KM/H speed on the right side of the wheel LCD
+      const spdStr = String(Math.min(999, Math.round(Math.abs(pose.speed || 0) * 3.6))).padStart(3, "0");
+      for (let d = 0; d < 3; d++) {
+        const dMesh = assets.digitsWhite[spdStr[d]];
+        if (!dMesh) continue;
+        const dx = 0.000 - d * 0.0165;
+        const dm = Mat4.multiply(
+          wheelMat,
+          Mat4.multiply(Mat4.translation(dx, 0.010, -0.0168), Mat4.scale(0.82, 0.82, 1.0))
+        );
+        this.renderer.drawMesh(dMesh, dm, true, partOpts);
+      }
 
-      // 3 brushed-metal spokes
-      ctx.strokeStyle = "#4c5973";
-      ctx.lineWidth = 11;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(-wheelR + 8, 2);
-      ctx.lineTo(wheelR - 8, 2);
-      ctx.moveTo(0, 6);
-      ctx.lineTo(0, wheelR - 8);
-      ctx.stroke();
+      // 3D ERS / RPM bar along bottom of LCD
+      const barFrac = car.def.isF12026 ? Math.max(0.02, Math.min(1, car.ersCharge ?? 1)) : Math.max(0.02, rpmFrac);
+      const bgM = Mat4.multiply(wheelMat, Mat4.translation(0, -0.0155, -0.0162));
+      this.renderer.drawMesh(assets.barBg, bgM, true, partOpts);
+      const fillMesh = car.def.isF12026 && car.momActive ? assets.barOrange : assets.barCyan;
+      const fillX = (1 - barFrac) * 0.044; // anchor left edge (+X)
+      const fillM = Mat4.multiply(
+        wheelMat,
+        Mat4.multiply(Mat4.translation(fillX, -0.0155, -0.0170), Mat4.scale(barFrac, 1, 1))
+      );
+      this.renderer.drawMesh(fillMesh, fillM, true, partOpts);
+    } else if (!cockpit.isF1 && assets && cockpit.shiftLedPos && rpmFrac > 0.86) {
+      // GT dashboard 3D shift-light LED above gauge binnacle
+      const blink = rpmFrac < 0.94 || Math.floor((this.raceTime || 0) * 14) % 2 === 0;
+      if (blink) {
+        const slp = cockpit.shiftLedPos;
+        const slm = Mat4.multiply(bodyMat, Mat4.translation(slp[0], slp[1], slp[2]));
+        this.renderer.drawMesh(rpmFrac > 0.94 ? assets.ledRed : assets.ledYellow, slm, true, partOpts);
+      }
+    }
 
-      // Inner dark metallic spoke detail
-      ctx.strokeStyle = "#242c3c";
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(-wheelR + 14, 2);
-      ctx.lineTo(wheelR - 14, 2);
-      ctx.moveTo(0, 10);
-      ctx.lineTo(0, wheelR - 14);
-      ctx.stroke();
-
-      // Outer leather wheel rim
-      ctx.strokeStyle = "#181d27";
-      ctx.lineWidth = 13;
-      ctx.beginPath();
-      ctx.arc(0, 0, wheelR, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Rim bevel highlight
-      ctx.strokeStyle = "#354159";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(0, 0, wheelR - 6, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Top-dead-center racing marker stripe
-      ctx.strokeStyle = accentHex;
-      ctx.lineWidth = 13;
-      ctx.beginPath();
-      ctx.arc(0, 0, wheelR, -Math.PI * 0.5 - 0.08, -Math.PI * 0.5 + 0.08);
-      ctx.stroke();
-
-      // Center horn boss + PT badge
-      ctx.fillStyle = "#111520";
-      ctx.strokeStyle = "#455576";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 2, 20, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = "#dce7ff";
-      ctx.font = "bold 10px monospace";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("PT", 0, 2);
-
-      ctx.restore();
+    // 5. Modern F1 3D Halo: solid upper hoop + configurable center pillar (transparent / hidden / solid)
+    if (cockpit.hasHalo) {
+      if (cockpit.haloRing) {
+        this.renderer.drawMesh(cockpit.haloRing, bodyMat, false, bodyOpts);
+      }
+      if (cockpit.haloPillar && this.haloMode !== "hidden") {
+        const pillarAlpha = this.haloMode === "solid" ? 1.0 : 0.28;
+        this.renderer.drawMesh(cockpit.haloPillar, bodyMat, false, {
+          isCar: true,
+          isPlayerCar: true,
+          alpha: pillarAlpha,
+        });
+      }
     }
   }
 
