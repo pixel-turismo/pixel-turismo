@@ -184,10 +184,10 @@ export class MeshBuilder {
       const sy1 = cy + c1 * shoulderR, sz1 = cz + s1 * shoulderR;
       const n = Vec3.norm([0, (c0 + c1) * 0.5, (s0 + s1) * 0.5]);
 
-      // Center tread + beveled tire shoulders (eliminates sharp-edge cylinder look)
-      this.addQuad([treadX0, y00, z00], [treadX1, y00, z00], [treadX1, y01, z01], [treadX0, y01, z01], tireColor, [3, 2], [0, 0, 1, 1], n);
-      this.addQuad([treadX1, y00, z00], [x1, sy0, sz0], [x1, sy1, sz1], [treadX1, y01, z01], sidewallCol, [2, 2]);
-      this.addQuad([x0, sy0, sz0], [treadX0, y00, z00], [treadX0, y01, z01], [x0, sy1, sz1], sidewallCol, [2, 2]);
+      // Center tread + beveled tire shoulders (strictly outward CCW winding: t × +X = +r!)
+      this.addQuad([treadX0, y00, z00], [treadX0, y01, z01], [treadX1, y01, z01], [treadX1, y00, z00], tireColor, [3, 2], [0, 0, 1, 1], n);
+      this.addQuad([treadX1, y00, z00], [treadX1, y01, z01], [x1, sy1, sz1], [x1, sy0, sz0], sidewallCol, [2, 2]);
+      this.addQuad([x0, sy0, sz0], [x0, sy1, sz1], [treadX0, y01, z01], [treadX0, y00, z00], sidewallCol, [2, 2]);
 
       const ry0 = cy + c0 * rimR, rz0 = cz + s0 * rimR;
       const ry1 = cy + c1 * rimR, rz1 = cz + s1 * rimR;
@@ -202,15 +202,16 @@ export class MeshBuilder {
       this.addQuad([x1, ly0, lz0], [x1, ry0, rz0], [x1, ry1, rz1], [x1, ly1, lz1], lipCol, [2, 2], [0, 0, 1, 1], [1, 0, 0]);
       this.addQuad([x0, ry0, rz0], [x0, ly0, lz0], [x0, ly1, lz1], [x0, ry1, rz1], lipCol, [2, 2], [0, 0, 1, 1], [-1, 0, 0]);
 
-      // Recessed rim barrel wall (creates real depth!)
+      // Recessed rim barrel wall (faces inward -r so visible looking into the wheel dish!)
       this.addQuad([dishX1, ly0, lz0], [x1, ly0, lz0], [x1, ly1, lz1], [dishX1, ly1, lz1], deepDish ? lipCol : barrelDark, [2, 2]);
       this.addQuad([x0, ly0, lz0], [dishX0, ly0, lz0], [dishX0, ly1, lz1], [x0, ly1, lz1], deepDish ? lipCol : barrelDark, [2, 2]);
 
-      // Recessed dark wheel backing + metallic brake rotor visible through spokes
+      // Recessed dark wheel backing + metallic brake rotor + solid closed inner drum (zero see-through!)
       const dy0 = cy + c0 * discR, dz0 = cz + s0 * discR;
       const dy1 = cy + c1 * discR, dz1 = cz + s1 * discR;
       this.addQuad([discX1, dy0, dz0], [discX1, ly0, lz0], [discX1, ly1, lz1], [discX1, dy1, dz1], barrelDark, [2, 2], [0, 0, 1, 1], [1, 0, 0]);
       this.addQuad([discX0, ly0, lz0], [discX0, dy0, dz0], [discX0, dy1, dz1], [discX0, ly1, lz1], barrelDark, [2, 2], [0, 0, 1, 1], [-1, 0, 0]);
+      this.addQuad([discX0, dy0, dz0], [discX0, dy1, dz1], [discX1, dy1, dz1], [discX1, dy0, dz0], barrelDark, [2, 2], [0, 0, 1, 1], n);
       this.addTri([discX1, cy, cz], [discX1, dy0, dz0], [discX1, dy1, dz1], [1, 0, 0], discCol, discCol, discCol, [u0, v0], [u1, v0], [u1, v1]);
       this.addTri([discX0, cy, cz], [discX0, dy1, dz1], [discX0, dy0, dz0], [-1, 0, 0], discCol, discCol, discCol, [u0, v0], [u1, v0], [u1, v1]);
 

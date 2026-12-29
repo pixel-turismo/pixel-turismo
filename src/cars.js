@@ -2687,29 +2687,9 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     primary
   );
 
-  // 4. Sculpted Flared Wheel Arches / Muscular Haunches (flush with wheel width, zero clipping)
+  // Flush wheel track positions (smooth continuous body flanks with zero protruding fender boxes)
   const frontX = hw * frontTrackMult;
   const rearX = hw * rearTrackMult;
-  const archTopY = Math.min(topY + 0.025, wheelRadius * 2 + 0.055);
-  const archColor = carDef.bodyStyle === "lemans_gt1" || carDef.bodyStyle === "hyper_lm" ? primary : primary;
-  for (const s of [-1, 1]) {
-    // Front muscular fender flare
-    if (carDef.bodyStyle !== "lemans_gt1") {
-      body.addPrism(
-        s * (frontX + wheelWidth * 0.02), beltY * 0.96, archTopY,
-        -0.14, zF - 0.42, 0.14, zF + 0.40,
-        -0.08, zF - 0.28, 0.08, zF + 0.28,
-        archColor
-      );
-    }
-    // Rear muscular haunch flare (wider on GT / supercars / 911 / Supra / RX-7!)
-    body.addPrism(
-      s * (rearX + wheelWidth * 0.03), beltY * 0.95, archTopY + 0.02,
-      -0.16, zR - 0.44, 0.16, zR + 0.46,
-      -0.09, zR - 0.30, 0.09, zR + 0.32,
-      archColor
-    );
-  }
 
   // Cabin / Greenhouse (Streamlined multi-facet windshield, fastback rear glass, pillars & roof crown)
   const roofY0 = 0.26 + bodyHeight - 0.04;
