@@ -309,8 +309,8 @@
         <button id="btn-tracks-back" class="gt-btn small">◀ 更換車輛</button>
         <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />WORLD CIRCUITS // 世界真實 F1 賽道地圖</div>
         <div id="wc-region-tabs" class="wc-region-tabs" role="tablist" aria-label="賽道地區篩選">
-          <button type="button" class="wc-region-tab active" data-region="all">🌍 ALL <span class="wc-count">(7)</span></button>
-          <button type="button" class="wc-region-tab" data-region="europe">🇪🇺 EUROPE <span class="wc-count">(4)</span></button>
+          <button type="button" class="wc-region-tab active" data-region="all">🌍 ALL <span class="wc-count">(8)</span></button>
+          <button type="button" class="wc-region-tab" data-region="europe">🇪🇺 EUROPE <span class="wc-count">(5)</span></button>
           <button type="button" class="wc-region-tab" data-region="asia_me">🌏 ASIA &amp; ME <span class="wc-count">(3)</span></button>
         </div>
       </div>
@@ -368,6 +368,12 @@
               <line class="wc-pin-leader" x1="0" y1="0" x2="28" y2="20" />
               <circle class="wc-pin-ring" r="12" /><circle class="wc-pin-dot" r="5" />
               <text x="32" y="25" text-anchor="start">MONZA</text>
+            </g>
+            <g class="wc-pin" data-map-track="red_bull_ring" data-region="europe" transform="translate(528,134)" role="button" tabindex="0">
+              <circle class="wc-pin-hit" r="22" />
+              <line class="wc-pin-leader" x1="0" y1="0" x2="38" y2="-14" />
+              <circle class="wc-pin-ring" r="12" /><circle class="wc-pin-dot" r="5" />
+              <text x="42" y="-12" text-anchor="start">RED BULL RING</text>
             </g>
             <g class="wc-pin" data-map-track="yas_marina" data-region="asia_me" transform="translate(634,212)" role="button" tabindex="0">
               <circle class="wc-pin-hit" r="22" />
@@ -1132,7 +1138,7 @@
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-  <script type="module" src="src/main.js?v=70"></script>
+  <script type="module" src="src/main.js?v=71"></script>
   <script>
     if (
       "serviceWorker" in navigator &&

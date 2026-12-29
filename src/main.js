@@ -1,6 +1,6 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=2";
 import { MeshBuilder, RetroRenderer } from "./renderer.js?v=34";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=31";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=32";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,
@@ -1233,7 +1233,7 @@ class PixelTurismoApp {
         const tab = e.target.closest("[data-region]");
         if (!tab) return;
         this.selectedTrackRegion = tab.dataset.region || "all";
-        const europeIds = ["monza", "silverstone", "spa", "monaco"];
+        const europeIds = ["monza", "silverstone", "spa", "monaco", "red_bull_ring"];
         const isInRegion = (tr) =>
           this.selectedTrackRegion === "all"
             ? true
@@ -3154,7 +3154,7 @@ class PixelTurismoApp {
     document.getElementById("tt-unlimited-pill").classList.toggle("hidden", !isTT);
     if (!isTT) this._updatePrizePreview();
 
-    const europeIds = ["monza", "silverstone", "spa", "monaco"];
+    const europeIds = ["monza", "silverstone", "spa", "monaco", "red_bull_ring"];
     const region = this.selectedTrackRegion || "all";
     const isInRegion = (tr) =>
       region === "all" ? true : region === "europe" ? europeIds.includes(tr.id) : !europeIds.includes(tr.id);

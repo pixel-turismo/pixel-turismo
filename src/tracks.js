@@ -1872,6 +1872,186 @@ export const TRACK_DEFS = [
       { x: -42.12, y: 0.6, z: 90.94, w: 15.2 },
     ],
   },
+  {
+    id: "red_bull_ring",
+    unlockLicense: "B",
+    unlockLabel: "需國內 B 級執照",
+    name: "RED BULL RING",
+    zhName: "奧地利 紅牛賽道",
+    country: "AUSTRIA",
+    realLength: "4.318 km",
+    corners: 10,
+    difficulty: "★★★☆☆",
+    description: "阿爾卑斯山谷高速短圈！僅 10 個彎卻擁有高達 65 公尺海拔起伏：T1 急上坡直衝 T3 髮夾頂點，再連續下坡高速俯衝返終點，配以中央巨型紅牛雕塑地標。",
+    kerbTile: [1, 0],
+    barrierTile: [1, 1],
+    barrierOffset: 4.8,
+    theme: {
+      skyTop: [0.14, 0.44, 0.88],
+      skyHorizon: [0.70, 0.86, 0.98],
+      groundColor: [0.22, 0.44, 0.22],
+      fogColor: [0.74, 0.87, 0.96],
+      fogStart: 320,
+      fogEnd: 980,
+      sunDir: [0.42, 0.84, 0.34],
+      grassTint: [0.80, 0.98, 0.78],
+      treeStyle: "ardennes_pine",
+    },
+    points: [
+      { x: 184.15, y: 4.82, z: 282.58, w: 14.8 },
+      { x: 164.28, y: 4.97, z: 282.7, w: 14.8 },
+      { x: 144.42, y: 5.23, z: 282.72, w: 14.8 },
+      { x: 124.55, y: 5.63, z: 282.73, w: 14.8 },
+      { x: 104.68, y: 6.16, z: 282.74, w: 14.8 },
+      { x: 84.81, y: 6.78, z: 282.75, w: 14.8 },
+      { x: 64.94, y: 7.45, z: 282.75, w: 14.8 },
+      { x: 45.07, y: 8.11, z: 282.76, w: 14.8 },
+      { x: 25.2, y: 8.74, z: 282.77, w: 14.8 },
+      { x: 5.34, y: 9.29, z: 282.78, w: 14.8 },
+      { x: -14.53, y: 9.72, z: 282.79, w: 14.8 },
+      { x: -34.4, y: 10.01, z: 282.79, w: 14.8 },
+      { x: -54.27, y: 10.23, z: 282.8, w: 14.8 },
+      { x: -74.14, y: 10.54, z: 282.81, w: 15.6 },
+      { x: -93.97, y: 11.05, z: 282.72, w: 15.6 },
+      { x: -113.15, y: 11.72, z: 281.37, w: 15.6, bank: -1.28 },
+      { x: -128.67, y: 12.36, z: 274.68, w: 15.6, bank: -2.4 },
+      { x: -137.17, y: 12.79, z: 259.4, w: 15.6, bank: -0.68 },
+      { x: -143.5, y: 13.05, z: 240.9, w: 15.6 },
+      { x: -150.1, y: 13.27, z: 222.17, w: 15.6 },
+      { x: -156.99, y: 13.6, z: 203.53, w: 15.6 },
+      { x: -163.98, y: 14.08, z: 184.94, w: 15.6 },
+      { x: -171.08, y: 14.68, z: 166.38, w: 14.8 },
+      { x: -178.3, y: 15.39, z: 147.87, w: 14.8 },
+      { x: -185.46, y: 16.18, z: 129.34, w: 14.8 },
+      { x: -192.25, y: 17.01, z: 110.68, w: 14.8 },
+      { x: -198.51, y: 17.86, z: 91.84, w: 14.8 },
+      { x: -204.09, y: 18.69, z: 72.78, w: 14.8 },
+      { x: -209.24, y: 19.47, z: 53.59, w: 14.8 },
+      { x: -213.9, y: 20.17, z: 34.29, w: 14.8 },
+      { x: -218.14, y: 20.76, z: 14.88, w: 14.8 },
+      { x: -222.03, y: 21.23, z: -4.6, w: 14.8 },
+      { x: -225.44, y: 21.55, z: -24.17, w: 14.8 },
+      { x: -228.66, y: 21.73, z: -43.77, w: 14.8 },
+      { x: -231.84, y: 21.85, z: -63.38, w: 14.8 },
+      { x: -235.0, y: 22.0, z: -83.0, w: 14.8 },
+      { x: -238.31, y: 22.23, z: -102.58, w: 14.8 },
+      { x: -242.37, y: 22.57, z: -121.98, w: 14.8 },
+      { x: -247.73, y: 22.99, z: -141.07, w: 14.8 },
+      { x: -254.08, y: 23.48, z: -159.86, w: 14.8 },
+      { x: -261.73, y: 24.02, z: -178.16, w: 14.8 },
+      { x: -270.1, y: 24.59, z: -196.16, w: 14.8 },
+      { x: -279.13, y: 25.16, z: -213.84, w: 14.8 },
+      { x: -288.77, y: 25.72, z: -231.2, w: 14.8 },
+      { x: -298.65, y: 26.23, z: -248.44, w: 14.8 },
+      { x: -308.57, y: 26.68, z: -265.65, w: 15.6 },
+      { x: -318.55, y: 27.05, z: -282.83, w: 15.6 },
+      { x: -328.48, y: 27.32, z: -299.98, w: 15.6 },
+      { x: -336.64, y: 27.49, z: -316.89, w: 15.6, bank: -1.67 },
+      { x: -336.78, y: 27.53, z: -330.84, w: 15.6, bank: -2.4 },
+      { x: -323.69, y: 27.42, z: -335.87, w: 15.6, bank: -1.64 },
+      { x: -304.91, y: 27.16, z: -334.67, w: 15.6 },
+      { x: -285.34, y: 26.74, z: -331.66, w: 15.6 },
+      { x: -265.84, y: 26.2, z: -327.92, w: 15.6 },
+      { x: -246.51, y: 25.56, z: -323.4, w: 15.6 },
+      { x: -227.38, y: 24.86, z: -318.07, w: 14.8 },
+      { x: -208.42, y: 24.13, z: -312.16, w: 14.8 },
+      { x: -189.7, y: 23.42, z: -305.57, w: 14.8 },
+      { x: -171.28, y: 22.76, z: -298.17, w: 14.8 },
+      { x: -153.17, y: 22.19, z: -290.04, w: 14.8 },
+      { x: -135.17, y: 21.74, z: -281.64, w: 14.8 },
+      { x: -117.23, y: 21.43, z: -273.1, w: 14.8 },
+      { x: -99.36, y: 21.25, z: -264.41, w: 14.8 },
+      { x: -81.51, y: 21.11, z: -255.68, w: 14.8 },
+      { x: -63.63, y: 20.9, z: -247.02, w: 14.8 },
+      { x: -45.67, y: 20.57, z: -238.54, w: 14.8 },
+      { x: -27.66, y: 20.1, z: -230.13, w: 14.8 },
+      { x: -9.65, y: 19.51, z: -221.76, w: 14.8 },
+      { x: 8.46, y: 18.84, z: -213.58, w: 14.8 },
+      { x: 26.78, y: 18.1, z: -205.94, w: 14.8 },
+      { x: 45.3, y: 17.32, z: -198.75, w: 14.8 },
+      { x: 63.95, y: 16.53, z: -191.92, w: 14.8 },
+      { x: 82.76, y: 15.78, z: -185.54, w: 14.8 },
+      { x: 101.65, y: 15.08, z: -179.37, w: 15.6 },
+      { x: 120.59, y: 14.46, z: -173.4, w: 15.6 },
+      { x: 139.62, y: 13.96, z: -167.7, w: 15.6 },
+      { x: 158.31, y: 13.58, z: -161.59, w: 15.6, bank: -0.79 },
+      { x: 173.94, y: 13.35, z: -152.55, w: 15.6, bank: -2.4 },
+      { x: 180.08, y: 13.21, z: -138.01, w: 15.6, bank: -2.4 },
+      { x: 173.92, y: 13.09, z: -122.44, w: 15.6, bank: -1.61 },
+      { x: 160.3, y: 12.91, z: -109.23, w: 15.6, bank: -0.67 },
+      { x: 144.01, y: 12.64, z: -98.24, w: 15.6 },
+      { x: 126.28, y: 12.26, z: -89.76, w: 15.6 },
+      { x: 107.48, y: 11.81, z: -83.85, w: 15.6 },
+      { x: 88.07, y: 11.28, z: -80.44, w: 14.8 },
+      { x: 68.41, y: 10.71, z: -79.99, w: 14.8 },
+      { x: 48.8, y: 10.1, z: -82.1, w: 14.8 },
+      { x: 29.59, y: 9.48, z: -86.6, w: 14.8 },
+      { x: 10.89, y: 8.88, z: -93.11, w: 14.8 },
+      { x: -7.34, y: 8.31, z: -100.93, w: 14.8 },
+      { x: -25.44, y: 7.78, z: -109.13, w: 14.8 },
+      { x: -43.53, y: 7.33, z: -117.33, w: 14.8 },
+      { x: -61.7, y: 6.96, z: -125.37, w: 14.8 },
+      { x: -80.08, y: 6.68, z: -132.6, w: 14.8, bank: 0.62 },
+      { x: -98.98, y: 6.51, z: -136.65, w: 14.8, bank: 1.21 },
+      { x: -117.89, y: 6.41, z: -134.6, w: 14.8, bank: 1.33 },
+      { x: -134.86, y: 6.31, z: -126.23, w: 14.8, bank: 1.39 },
+      { x: -147.71, y: 6.17, z: -112.35, w: 14.8, bank: 1.34 },
+      { x: -154.98, y: 5.96, z: -94.86, w: 14.8, bank: 1.26 },
+      { x: -156.15, y: 5.67, z: -75.73, w: 14.8, bank: 0.83 },
+      { x: -153.1, y: 5.34, z: -56.35, w: 14.8 },
+      { x: -148.29, y: 4.97, z: -37.11, w: 14.8 },
+      { x: -143.14, y: 4.6, z: -17.92, w: 14.8 },
+      { x: -138.06, y: 4.23, z: 1.28, w: 14.8 },
+      { x: -132.74, y: 3.9, z: 20.35, w: 14.8 },
+      { x: -125.32, y: 3.62, z: 38.34, w: 14.8, bank: 1.07 },
+      { x: -113.47, y: 3.41, z: 53.2, w: 14.8, bank: 1.38 },
+      { x: -97.25, y: 3.28, z: 62.77, w: 14.8, bank: 1.39 },
+      { x: -78.54, y: 3.22, z: 65.95, w: 14.8, bank: 1.27 },
+      { x: -59.76, y: 3.19, z: 62.81, w: 14.8, bank: 1.21 },
+      { x: -42.63, y: 3.16, z: 53.82, w: 14.8 },
+      { x: -26.27, y: 3.12, z: 42.8, w: 14.8 },
+      { x: -9.05, y: 3.07, z: 33.29, w: 14.8 },
+      { x: 9.44, y: 3.01, z: 26.66, w: 14.8, bank: -0.62 },
+      { x: 28.79, y: 2.95, z: 23.1, w: 14.8 },
+      { x: 48.49, y: 2.88, z: 22.47, w: 14.8 },
+      { x: 68.11, y: 2.82, z: 24.68, w: 14.8 },
+      { x: 87.53, y: 2.76, z: 28.7, w: 14.8 },
+      { x: 106.86, y: 2.7, z: 33.29, w: 14.8 },
+      { x: 126.15, y: 2.66, z: 38.03, w: 14.8 },
+      { x: 145.44, y: 2.63, z: 42.81, w: 14.8 },
+      { x: 164.72, y: 2.61, z: 47.58, w: 14.8 },
+      { x: 184.01, y: 2.6, z: 52.36, w: 14.8 },
+      { x: 203.29, y: 2.61, z: 57.14, w: 14.8 },
+      { x: 222.58, y: 2.62, z: 61.92, w: 14.8 },
+      { x: 241.86, y: 2.63, z: 66.7, w: 14.8 },
+      { x: 261.15, y: 2.65, z: 71.48, w: 14.8 },
+      { x: 280.43, y: 2.67, z: 76.26, w: 14.8 },
+      { x: 299.72, y: 2.69, z: 81.04, w: 14.8 },
+      { x: 319.0, y: 2.71, z: 85.82, w: 14.8 },
+      { x: 338.29, y: 2.73, z: 90.59, w: 14.8 },
+      { x: 357.46, y: 2.75, z: 95.62, w: 14.8 },
+      { x: 375.75, y: 2.77, z: 102.31, w: 14.8, bank: -1.04 },
+      { x: 391.08, y: 2.78, z: 113.35, w: 14.8, bank: -1.43 },
+      { x: 401.22, y: 2.79, z: 129.13, w: 14.8, bank: -1.26 },
+      { x: 405.82, y: 2.81, z: 147.83, w: 14.8, bank: -0.66 },
+      { x: 407.15, y: 2.83, z: 167.51, w: 14.8 },
+      { x: 407.64, y: 2.89, z: 187.36, w: 14.8 },
+      { x: 408.19, y: 2.98, z: 207.22, w: 14.8 },
+      { x: 408.55, y: 3.09, z: 226.99, w: 14.8 },
+      { x: 406.5, y: 3.22, z: 245.74, w: 14.8, bank: -1.65 },
+      { x: 397.56, y: 3.33, z: 260.55, w: 14.8, bank: -2.07 },
+      { x: 381.36, y: 3.42, z: 269.07, w: 14.8, bank: -0.88 },
+      { x: 362.34, y: 3.48, z: 273.94, w: 14.8 },
+      { x: 342.82, y: 3.53, z: 277.51, w: 14.8 },
+      { x: 323.13, y: 3.62, z: 279.88, w: 14.8 },
+      { x: 303.33, y: 3.77, z: 281.05, w: 14.8 },
+      { x: 283.48, y: 3.97, z: 281.46, w: 14.8 },
+      { x: 263.61, y: 4.19, z: 281.67, w: 14.8 },
+      { x: 243.74, y: 4.41, z: 281.85, w: 14.8 },
+      { x: 223.88, y: 4.59, z: 282.04, w: 14.8 },
+      { x: 204.01, y: 4.72, z: 282.29, w: 14.8 },
+    ],
+  },
 ];
 
 function addSolidBarrierSegment(mb, p0, p1, right0, right1, up0, up1, outwardSign, height, thickness, col, tile) {
@@ -2024,6 +2204,7 @@ export function buildTrackInstance(gl, trackDef) {
     const smoothRoadY = wSum > 0 ? yWSum / wSum : nearestY;
     const hillAmp =
       trackDef.id === "spa" ? 9.5
+      : trackDef.id === "red_bull_ring" ? 8.5
       : trackDef.id === "macau" ? 7.5
       : trackDef.id === "monaco" ? 6.5
       : trackDef.id === "suzuka" ? 4.8
@@ -2042,6 +2223,9 @@ export function buildTrackInstance(gl, trackDef) {
       baseOuterY += Math.min(28, Math.max(0, (-z - 55) * 0.12 + Math.max(0, -x - 210) * 0.08));
     } else if (trackDef.id === "macau" && z < -40 && x < 240) {
       baseOuterY += Math.min(24, Math.max(0, (-z - 40) * 0.08 + 6.5));
+    } else if (trackDef.id === "red_bull_ring" && z < -240) {
+      // Styrian Alps rising gently behind Turn 3 (North hillside)
+      baseOuterY += Math.min(26, Math.max(0, (-z - 240) * 0.095));
     } else if (trackDef.id === "yas_marina") {
       // Flat artificial island & Arabian desert plane — zero hills or steep mounds!
       const microRipple = Math.sin(x * 0.014 + z * 0.011) * 0.18;
@@ -2196,6 +2380,10 @@ export function buildTrackInstance(gl, trackDef) {
               ];
               tint = jpFields[pat];
             }
+          } else if (trackDef.id === "red_bull_ring") {
+            // Lush Styrian Alpine meadow & forest-edge grass variation
+            const wave = Math.sin(xA * 0.018 + zA * 0.014) * 0.06;
+            tint = [0.74 + wave * 0.5, 0.96 + wave, 0.72 + wave * 0.4];
           } else if (trackDef.id === "yas_marina") {
             // Flat artificial Yas Island & Arabian desert ground — warm yellow-brown sand with subtle wind-swept dune banding!
             cellTile = [0, 3];
@@ -2271,6 +2459,7 @@ export function buildTrackInstance(gl, trackDef) {
     const baseY = getTerrainY(hx, hz) - 3.5;
     const hh =
       trackDef.id === "monaco" ? 28 + (h % 4) * 9
+      : trackDef.id === "red_bull_ring" ? 30 + (h % 4) * 11
       : trackDef.id === "macau" ? 22 + (h % 4) * 7
       : trackDef.id === "spa" ? 22 + (h % 3) * 7
       : trackDef.id === "silverstone" ? 10 + (h % 3) * 3
@@ -2279,10 +2468,15 @@ export function buildTrackInstance(gl, trackDef) {
     const col =
       trackDef.id === "monaco"
         ? [0.46 - (h % 3) * 0.04, 0.56 - (h % 3) * 0.03, 0.42]
+        : trackDef.id === "red_bull_ring"
+        ? [0.22, 0.44 - (h % 3) * 0.04, 0.24]
         : trackDef.id === "macau"
         ? [0.30, 0.48 - (h % 3) * 0.03, 0.32]
         : [grassColor[0] * 0.52, grassColor[1] * 0.64, grassColor[2] * 0.52];
-    const peakCol = [col[0] * 1.12, col[1] * 1.12, col[2] * 1.08];
+    const peakCol =
+      trackDef.id === "red_bull_ring"
+        ? [0.92, 0.95, 0.99]
+        : [col[0] * 1.12, col[1] * 1.12, col[2] * 1.08];
     mb.addPrism(
       hx,
       baseY,
@@ -4222,6 +4416,141 @@ export function buildTrackInstance(gl, trackDef) {
       const dw = 68.0;
       const dh = 0.8 + (Math.abs(dz) % 3) * 0.25;
       mb.addPrism(dx, dy0, dy0 + dh, -dw * 0.55, dz - dw * 0.6, dw * 0.55, dz + dw * 0.6, -dw * 0.26, dz - dw * 0.3, dw * 0.26, dz + dw * 0.3, [0.82, 0.70, 0.51], [0.88, 0.76, 0.56], [0, 3]);
+    }
+  }
+
+  if (trackDef.id === "red_bull_ring") {
+    // === AUSTRIA RED BULL RING (Spielberg — Styrian Alps, Giant Red Bull Statue, Timber/Glass Wing & Painted Run-offs) ===
+    const rbRed = [0.86, 0.10, 0.16];
+    const rbDarkRed = [0.64, 0.07, 0.12];
+    const rbYellow = [0.96, 0.78, 0.12];
+    const rbBlue = [0.10, 0.28, 0.66];
+    const timberWarm = [0.76, 0.56, 0.34];
+    const glassAlpine = [0.72, 0.84, 0.94];
+    const concrete = [0.74, 0.76, 0.80];
+
+    // 1. Signature Red / White / Yellow / Blue Painted Spielberg Outer Run-off Aprons (T1, T3, T4, T9, T10)
+    [
+      { frac: 0.105, side: -1, w: 22, len: 42 }, // T1 Castrol Edge
+      { frac: 0.322, side: -1, w: 26, len: 48 }, // T3 Remus Summit Hairpin
+      { frac: 0.513, side: -1, w: 24, len: 46 }, // T4 Rauch Downhill Hairpin
+      { frac: 0.880, side: -1, w: 20, len: 44 }, // T9 Rindt
+      { frac: 0.928, side: -1, w: 22, len: 42 }, // T10 Red Bull Mobile
+    ].forEach(({ frac, side, w, len }) => {
+      const cs = samples[Math.floor(n * frac)];
+      const runPos = Vec3.add(cs.pos, Vec3.scale(cs.right, side * (cs.w * 0.5 + barrierOffset + w * 0.44)));
+      if (!isClearOfTrack(runPos, cs.w * 0.5 + barrierOffset + 1.8)) return;
+      const ry = getTerrainY(runPos[0], runPos[2]) + 0.18;
+      // Red/white striped outer tarmac apron + yellow/blue inner Red Bull accent band
+      mb.addOrientedBox([runPos[0], ry, runPos[2]], cs.right, [0, 1, 0], cs.tangent, w, 0.22, len, rbRed, [2, 2]);
+      const band1 = Vec3.add(cs.pos, Vec3.scale(cs.right, side * (cs.w * 0.5 + barrierOffset + w * 0.24)));
+      mb.addOrientedBox([band1[0], ry + 0.04, band1[2]], cs.right, [0, 1, 0], cs.tangent, w * 0.26, 0.22, len * 0.92, [0.94, 0.95, 0.98], [2, 2]);
+      const band2 = Vec3.add(cs.pos, Vec3.scale(cs.right, side * (cs.w * 0.5 + barrierOffset + w * 0.72)));
+      mb.addOrientedBox([band2[0], ry + 0.04, band2[2]], cs.right, [0, 1, 0], cs.tangent, w * 0.22, 0.22, len * 0.86, rbYellow, [2, 2]);
+      const band3 = Vec3.add(cs.pos, Vec3.scale(cs.right, side * (cs.w * 0.5 + barrierOffset + w * 0.88)));
+      mb.addOrientedBox([band3[0], ry + 0.05, band3[2]], cs.right, [0, 1, 0], cs.tangent, w * 0.14, 0.22, len * 0.82, rbBlue, [2, 2]);
+    });
+
+    // 2. Iconic Giant Red Bull Statue ("Bull of Spielberg") on Elevated Central Infield Knoll!
+    const bullX = 36.0;
+    const bullZ = 150.0;
+    if (isClearOfTrack([bullX, 0, bullZ], 24.0)) {
+      const by0 = getTerrainY(bullX, bullZ) - 1.2;
+      // Elevated grassy hillock + circular stone plaza + architectural concrete plinth
+      mb.addPrism(bullX, by0, by0 + 5.2, -32.0, bullZ - 26.0, 32.0, bullZ + 26.0, -16.0, bullZ - 14.0, 16.0, bullZ + 14.0, [0.22, 0.50, 0.22], [0.28, 0.58, 0.26], [3, 0]);
+      const py = by0 + 5.2;
+      mb.addPrism(bullX, py, py + 2.6, -13.0, bullZ - 7.5, 13.0, bullZ + 7.5, -10.5, bullZ - 5.5, 10.5, bullZ + 5.5, concrete, [0.84, 0.86, 0.90]);
+      mb.addBox(bullX, py + 2.8, bullZ, 19.5, 0.65, 8.8, rbDarkRed);
+
+      // Bold Charging Crimson Red Bull Sculpture (facing West toward T1 / Start Straight!)
+      const sy = py + 3.1;
+      // 4 dynamic charging legs planted on the plinth
+      mb.addBox(bullX - 5.2, sy + 2.3, bullZ - 2.0, 1.8, 4.8, 1.8, rbDarkRed);
+      mb.addBox(bullX - 5.2, sy + 2.3, bullZ + 2.0, 1.8, 4.8, 1.8, rbDarkRed);
+      mb.addBox(bullX + 5.6, sy + 2.6, bullZ - 2.1, 1.9, 5.4, 1.9, rbDarkRed);
+      mb.addBox(bullX + 5.6, sy + 2.6, bullZ + 2.1, 1.9, 5.4, 1.9, rbDarkRed);
+      // Muscular torso & towering arched shoulder hump
+      mb.addPrism(bullX + 1.0, sy + 4.2, sy + 9.4, -7.2, bullZ - 3.2, 7.2, bullZ + 3.2, -5.8, bullZ - 2.6, 5.8, bullZ + 2.6, rbRed, rbRed);
+      mb.addPrism(bullX - 3.8, sy + 5.4, sy + 11.4, -4.4, bullZ - 3.4, 4.4, bullZ + 3.4, -2.6, bullZ - 2.4, 2.6, bullZ + 2.4, rbRed, [0.96, 0.16, 0.22]);
+      // Lowered charging head & snout
+      mb.addPrism(bullX - 9.2, sy + 4.6, sy + 9.2, -3.2, bullZ - 2.4, 3.2, bullZ + 2.4, -2.0, bullZ - 1.6, 2.0, bullZ + 1.6, rbRed, rbDarkRed);
+      // Sweeping forward horns (bright metallic gold/silver glint visible across the valley!)
+      mb.addBox(bullX - 11.8, sy + 9.6, bullZ - 2.5, 4.8, 0.95, 0.95, rbYellow);
+      mb.addBox(bullX - 11.8, sy + 9.6, bullZ + 2.5, 4.8, 0.95, 0.95, rbYellow);
+      mb.addBox(bullX - 13.8, sy + 10.6, bullZ - 2.8, 1.4, 2.2, 0.85, [0.98, 0.90, 0.45]);
+      mb.addBox(bullX - 13.8, sy + 10.6, bullZ + 2.8, 1.4, 2.2, 0.85, [0.98, 0.90, 0.45]);
+      // Arched raised tail
+      mb.addBox(bullX + 9.2, sy + 9.2, bullZ, 3.8, 0.95, 0.95, rbRed);
+      mb.addBox(bullX + 11.2, sy + 10.8, bullZ, 1.2, 3.2, 1.1, rbYellow);
+    }
+
+    // 3. Modern Timber & Glass "Red Bull Ring Wing" Pit Building + Race Control Tower (North/Inside of Start Straight)
+    const pitS = samples[Math.floor(n * 0.025)];
+    const wingPos = Vec3.add(pitS.pos, Vec3.scale(pitS.right, (pitS.w * 0.5 + barrierOffset + 14.5)));
+    if (isClearOfTrack(wingPos, pitS.w * 0.5 + barrierOffset + 5.0)) {
+      const wy = getTerrainY(wingPos[0], wingPos[2]) - 0.6;
+      // Ground-floor pit garages + upper glass VIP paddock lounge
+      mb.addOrientedBox([wingPos[0], wy + 4.8, wingPos[2]], pitS.right, [0, 1, 0], pitS.tangent, 16.0, 9.6, 86.0, [0.88, 0.90, 0.94], [1, 5]);
+      mb.addOrientedBox([wingPos[0], wy + 6.4, wingPos[2]], pitS.right, [0, 1, 0], pitS.tangent, 16.8, 3.8, 82.0, glassAlpine, [1, 5]);
+      // Signature sweeping cantilevered warm-timber "Voestalpine Wing" roof canopy!
+      const canopyPos = Vec3.add([wingPos[0], wy + 10.6, wingPos[2]], Vec3.scale(pitS.right, -2.6));
+      mb.addOrientedBox(canopyPos, pitS.right, [0, 1, 0], pitS.tangent, 22.5, 1.4, 94.0, timberWarm, [2, 2], [0.84, 0.64, 0.40]);
+      // Red Bull Ring accent fascia trim
+      mb.addOrientedBox(Vec3.add(canopyPos, [0, 0.8, 0]), pitS.right, [0, 1, 0], pitS.tangent, 21.8, 0.55, 92.0, rbRed);
+      // Race Control Glass Tower at start-line end
+      const towerPos = Vec3.add(wingPos, Vec3.scale(pitS.tangent, -48.0));
+      if (isClearOfTrack(towerPos, pitS.w * 0.5 + barrierOffset + 4.0)) {
+        const ty = getTerrainY(towerPos[0], towerPos[2]) - 0.6;
+        mb.addBox(towerPos[0], ty + 9.0, towerPos[2], 10.0, 18.0, 10.0, [0.22, 0.26, 0.34], [1, 5]);
+        mb.addBox(towerPos[0], ty + 15.5, towerPos[2], 11.4, 4.2, 11.4, glassAlpine, [1, 5]);
+        mb.addBox(towerPos[0], ty + 18.2, towerPos[2], 12.2, 1.1, 12.2, rbRed);
+      }
+    }
+
+    // 4. Steiermark Main Grandstand (South/Outside of Main Straight) + T1 Castrol + T3 Remus + T9/T10 Rindt Grandstands
+    [
+      { frac: 0.015, side: -1, dist: 16.5, len: 38, roof: timberWarm },
+      { frac: 0.055, side: -1, dist: 16.5, len: 36, roof: rbRed },
+      { frac: 0.118, side: -1, dist: 24.0, len: 30, roof: rbBlue },
+      { frac: 0.315, side: -1, dist: 28.0, len: 34, roof: rbYellow },
+      { frac: 0.895, side: -1, dist: 22.0, len: 32, roof: timberWarm },
+    ].forEach(({ frac, side, dist, len, roof }) => {
+      const gs = samples[Math.floor(n * frac)];
+      const gPos = Vec3.add(gs.pos, Vec3.scale(gs.right, side * (gs.w * 0.5 + barrierOffset + dist)));
+      if (isClearOfTrack(gPos, gs.w * 0.5 + barrierOffset + 6.0)) {
+        const gy = getTerrainY(gPos[0], gPos[2]) - 0.5;
+        addGrandstand([gPos[0], gy, gPos[2]], gs.right, [0, 1, 0], gs.tangent, 11.0, len, -side, roof);
+      }
+    });
+
+    // 5. Dense Styrian Alpine Pine / Spruce Forests around Hillsides & Infield Green Pockets (Strict Track Clearance!)
+    let rbIdx = 0;
+    for (let gx = b.minX - 180; gx <= b.maxX + 180; gx += 30) {
+      for (let gz = b.minZ - 180; gz <= b.maxZ + 180; gz += 30) {
+        const jx = gx + (rand() - 0.5) * 14;
+        const jz = gz + (rand() - 0.5) * 14;
+        if (!isClearOfTrack([jx, 0, jz], 24.0)) continue;
+        // Keep central Red Bull Statue knoll clear so the Bull silhouette stands out boldly!
+        if (Math.hypot(jx - bullX, jz - bullZ) < 48.0) continue;
+        // Keep Pit Wing / Paddock zone clear of trees
+        if (Math.hypot(jx - wingPos[0], jz - wingPos[2]) < 62.0) continue;
+        const inside = isInsideLoopXZ(jx, jz);
+        if (inside) {
+          // Scattered Alpine spruce groves + occasional timber motorsport pavilion inside infield
+          if (rbIdx % 5 === 0) {
+            addCircuitTree([jx, 0, jz], rbIdx * 13 + 7, "ardennes_pine");
+          } else if (rbIdx % 17 === 0) {
+            const py = getTerrainY(jx, jz) - 0.5;
+            mb.addBox(jx, py + 3.2, jz, 12.0, 6.4, 9.0, timberWarm, [0, 5], [0.24, 0.28, 0.34]);
+          }
+        } else {
+          // Lush dense Styrian spruce forest blanketing the surrounding Alpine slopes!
+          if (rbIdx % 3 !== 0) {
+            addCircuitTree([jx, 0, jz], rbIdx * 19 + 3, "ardennes_pine");
+          }
+        }
+        rbIdx++;
+      }
     }
   }
 
