@@ -838,8 +838,9 @@ void main() {
   vec3 bumpGrad = vec3(dFdx(luma), 0.0, dFdy(luma)) * 0.42;
 
   // Detect azure harbor/reservoir water surface ONLY at true water elevation (y <= -0.45)
-  // so painted blue asphalt run-off (Abu Dhabi) and cyan racing lines are NEVER treated as water!
-  float isWater = clamp((base.b - max(base.r, base.g * 0.88)) * 4.5, 0.0, 1.0) * step(0.85, N.y) * step(vWorldPos.y, -0.45);
+  // AND genuine blue water hue so neutral asphalt/gravel NEVER triggers water wave reflections!
+  float blueExcess = base.b - max(base.r, base.g * 0.96);
+  float isWater = clamp(blueExcess * 6.0, 0.0, 1.0) * step(0.08, blueExcess) * step(0.85, N.y) * step(vWorldPos.y, -0.45);
   if (isWater > 0.15) {
     float w1 = sin(vWorldPos.x * 0.28 + uTime * 1.9 + vWorldPos.z * 0.17);
     float w2 = cos(vWorldPos.z * 0.34 - uTime * 1.45 + vWorldPos.x * 0.13);

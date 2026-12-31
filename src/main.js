@@ -1,6 +1,6 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=3";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=34";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=35";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=35";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=36";
 import {
   WORLD_MAP_GRATICULE,
   WORLD_MAP_LAND,

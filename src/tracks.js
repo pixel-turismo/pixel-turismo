@@ -2078,196 +2078,196 @@ export const TRACK_DEFS = [
       treeStyle: "park_oak",
     },
     points: [
-      { x: -156.86, y: 14.2, z: 218.29, w: 15.0 },
-      { x: -152.82, y: 14.19, z: 233.18, w: 15.0 },
-      { x: -148.77, y: 14.15, z: 248.06, w: 15.0 },
-      { x: -144.68, y: 14.09, z: 262.93, w: 15.0 },
-      { x: -140.54, y: 14.02, z: 277.78, w: 15.0 },
-      { x: -136.31, y: 13.95, z: 292.61, w: 15.0 },
-      { x: -131.97, y: 13.88, z: 307.41, w: 15.0 },
-      { x: -127.48, y: 13.83, z: 322.17, w: 15.0, bank: 0.4 },
-      { x: -120.68, y: 13.8, z: 335.95, w: 15.0, bank: 0.49 },
-      { x: -111.3, y: 13.77, z: 348.14, w: 15.0, bank: 0.88 },
-      { x: -98.32, y: 13.45, z: 356.15, w: 15.0, bank: 1.57 },
-      { x: -83.42, y: 12.84, z: 354.34, w: 15.0, bank: 1.48 },
-      { x: -72.21, y: 11.99, z: 343.85, w: 15.0 },
-      { x: -62.28, y: 11.01, z: 332.05, w: 15.0 },
-      { x: -51.31, y: 9.99, z: 321.27, w: 15.0, bank: -1.62 },
-      { x: -36.32, y: 9.05, z: 320.19, w: 15.0, bank: -1.11 },
-      { x: -22.08, y: 8.29, z: 326.02, w: 15.0 },
-      { x: -8.32, y: 7.79, z: 332.98, w: 15.0 },
-      { x: 5.51, y: 7.6, z: 339.79, w: 15.0, bank: 0.38 },
-      { x: 20.18, y: 7.47, z: 344.35, w: 15.0, bank: 0.88 },
-      { x: 35.54, y: 7.08, z: 343.41, w: 15.0 },
-      { x: 50.85, y: 6.46, z: 341.53, w: 15.0, bank: 0.42 },
-      { x: 65.57, y: 5.68, z: 337.12, w: 15.0, bank: 0.56 },
-      { x: 78.93, y: 4.83, z: 329.44, w: 15.0 },
-      { x: 91.43, y: 4.0, z: 320.41, w: 15.0 },
-      { x: 103.34, y: 3.27, z: 310.63, w: 15.0, bank: 0.44 },
-      { x: 113.33, y: 2.73, z: 298.92, w: 15.0, bank: 0.42 },
-      { x: 121.17, y: 2.44, z: 285.66, w: 15.0 },
-      { x: 127.25, y: 2.4, z: 271.5, w: 15.0 },
-      { x: 131.51, y: 2.35, z: 256.68, w: 15.0 },
-      { x: 135.09, y: 2.27, z: 241.68, w: 15.0 },
-      { x: 138.66, y: 2.15, z: 226.68, w: 15.0 },
-      { x: 142.22, y: 2.02, z: 211.67, w: 15.0 },
-      { x: 145.76, y: 1.87, z: 196.66, w: 15.0 },
-      { x: 149.28, y: 1.72, z: 181.65, w: 15.0 },
-      { x: 152.79, y: 1.59, z: 166.63, w: 15.0 },
-      { x: 156.28, y: 1.49, z: 151.61, w: 15.0 },
-      { x: 159.75, y: 1.42, z: 136.58, w: 15.0 },
-      { x: 163.19, y: 1.4, z: 121.55, w: 15.0 },
-      { x: 166.61, y: 1.38, z: 106.51, w: 15.0 },
-      { x: 170.03, y: 1.33, z: 91.47, w: 15.0 },
-      { x: 173.5, y: 1.23, z: 76.45, w: 15.0 },
-      { x: 177.03, y: 1.11, z: 61.43, w: 15.0 },
-      { x: 180.62, y: 0.96, z: 46.43, w: 15.0 },
-      { x: 184.24, y: 0.79, z: 31.44, w: 15.0 },
-      { x: 187.89, y: 0.61, z: 16.46, w: 15.0 },
-      { x: 191.56, y: 0.41, z: 1.48, w: 15.0 },
-      { x: 195.22, y: 0.22, z: -13.5, w: 15.0 },
-      { x: 198.88, y: 0.03, z: -28.48, w: 15.0 },
-      { x: 202.51, y: -0.14, z: -43.47, w: 15.0 },
-      { x: 206.1, y: -0.29, z: -58.47, w: 15.0 },
-      { x: 209.65, y: -0.42, z: -73.48, w: 15.0 },
-      { x: 213.13, y: -0.51, z: -88.5, w: 15.0 },
-      { x: 216.55, y: -0.58, z: -103.54, w: 15.0 },
-      { x: 219.87, y: -0.6, z: -118.6, w: 15.0 },
-      { x: 223.1, y: -0.62, z: -133.68, w: 15.0, bank: 0.37 },
-      { x: 224.03, y: -0.69, z: -148.99, w: 15.0, bank: 1.16 },
-      { x: 217.79, y: -0.81, z: -162.82, w: 15.0, bank: 1.31 },
-      { x: 205.17, y: -0.95, z: -171.39, w: 15.0, bank: 0.78 },
-      { x: 190.35, y: -1.12, z: -175.58, w: 15.0 },
-      { x: 175.26, y: -1.28, z: -178.79, w: 15.0 },
-      { x: 160.17, y: -1.42, z: -181.97, w: 15.0 },
-      { x: 144.95, y: -1.53, z: -184.4, w: 15.0 },
-      { x: 129.57, y: -1.59, z: -184.75, w: 15.0, bank: 0.49 },
-      { x: 114.4, y: -1.59, z: -182.01, w: 15.0, bank: 0.52 },
-      { x: 100.2, y: -1.41, z: -176.16, w: 15.0, bank: 0.41 },
-      { x: 87.12, y: -1.03, z: -167.99, w: 15.0 },
-      { x: 74.74, y: -0.47, z: -158.83, w: 15.0, bank: 0.63 },
-      { x: 65.12, y: 0.25, z: -146.81, w: 15.0 },
-      { x: 56.12, y: 1.1, z: -134.28, w: 13.8 },
-      { x: 47.24, y: 2.05, z: -121.67, w: 13.8 },
-      { x: 38.47, y: 3.05, z: -108.99, w: 13.8 },
-      { x: 29.78, y: 4.06, z: -96.25, w: 13.8 },
-      { x: 21.15, y: 5.03, z: -83.47, w: 13.8 },
-      { x: 12.56, y: 5.94, z: -70.66, w: 13.8 },
-      { x: 4.0, y: 6.73, z: -57.83, w: 13.8 },
-      { x: -4.55, y: 7.37, z: -44.99, w: 13.8 },
-      { x: -13.11, y: 7.85, z: -32.17, w: 13.8 },
-      { x: -21.7, y: 8.12, z: -19.36, w: 13.8 },
-      { x: -30.33, y: 8.2, z: -6.58, w: 13.8 },
-      { x: -39.03, y: 8.16, z: 6.16, w: 13.8 },
-      { x: -47.81, y: 8.05, z: 18.84, w: 13.8 },
-      { x: -56.72, y: 7.88, z: 31.42, w: 13.8, bank: -0.36 },
-      { x: -67.31, y: 7.67, z: 42.55, w: 13.8, bank: -1.01 },
-      { x: -81.48, y: 7.44, z: 48.36, w: 13.8, bank: -0.56 },
-      { x: -96.7, y: 7.19, z: 50.8, w: 13.8 },
-      { x: -112.08, y: 6.95, z: 51.09, w: 13.8, bank: -0.66 },
-      { x: -126.99, y: 6.74, z: 47.29, w: 13.8, bank: -0.39 },
-      { x: -141.13, y: 6.57, z: 41.15, w: 13.8, bank: -0.41 },
-      { x: -154.03, y: 6.45, z: 32.8, w: 13.8, bank: -1.0 },
-      { x: -162.42, y: 6.4, z: 20.02, w: 13.8, bank: -0.62 },
-      { x: -167.36, y: 6.41, z: 5.42, w: 13.8 },
-      { x: -171.09, y: 6.45, z: -9.54, w: 13.8 },
-      { x: -174.46, y: 6.51, z: -24.59, w: 13.8 },
-      { x: -177.47, y: 6.6, z: -39.72, w: 13.8 },
-      { x: -179.89, y: 6.71, z: -54.95, w: 13.8 },
-      { x: -181.25, y: 6.83, z: -70.3, w: 13.8, bank: -1.18 },
-      { x: -175.36, y: 6.96, z: -84.09, w: 13.8, bank: -1.82 },
-      { x: -161.53, y: 7.09, z: -89.46, w: 13.8, bank: -1.87 },
-      { x: -147.86, y: 7.21, z: -82.67, w: 13.8, bank: -0.39 },
-      { x: -135.3, y: 7.32, z: -73.73, w: 13.8, bank: 0.44 },
-      { x: -121.49, y: 7.4, z: -67.21, w: 13.8, bank: 1.29 },
-      { x: -106.27, y: 7.46, z: -68.82, w: 13.8, bank: 1.16 },
-      { x: -93.57, y: 7.5, z: -77.36, w: 13.8, bank: 1.06 },
-      { x: -85.73, y: 7.49, z: -90.47, w: 13.8, bank: 1.18 },
-      { x: -85.06, y: 7.36, z: -105.65, w: 13.8, bank: 1.47 },
-      { x: -93.41, y: 7.1, z: -118.3, w: 13.8, bank: 0.51 },
-      { x: -104.37, y: 6.72, z: -129.14, w: 13.8 },
-      { x: -116.02, y: 6.26, z: -139.24, w: 13.8 },
-      { x: -127.39, y: 5.74, z: -149.66, w: 13.8 },
-      { x: -137.29, y: 5.2, z: -161.46, w: 13.8, bank: -0.39 },
-      { x: -145.18, y: 4.66, z: -174.69, w: 13.8, bank: -0.43 },
-      { x: -150.68, y: 4.17, z: -189.08, w: 13.8 },
-      { x: -154.83, y: 3.76, z: -203.94, w: 13.8 },
-      { x: -158.72, y: 3.45, z: -218.86, w: 13.8, bank: -0.43 },
-      { x: -159.97, y: 3.26, z: -234.15, w: 13.8, bank: -1.54 },
-      { x: -151.76, y: 3.2, z: -246.66, w: 13.8, bank: -2.12 },
-      { x: -137.49, y: 3.08, z: -247.16, w: 13.8, bank: -1.78 },
-      { x: -126.06, y: 2.78, z: -236.89, w: 13.8 },
-      { x: -115.55, y: 2.31, z: -225.61, w: 13.8 },
-      { x: -105.19, y: 1.71, z: -214.19, w: 13.8 },
-      { x: -94.67, y: 1.01, z: -202.91, w: 13.8 },
-      { x: -83.61, y: 0.26, z: -192.16, w: 13.8 },
-      { x: -71.46, y: -0.5, z: -182.73, w: 13.8, bank: 0.77 },
-      { x: -56.98, y: -1.21, z: -177.55, w: 13.8, bank: 0.42 },
-      { x: -41.8, y: -1.83, z: -174.93, w: 13.8, bank: 0.62 },
-      { x: -26.49, y: -2.32, z: -176.21, w: 13.8, bank: 0.65 },
-      { x: -12.04, y: -2.65, z: -181.5, w: 13.8, bank: 0.53 },
-      { x: 0.92, y: -2.79, z: -189.79, w: 13.8, bank: 0.6 },
-      { x: 11.47, y: -2.78, z: -200.99, w: 13.8, bank: 0.38 },
-      { x: 20.2, y: -2.71, z: -213.7, w: 13.8 },
-      { x: 28.4, y: -2.59, z: -226.76, w: 13.8 },
-      { x: 36.34, y: -2.43, z: -239.98, w: 13.8 },
-      { x: 44.03, y: -2.24, z: -253.35, w: 13.8 },
-      { x: 51.53, y: -2.05, z: -266.83, w: 13.8 },
-      { x: 58.88, y: -1.86, z: -280.39, w: 13.8 },
-      { x: 66.13, y: -1.7, z: -294.0, w: 13.8 },
-      { x: 73.29, y: -1.58, z: -307.65, w: 13.8, bank: 0.72 },
-      { x: 76.16, y: -1.51, z: -322.49, w: 13.8, bank: 2.11 },
-      { x: 65.47, y: -1.49, z: -332.93, w: 13.8, bank: 0.9 },
-      { x: 51.32, y: -1.4, z: -339.05, w: 13.8 },
-      { x: 36.83, y: -1.18, z: -344.34, w: 15.0 },
-      { x: 22.16, y: -0.86, z: -349.08, w: 15.0 },
-      { x: 7.4, y: -0.45, z: -353.53, w: 15.0 },
-      { x: -7.77, y: 0.05, z: -356.15, w: 15.0, bank: 0.61 },
-      { x: -23.12, y: 0.59, z: -354.97, w: 15.0 },
-      { x: -38.3, y: 1.17, z: -352.27, w: 15.0 },
-      { x: -53.33, y: 1.76, z: -348.82, w: 15.0 },
-      { x: -68.21, y: 2.33, z: -344.76, w: 15.0 },
-      { x: -82.95, y: 2.86, z: -340.23, w: 15.0, bank: 0.96 },
-      { x: -94.16, y: 3.32, z: -331.03, w: 15.0, bank: 1.01 },
-      { x: -101.12, y: 3.7, z: -317.72, w: 15.0, bank: -1.94 },
-      { x: -115.81, y: 3.98, z: -314.55, w: 15.0, bank: -1.04 },
-      { x: -130.31, y: 4.15, z: -317.58, w: 15.0, bank: 1.73 },
-      { x: -143.42, y: 4.2, z: -309.5, w: 15.0 },
-      { x: -155.61, y: 4.27, z: -300.08, w: 15.0, bank: 0.41 },
-      { x: -166.06, y: 4.45, z: -288.76, w: 15.0, bank: 0.47 },
-      { x: -174.18, y: 4.73, z: -275.68, w: 15.0, bank: 0.42 },
-      { x: -179.96, y: 5.1, z: -261.4, w: 15.0 },
-      { x: -184.02, y: 5.56, z: -246.52, w: 15.0 },
-      { x: -187.74, y: 6.08, z: -231.56, w: 15.0 },
-      { x: -191.32, y: 6.63, z: -216.56, w: 15.0 },
-      { x: -194.79, y: 7.21, z: -201.53, w: 15.0 },
-      { x: -198.18, y: 7.79, z: -186.48, w: 15.0 },
-      { x: -201.51, y: 8.35, z: -171.43, w: 15.0 },
-      { x: -204.81, y: 8.87, z: -156.36, w: 15.0 },
-      { x: -208.11, y: 9.32, z: -141.3, w: 15.0 },
-      { x: -211.45, y: 9.69, z: -126.24, w: 15.0 },
-      { x: -214.84, y: 9.96, z: -111.2, w: 15.0 },
-      { x: -218.37, y: 10.14, z: -96.18, w: 15.0 },
-      { x: -221.56, y: 10.2, z: -81.1, w: 15.0 },
-      { x: -223.62, y: 10.25, z: -65.82, w: 15.0 },
-      { x: -224.03, y: 10.4, z: -50.41, w: 15.0 },
-      { x: -223.48, y: 10.66, z: -35.0, w: 15.0 },
-      { x: -221.89, y: 10.99, z: -19.66, w: 15.0 },
-      { x: -218.95, y: 11.38, z: -4.53, w: 15.0 },
-      { x: -215.29, y: 11.8, z: 10.45, w: 15.0 },
-      { x: -211.46, y: 12.23, z: 25.39, w: 15.0 },
-      { x: -207.5, y: 12.64, z: 40.3, w: 15.0 },
-      { x: -203.41, y: 13.0, z: 55.17, w: 15.0 },
-      { x: -199.23, y: 13.29, z: 70.01, w: 15.0 },
-      { x: -194.98, y: 13.49, z: 84.84, w: 15.0 },
-      { x: -190.67, y: 13.59, z: 99.65, w: 15.0 },
-      { x: -186.34, y: 13.61, z: 114.45, w: 15.0 },
-      { x: -182.0, y: 13.66, z: 129.25, w: 15.0 },
-      { x: -177.68, y: 13.76, z: 144.05, w: 15.0 },
-      { x: -173.39, y: 13.88, z: 158.86, w: 15.0 },
-      { x: -169.16, y: 14.0, z: 173.69, w: 15.0 },
-      { x: -165.01, y: 14.1, z: 188.55, w: 15.0 },
-      { x: -160.92, y: 14.17, z: 203.41, w: 15.0 },
+      { x: -156.86, y: 18.2, z: 218.29, w: 15.0 },
+      { x: -152.82, y: 18.19, z: 233.18, w: 15.0 },
+      { x: -148.77, y: 18.15, z: 248.06, w: 15.0 },
+      { x: -144.68, y: 18.09, z: 262.93, w: 15.0 },
+      { x: -140.54, y: 18.02, z: 277.78, w: 15.0 },
+      { x: -136.31, y: 17.95, z: 292.61, w: 15.0 },
+      { x: -131.97, y: 17.88, z: 307.41, w: 15.0 },
+      { x: -127.48, y: 17.83, z: 322.17, w: 15.0, bank: 0.4 },
+      { x: -120.68, y: 17.8, z: 335.95, w: 15.0, bank: 0.49 },
+      { x: -111.3, y: 17.77, z: 348.14, w: 15.0, bank: 0.88 },
+      { x: -98.32, y: 17.45, z: 356.15, w: 15.0, bank: 1.57 },
+      { x: -83.42, y: 16.84, z: 354.34, w: 15.0, bank: 1.48 },
+      { x: -72.21, y: 15.99, z: 343.85, w: 15.0 },
+      { x: -62.28, y: 15.01, z: 332.05, w: 15.0 },
+      { x: -51.31, y: 13.99, z: 321.27, w: 15.0, bank: -1.62 },
+      { x: -36.32, y: 13.05, z: 320.19, w: 15.0, bank: -1.11 },
+      { x: -22.08, y: 12.29, z: 326.02, w: 15.0 },
+      { x: -8.32, y: 11.79, z: 332.98, w: 15.0 },
+      { x: 5.51, y: 11.6, z: 339.79, w: 15.0, bank: 0.38 },
+      { x: 20.18, y: 11.47, z: 344.35, w: 15.0, bank: 0.88 },
+      { x: 35.54, y: 11.08, z: 343.41, w: 15.0 },
+      { x: 50.85, y: 10.46, z: 341.53, w: 15.0, bank: 0.42 },
+      { x: 65.57, y: 9.68, z: 337.12, w: 15.0, bank: 0.56 },
+      { x: 78.93, y: 8.83, z: 329.44, w: 15.0 },
+      { x: 91.43, y: 8.0, z: 320.41, w: 15.0 },
+      { x: 103.34, y: 7.27, z: 310.63, w: 15.0, bank: 0.44 },
+      { x: 113.33, y: 6.73, z: 298.92, w: 15.0, bank: 0.42 },
+      { x: 121.17, y: 6.44, z: 285.66, w: 15.0 },
+      { x: 127.25, y: 6.4, z: 271.5, w: 15.0 },
+      { x: 131.51, y: 6.35, z: 256.68, w: 15.0 },
+      { x: 135.09, y: 6.27, z: 241.68, w: 15.0 },
+      { x: 138.66, y: 6.15, z: 226.68, w: 15.0 },
+      { x: 142.22, y: 6.02, z: 211.67, w: 15.0 },
+      { x: 145.76, y: 5.87, z: 196.66, w: 15.0 },
+      { x: 149.28, y: 5.72, z: 181.65, w: 15.0 },
+      { x: 152.79, y: 5.59, z: 166.63, w: 15.0 },
+      { x: 156.28, y: 5.49, z: 151.61, w: 15.0 },
+      { x: 159.75, y: 5.42, z: 136.58, w: 15.0 },
+      { x: 163.19, y: 5.4, z: 121.55, w: 15.0 },
+      { x: 166.61, y: 5.38, z: 106.51, w: 15.0 },
+      { x: 170.03, y: 5.33, z: 91.47, w: 15.0 },
+      { x: 173.5, y: 5.23, z: 76.45, w: 15.0 },
+      { x: 177.03, y: 5.11, z: 61.43, w: 15.0 },
+      { x: 180.62, y: 4.96, z: 46.43, w: 15.0 },
+      { x: 184.24, y: 4.79, z: 31.44, w: 15.0 },
+      { x: 187.89, y: 4.61, z: 16.46, w: 15.0 },
+      { x: 191.56, y: 4.41, z: 1.48, w: 15.0 },
+      { x: 195.22, y: 4.22, z: -13.5, w: 15.0 },
+      { x: 198.88, y: 4.03, z: -28.48, w: 15.0 },
+      { x: 202.51, y: 3.86, z: -43.47, w: 15.0 },
+      { x: 206.1, y: 3.71, z: -58.47, w: 15.0 },
+      { x: 209.65, y: 3.58, z: -73.48, w: 15.0 },
+      { x: 213.13, y: 3.49, z: -88.5, w: 15.0 },
+      { x: 216.55, y: 3.42, z: -103.54, w: 15.0 },
+      { x: 219.87, y: 3.4, z: -118.6, w: 15.0 },
+      { x: 223.1, y: 3.38, z: -133.68, w: 15.0, bank: 0.37 },
+      { x: 224.03, y: 3.31, z: -148.99, w: 15.0, bank: 1.16 },
+      { x: 217.79, y: 3.19, z: -162.82, w: 15.0, bank: 1.31 },
+      { x: 205.17, y: 3.05, z: -171.39, w: 15.0, bank: 0.78 },
+      { x: 190.35, y: 2.88, z: -175.58, w: 15.0 },
+      { x: 175.26, y: 2.72, z: -178.79, w: 15.0 },
+      { x: 160.17, y: 2.58, z: -181.97, w: 15.0 },
+      { x: 144.95, y: 2.47, z: -184.4, w: 15.0 },
+      { x: 129.57, y: 2.41, z: -184.75, w: 15.0, bank: 0.49 },
+      { x: 114.4, y: 2.41, z: -182.01, w: 15.0, bank: 0.52 },
+      { x: 100.2, y: 2.59, z: -176.16, w: 15.0, bank: 0.41 },
+      { x: 87.12, y: 2.97, z: -167.99, w: 15.0 },
+      { x: 74.74, y: 3.53, z: -158.83, w: 15.0, bank: 0.63 },
+      { x: 65.12, y: 4.25, z: -146.81, w: 15.0 },
+      { x: 56.12, y: 5.1, z: -134.28, w: 13.8 },
+      { x: 47.24, y: 6.05, z: -121.67, w: 13.8 },
+      { x: 38.47, y: 7.05, z: -108.99, w: 13.8 },
+      { x: 29.78, y: 8.06, z: -96.25, w: 13.8 },
+      { x: 21.15, y: 9.03, z: -83.47, w: 13.8 },
+      { x: 12.56, y: 9.94, z: -70.66, w: 13.8 },
+      { x: 4.0, y: 10.73, z: -57.83, w: 13.8 },
+      { x: -4.55, y: 11.37, z: -44.99, w: 13.8 },
+      { x: -13.11, y: 11.85, z: -32.17, w: 13.8 },
+      { x: -21.7, y: 12.12, z: -19.36, w: 13.8 },
+      { x: -30.33, y: 12.2, z: -6.58, w: 13.8 },
+      { x: -39.03, y: 12.16, z: 6.16, w: 13.8 },
+      { x: -47.81, y: 12.05, z: 18.84, w: 13.8 },
+      { x: -56.72, y: 11.88, z: 31.42, w: 13.8, bank: -0.36 },
+      { x: -67.31, y: 11.67, z: 42.55, w: 13.8, bank: -1.01 },
+      { x: -81.48, y: 11.44, z: 48.36, w: 13.8, bank: -0.56 },
+      { x: -96.7, y: 11.19, z: 50.8, w: 13.8 },
+      { x: -112.08, y: 10.95, z: 51.09, w: 13.8, bank: -0.66 },
+      { x: -126.99, y: 10.74, z: 47.29, w: 13.8, bank: -0.39 },
+      { x: -141.13, y: 10.57, z: 41.15, w: 13.8, bank: -0.41 },
+      { x: -154.03, y: 10.45, z: 32.8, w: 13.8, bank: -1.0 },
+      { x: -162.42, y: 10.4, z: 20.02, w: 13.8, bank: -0.62 },
+      { x: -167.36, y: 10.41, z: 5.42, w: 13.8 },
+      { x: -171.09, y: 10.45, z: -9.54, w: 13.8 },
+      { x: -174.46, y: 10.51, z: -24.59, w: 13.8 },
+      { x: -177.47, y: 10.6, z: -39.72, w: 13.8 },
+      { x: -179.89, y: 10.71, z: -54.95, w: 13.8 },
+      { x: -181.25, y: 10.83, z: -70.3, w: 13.8, bank: -1.18 },
+      { x: -175.36, y: 10.96, z: -84.09, w: 13.8, bank: -1.82 },
+      { x: -161.53, y: 11.09, z: -89.46, w: 13.8, bank: -1.87 },
+      { x: -147.86, y: 11.21, z: -82.67, w: 13.8, bank: -0.39 },
+      { x: -135.3, y: 11.32, z: -73.73, w: 13.8, bank: 0.44 },
+      { x: -121.49, y: 11.4, z: -67.21, w: 13.8, bank: 1.29 },
+      { x: -106.27, y: 11.46, z: -68.82, w: 13.8, bank: 1.16 },
+      { x: -93.57, y: 11.5, z: -77.36, w: 13.8, bank: 1.06 },
+      { x: -85.73, y: 11.49, z: -90.47, w: 13.8, bank: 1.18 },
+      { x: -85.06, y: 11.36, z: -105.65, w: 13.8, bank: 1.47 },
+      { x: -93.41, y: 11.1, z: -118.3, w: 13.8, bank: 0.51 },
+      { x: -104.37, y: 10.72, z: -129.14, w: 13.8 },
+      { x: -116.02, y: 10.26, z: -139.24, w: 13.8 },
+      { x: -127.39, y: 9.74, z: -149.66, w: 13.8 },
+      { x: -137.29, y: 9.2, z: -161.46, w: 13.8, bank: -0.39 },
+      { x: -145.18, y: 8.66, z: -174.69, w: 13.8, bank: -0.43 },
+      { x: -150.68, y: 8.17, z: -189.08, w: 13.8 },
+      { x: -154.83, y: 7.76, z: -203.94, w: 13.8 },
+      { x: -158.72, y: 7.45, z: -218.86, w: 13.8, bank: -0.43 },
+      { x: -159.97, y: 7.26, z: -234.15, w: 13.8, bank: -1.54 },
+      { x: -151.76, y: 7.2, z: -246.66, w: 13.8, bank: -2.12 },
+      { x: -137.49, y: 7.08, z: -247.16, w: 13.8, bank: -1.78 },
+      { x: -126.06, y: 6.78, z: -236.89, w: 13.8 },
+      { x: -115.55, y: 6.31, z: -225.61, w: 13.8 },
+      { x: -105.19, y: 5.71, z: -214.19, w: 13.8 },
+      { x: -94.67, y: 5.01, z: -202.91, w: 13.8 },
+      { x: -83.61, y: 4.26, z: -192.16, w: 13.8 },
+      { x: -71.46, y: 3.5, z: -182.73, w: 13.8, bank: 0.77 },
+      { x: -56.98, y: 2.79, z: -177.55, w: 13.8, bank: 0.42 },
+      { x: -41.8, y: 2.17, z: -174.93, w: 13.8, bank: 0.62 },
+      { x: -26.49, y: 1.68, z: -176.21, w: 13.8, bank: 0.65 },
+      { x: -12.04, y: 1.35, z: -181.5, w: 13.8, bank: 0.53 },
+      { x: 0.92, y: 1.21, z: -189.79, w: 13.8, bank: 0.6 },
+      { x: 11.47, y: 1.22, z: -200.99, w: 13.8, bank: 0.38 },
+      { x: 20.2, y: 1.29, z: -213.7, w: 13.8 },
+      { x: 28.4, y: 1.41, z: -226.76, w: 13.8 },
+      { x: 36.34, y: 1.57, z: -239.98, w: 13.8 },
+      { x: 44.03, y: 1.76, z: -253.35, w: 13.8 },
+      { x: 51.53, y: 1.95, z: -266.83, w: 13.8 },
+      { x: 58.88, y: 2.14, z: -280.39, w: 13.8 },
+      { x: 66.13, y: 2.3, z: -294.0, w: 13.8 },
+      { x: 73.29, y: 2.42, z: -307.65, w: 13.8, bank: 0.72 },
+      { x: 76.16, y: 2.49, z: -322.49, w: 13.8, bank: 2.11 },
+      { x: 65.47, y: 2.51, z: -332.93, w: 13.8, bank: 0.9 },
+      { x: 51.32, y: 2.6, z: -339.05, w: 13.8 },
+      { x: 36.83, y: 2.82, z: -344.34, w: 15.0 },
+      { x: 22.16, y: 3.14, z: -349.08, w: 15.0 },
+      { x: 7.4, y: 3.55, z: -353.53, w: 15.0 },
+      { x: -7.77, y: 4.05, z: -356.15, w: 15.0, bank: 0.61 },
+      { x: -23.12, y: 4.59, z: -354.97, w: 15.0 },
+      { x: -38.3, y: 5.17, z: -352.27, w: 15.0 },
+      { x: -53.33, y: 5.76, z: -348.82, w: 15.0 },
+      { x: -68.21, y: 6.33, z: -344.76, w: 15.0 },
+      { x: -82.95, y: 6.86, z: -340.23, w: 15.0, bank: 0.96 },
+      { x: -94.16, y: 7.32, z: -331.03, w: 15.0, bank: 1.01 },
+      { x: -101.12, y: 7.7, z: -317.72, w: 15.0, bank: -1.94 },
+      { x: -115.81, y: 7.98, z: -314.55, w: 15.0, bank: -1.04 },
+      { x: -130.31, y: 8.15, z: -317.58, w: 15.0, bank: 1.73 },
+      { x: -143.42, y: 8.2, z: -309.5, w: 15.0 },
+      { x: -155.61, y: 8.27, z: -300.08, w: 15.0, bank: 0.41 },
+      { x: -166.06, y: 8.45, z: -288.76, w: 15.0, bank: 0.47 },
+      { x: -174.18, y: 8.73, z: -275.68, w: 15.0, bank: 0.42 },
+      { x: -179.96, y: 9.1, z: -261.4, w: 15.0 },
+      { x: -184.02, y: 9.56, z: -246.52, w: 15.0 },
+      { x: -187.74, y: 10.08, z: -231.56, w: 15.0 },
+      { x: -191.32, y: 10.63, z: -216.56, w: 15.0 },
+      { x: -194.79, y: 11.21, z: -201.53, w: 15.0 },
+      { x: -198.18, y: 11.79, z: -186.48, w: 15.0 },
+      { x: -201.51, y: 12.35, z: -171.43, w: 15.0 },
+      { x: -204.81, y: 12.87, z: -156.36, w: 15.0 },
+      { x: -208.11, y: 13.32, z: -141.3, w: 15.0 },
+      { x: -211.45, y: 13.69, z: -126.24, w: 15.0 },
+      { x: -214.84, y: 13.96, z: -111.2, w: 15.0 },
+      { x: -218.37, y: 14.14, z: -96.18, w: 15.0 },
+      { x: -221.56, y: 14.2, z: -81.1, w: 15.0 },
+      { x: -223.62, y: 14.25, z: -65.82, w: 15.0 },
+      { x: -224.03, y: 14.4, z: -50.41, w: 15.0 },
+      { x: -223.48, y: 14.66, z: -35.0, w: 15.0 },
+      { x: -221.89, y: 14.99, z: -19.66, w: 15.0 },
+      { x: -218.95, y: 15.38, z: -4.53, w: 15.0 },
+      { x: -215.29, y: 15.8, z: 10.45, w: 15.0 },
+      { x: -211.46, y: 16.23, z: 25.39, w: 15.0 },
+      { x: -207.5, y: 16.64, z: 40.3, w: 15.0 },
+      { x: -203.41, y: 17.0, z: 55.17, w: 15.0 },
+      { x: -199.23, y: 17.29, z: 70.01, w: 15.0 },
+      { x: -194.98, y: 17.49, z: 84.84, w: 15.0 },
+      { x: -190.67, y: 17.59, z: 99.65, w: 15.0 },
+      { x: -186.34, y: 17.61, z: 114.45, w: 15.0 },
+      { x: -182.0, y: 17.66, z: 129.25, w: 15.0 },
+      { x: -177.68, y: 17.76, z: 144.05, w: 15.0 },
+      { x: -173.39, y: 17.88, z: 158.86, w: 15.0 },
+      { x: -169.16, y: 18.0, z: 173.69, w: 15.0 },
+      { x: -165.01, y: 18.1, z: 188.55, w: 15.0 },
+      { x: -160.92, y: 18.17, z: 203.41, w: 15.0 },
     ],
   },
   {
@@ -3683,7 +3683,7 @@ export function buildTrackInstance(gl, trackDef) {
     }
 
     // Multi-tier Stepped Main Grandstands & Pit Complex along Pit Straight
-    if ((i < 60 || i > n - 52) && i % 15 === 0) {
+    if ((i < 60 || i > n - 52) && i % 15 === 0 && trackDef.id !== "las_vegas") {
       const gsPos = Vec3.sub(s0.pos, Vec3.scale(s0.right, hw0 + barrierOffset + 9.5));
       if (isClearOfTrack(gsPos, hw0 + barrierOffset + 5.0)) {
         const roofTint = trackDef.id === "monza" ? [0.85, 0.18, 0.22] : [0.88, 0.9, 0.94];
@@ -3910,18 +3910,32 @@ export function buildTrackInstance(gl, trackDef) {
       for (let idx = 0; idx < segCount; idx++) {
         const a = pts[idx];
         const b = pts[(idx + 1) % pts.length];
-        // Guard: never emit a chord that cuts across any same-level track asphalt/kerb (e.g. Melco Hairpin)!
+        // Guard: if consecutive barrier vertices jump a tight outer hairpin (e.g. Las Vegas T7), emit smooth 1-sample outer wall instead of leaving a gap!
         if (!a.s.bridge && !b.s.bridge) {
           const mid = [(a.p[0] + b.p[0]) * 0.5, (a.p[1] + b.p[1]) * 0.5, (a.p[2] + b.p[2]) * 0.5];
           const q1 = [a.p[0] + (b.p[0] - a.p[0]) * 0.25, a.p[1] + (b.p[1] - a.p[1]) * 0.25, a.p[2] + (b.p[2] - a.p[2]) * 0.25];
           const q3 = [a.p[0] + (b.p[0] - a.p[0]) * 0.75, a.p[1] + (b.p[1] - a.p[1]) * 0.75, a.p[2] + (b.p[2] - a.p[2]) * 0.75];
-          if (
+          const chordBlocked =
             !isBarrierPtClear(mid, 0, false, mid[1], true) ||
             !isBarrierPtClear(q1, 0, false, q1[1], true) ||
-            !isBarrierPtClear(q3, 0, false, q3[1], true)
-          ) {
+            !isBarrierPtClear(q3, 0, false, q3[1], true);
+          const dStep = cycDist(a.i, b.i);
+          if (chordBlocked && dStep > 1 && dStep <= 14) {
+            let prevSub = a;
+            for (let step = 1; step <= dStep; step++) {
+              const si = (a.i + step) % n;
+              const ss = samples[si];
+              const sbo = ss.bridge ? 0.55 : sideSign < 0 ? (ss.barrierL ?? barrierOffset) : (ss.barrierR ?? barrierOffset);
+              const sp = step === dStep ? b.p : Vec3.add(ss.pos, Vec3.scale(ss.right, sideSign * (ss.w * 0.5 + sbo)));
+              const subMid = [(prevSub.p[0] + sp[0]) * 0.5, (prevSub.p[1] + sp[1]) * 0.5, (prevSub.p[2] + sp[2]) * 0.5];
+              if (isBarrierPtClear(subMid, 0, false, subMid[1], true)) {
+                addSolidBarrierSegment(mb, prevSub.p, sp, prevSub.s.right, ss.right, prevSub.s.up, ss.up, sideSign, bh, thick, bCol, defaultBarrierTile);
+                prevSub = { i: si, p: sp, s: ss };
+              }
+            }
             continue;
           }
+          if (chordBlocked) continue;
         }
         const bTile = a.s.bridge ? [2, 0] : defaultBarrierTile;
         addSolidBarrierSegment(mb, a.p, b.p, a.s.right, b.s.right, a.s.up, b.s.up, sideSign, bh, thick, bCol, bTile);
@@ -5529,9 +5543,9 @@ export function buildTrackInstance(gl, trackDef) {
     const neonViolet = [0.64, 0.24, 1.0];
 
     // 1. Trackside Night-Race LED Streetlight Masts along the entire 6.2 km Boulevard Circuit
-    for (let fi = 8; fi < n - 8; fi += 22) {
+    for (let fi = 8; fi < n - 8; fi += 16) {
       const fs = samples[fi];
-      const side = ((fi / 22) | 0) % 2 === 0 ? 1 : -1;
+      const side = ((fi / 16) | 0) % 2 === 0 ? 1 : -1;
       const sideBar = side < 0 ? (fs.barrierL ?? barrierOffset) : (fs.barrierR ?? barrierOffset);
       const poleBase = Vec3.add(fs.pos, Vec3.scale(fs.right, side * (fs.w * 0.5 + sideBar + 2.4)));
       if (!isClearOfTrack(poleBase, fs.w * 0.5 + sideBar + 1.0) || !isClearOfProps(poleBase)) continue;
@@ -5542,7 +5556,7 @@ export function buildTrackInstance(gl, trackDef) {
       const armPos = Vec3.add([poleBase[0], mastTop - 0.3, poleBase[2]], Vec3.scale(fs.right, -side * 1.9));
       mb.addOrientedBox(armPos, fs.right, [0, 1, 0], fs.tangent, 4.0, 0.34, 0.42, [0.34, 0.38, 0.48]);
       const headPos = Vec3.add([poleBase[0], mastTop - 0.5, poleBase[2]], Vec3.scale(fs.right, -side * 3.5));
-      const isCyan = ((fi / 22) | 0) % 3 === 0;
+      const isCyan = ((fi / 16) | 0) % 3 === 0;
       const glowCol = isCyan ? [0.55, 0.94, 1.0] : [1.0, 0.94, 0.82];
       unlitMb.addOrientedBox(headPos, fs.right, [0, 1, 0], fs.tangent, 1.3, 0.26, 2.5, glowCol);
     }
@@ -5653,17 +5667,31 @@ export function buildTrackInstance(gl, trackDef) {
       unlitMb.addBox(eifX, ey0 + 59.5, eifZ, 1.6, 3.2, 1.6, [1.0, 0.96, 0.80]);
     }
 
-    // 5. MODERN F1 GRAND PRIX PLAZA PIT BUILDING & NEON ROOFTOP CANOPY (East Harmon Ave Start/Finish Straight)
-    const lvPitS = samples[Math.floor(n * 0.988)];
+    // 5. MODERN F1 GRAND PRIX PLAZA PIT BUILDING & NEON ROOFTOP CANOPY (cleanly placed on Start/Finish, ZERO grandstand overlap!)
+    const lvPitS = samples[Math.floor(n * 0.992)];
     const lvPitPos = Vec3.add(lvPitS.pos, Vec3.scale(lvPitS.right, -(lvPitS.w * 0.5 + barrierOffset + 15.5)));
     if (isClearOfTrack(lvPitPos, lvPitS.w * 0.5 + barrierOffset + 5.5)) {
-      const py = getTerrainY(lvPitPos[0], lvPitPos[2]) - 0.6;
-      mb.addOrientedBox([lvPitPos[0], py + 6.5, lvPitPos[2]], lvPitS.right, [0, 1, 0], lvPitS.tangent, 21.0, 13.0, 118.0, [0.18, 0.20, 0.28], [1, 5]);
-      // Crimson & Neon-Magenta Las Vegas F1 Pit Club Roof Canopy
-      mb.addOrientedBox([lvPitPos[0], py + 13.6, lvPitPos[2]], lvPitS.right, [0, 1, 0], lvPitS.tangent, 23.5, 1.4, 122.0, [0.86, 0.10, 0.22]);
-      unlitMb.addOrientedBox([lvPitPos[0], py + 14.5, lvPitPos[2]], lvPitS.right, [0, 1, 0], lvPitS.tangent, 24.0, 0.55, 122.0, neonPink);
-      unlitMb.addOrientedBox([lvPitPos[0], py + 9.2, lvPitPos[2]], lvPitS.right, [0, 1, 0], lvPitS.tangent, 21.6, 0.48, 118.0, neonCyan);
+      const py = lvPitS.pos[1] - 0.35;
+      // Solid architectural pit garage building
+      mb.addOrientedBox([lvPitPos[0], py + 5.5, lvPitPos[2]], lvPitS.right, [0, 1, 0], lvPitS.tangent, 16.5, 11.0, 86.0, [0.18, 0.21, 0.30], [1, 5]);
+      // Sleek cantilevered roof deck + subtle crimson/magenta/cyan facade accent bands (solid boxes, zero z-fighting!)
+      mb.addOrientedBox([lvPitPos[0], py + 11.7, lvPitPos[2]], lvPitS.right, [0, 1, 0], lvPitS.tangent, 18.8, 1.4, 88.0, [0.78, 0.12, 0.24]);
+      const lvFaceOut = Vec3.add(lvPitPos, Vec3.scale(lvPitS.right, 8.65));
+      unlitMb.addOrientedBox([lvFaceOut[0], py + 12.15, lvFaceOut[2]], lvPitS.right, [0, 1, 0], lvPitS.tangent, 0.8, 0.55, 88.0, neonPink);
+      unlitMb.addOrientedBox([lvFaceOut[0], py + 7.2, lvFaceOut[2]], lvPitS.right, [0, 1, 0], lvPitS.tangent, 0.8, 0.50, 86.0, neonCyan);
     }
+    // Dedicated opposite-side East Harmon Ave Main Grandstands
+    [
+      { frac: 0.968, side: 1, len: 38, roof: [0.86, 0.16, 0.28] },
+      { frac: 0.008, side: 1, len: 38, roof: [0.14, 0.56, 0.88] },
+      { frac: 0.048, side: 1, len: 34, roof: [0.58, 0.20, 0.84] },
+    ].forEach(({ frac, side, len, roof }) => {
+      const gs = samples[Math.floor(n * frac)];
+      const gPos = Vec3.add(gs.pos, Vec3.scale(gs.right, side * (gs.w * 0.5 + barrierOffset + 12.5)));
+      if (isClearOfTrack(gPos, gs.w * 0.5 + barrierOffset + 4.5)) {
+        addGrandstand([gPos[0], gs.pos[1] - 0.1, gPos[2]], gs.right, [0, 1, 0], gs.tangent, 10.5, len, -side, roof);
+      }
+    });
 
     // 6. ICONIC LAS VEGAS STRIP MEGA-RESORTS & GLOWING NEON CASINO SKYLINE!
     [
@@ -5685,6 +5713,56 @@ export function buildTrackInstance(gl, trackDef) {
       unlitMb.addBox(stripFaceX, by + bldg.h * 0.52, bldg.z, 0.9, bldg.h * 0.78, 3.2, bldg.neon);
       unlitMb.addBox(stripFaceX, by + 9.0, bldg.z, 1.4, 5.5, Math.min(28.0, bldg.d * 0.55), bldg.neon);
     });
+    // Dense 360-degree Las Vegas Night Skyline Ring (fills T1-T4, Koval Lane, Sphere Outer Loop, T10-T12 & Harmon horizon!)
+    const neonPalette = [neonPink, neonCyan, neonGold, neonViolet];
+    const towerCols = [
+      [0.24, 0.28, 0.38],
+      [0.82, 0.78, 0.72],
+      [0.32, 0.38, 0.52],
+      [0.86, 0.74, 0.54],
+      [0.28, 0.30, 0.44],
+    ];
+    let lvSeed = 0;
+    for (let gi = 0; gi < n; gi += 26) {
+      const gs = samples[gi];
+      const uFrac = gi / n;
+      for (const side of [-1, 1]) {
+        // Keep Sphere Arena Bowl clear so the Giant LED Sphere stands out cleanly!
+        if (uFrac > 0.20 && uFrac < 0.43 && side < 0) continue;
+        // Keep Harmon pit straight clear for Pit Building & Main Grandstands
+        if ((uFrac > 0.94 || uFrac < 0.06)) continue;
+        const distOut = gs.w * 0.5 + 34.0 + ((lvSeed * 13) % 28);
+        const bx = gs.pos[0] + gs.right[0] * side * distOut;
+        const bz = gs.pos[2] + gs.right[2] * side * distOut;
+        if (!isClearOfTrack([bx, 0, bz], 26.0) || !isClearOfProps([bx, 0, bz])) { lvSeed++; continue; }
+        const by = getTerrainY(bx, bz) - 0.8;
+        const bw = 18.0 + (lvSeed % 4) * 5.5;
+        const bd = 20.0 + ((lvSeed * 3) % 4) * 6.5;
+        const bh = 24.0 + ((lvSeed * 11) % 6) * 8.5;
+        const tCol = towerCols[lvSeed % towerCols.length];
+        const tTile = (lvSeed % 3 === 0) ? [2, 6] : (lvSeed % 2 === 0 ? [1, 5] : [0, 5]);
+        const nCol = neonPalette[lvSeed % neonPalette.length];
+        mb.addOrientedBox([bx, by + bh * 0.5, bz], gs.right, [0, 1, 0], gs.tangent, bw, bh, bd, tCol, tTile);
+        unlitMb.addOrientedBox([bx, by + bh + 0.65, bz], gs.right, [0, 1, 0], gs.tangent, bw + 0.8, 0.9, bd + 0.8, nCol);
+        // Glowing vertical marquee stripe on track-facing facade
+        const fx = bx - gs.right[0] * side * (bw * 0.5 + 0.35);
+        const fz = bz - gs.right[2] * side * (bw * 0.5 + 0.35);
+        unlitMb.addOrientedBox([fx, by + bh * 0.52, fz], gs.right, [0, 1, 0], gs.tangent, 0.6, bh * 0.72, 2.2, nCol);
+        lvSeed++;
+      }
+    }
+    // Outer desert-edge distant skyscraper silhouettes so the night horizon is always alive with city lights
+    for (let h = 0; h < 24; h++) {
+      const a = (h / 24) * Math.PI * 2;
+      const hx = cx + Math.cos(a) * (outerDist * 0.95);
+      const hz = cz + Math.sin(a) * (outerDist * 0.95);
+      if (!isClearOfTrack([hx, 0, hz], 90.0)) continue;
+      const hy = getTerrainY(hx, hz) - 0.8;
+      const hh = 38.0 + (h % 5) * 14.0;
+      const nCol = neonPalette[h % neonPalette.length];
+      mb.addBox(hx, hy + hh * 0.5, hz, 34.0, hh, 34.0, [0.20, 0.22, 0.32], [1, 5]);
+      unlitMb.addBox(hx, hy + hh + 0.9, hz, 35.0, 1.4, 35.0, nCol);
+    }
   }
 
 
