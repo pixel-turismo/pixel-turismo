@@ -47,7 +47,7 @@ import {
   hasPassedTier,
   isTrackUnlocked,
   resolveLicenseTestGeometry,
-} from "./licenses.js?v=20";
+} from "./licenses.js?v=21";
 import {
   MISSIONS,
   MISSION_CHAPTERS,
@@ -61,7 +61,7 @@ import {
   getTotalMissionStats,
   isBetterMissionValue,
   resolveMissionGeometry,
-} from "./missions.js?v=22";
+} from "./missions.js?v=23";
 import {
   F1_POINTS_TABLE,
   GP_WEEKEND_DIFFS,
@@ -75,7 +75,7 @@ import {
   getSortedChampionshipStandings,
   getWeekendPositionPrize,
   simulateQualifyingGrid,
-} from "./weekends.js?v=2";
+} from "./weekends.js?v=3";
 
 export const BASE_RACE_PRIZE = 22500; // 3 LAPS + AMATEUR + 5 AI baseline (20,000-25,000 Cr)
 export const DIFF_MULTIPLIERS = {
@@ -3553,8 +3553,8 @@ class PixelTurismoApp {
       const statusText = !unlocked
         ? `🔒 需先通過 ${prevTier.name}`
         : passed
-          ? `✅ 已取得 (${cleared}/3)`
-          : `挑戰中 ${cleared}/3`;
+          ? `✅ 已取得 (${cleared}/${tierTests.length})`
+          : `挑戰中 ${cleared}/${tierTests.length}`;
       card.innerHTML = `
         <div class="tier-summary-head">
           <span class="tier-badge" style="color:${tier.badgeColor}">${tier.name} · ${tier.enName}</span>

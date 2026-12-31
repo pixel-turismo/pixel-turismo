@@ -148,6 +148,108 @@ export const LEGEND_SERIES = [
       },
     ],
   },
+  {
+    id: "vettel_rb9",
+    title: "Vettel & RB9 (2013) 紅牛四連霸之路",
+    subtitle: "2013 BLOWN DIFFUSER DOMINANCE · 3-WEEKEND SERIES",
+    badge: "🐂 2013 四連霸系列",
+    carId: "redbull_rb9",
+    colorIdx: 0,
+    entryFee: 320000,
+    ownerDiscountFee: 256000,
+    roundLaps: 6,
+    roundPrizeP1: 280000,
+    fastestLapBonus: 35000,
+    cleanRaceBonus: 25000,
+    champBonus: [1600000, 850000, 480000, 260000, 150000],
+    description:
+      "駕馭吹氣擴散器巔峰之作 Red Bull RB9，由施皮爾貝格紅牛主場高山起伏出發，征服日本鈴鹿 S 彎，最後於巴西英特拉格斯收官問鼎！",
+    rounds: [
+      {
+        trackId: "red_bull_ring",
+        name: "WEEKEND 1 · 紅牛賽道主場站",
+        subtitle: "阿爾卑斯山谷 T1–T3 上坡重煞大戰",
+      },
+      {
+        trackId: "suzuka",
+        name: "WEEKEND 2 · 鈴鹿站",
+        subtitle: "極致下壓力征服 S 彎與 130R",
+      },
+      {
+        trackId: "interlagos",
+        name: "WEEKEND 3 · 英特拉格斯站",
+        subtitle: "聖保羅洗拿 S 彎與長上坡總決賽",
+      },
+    ],
+  },
+  {
+    id: "hamilton_w11",
+    title: "Hamilton & W11 (2020) 銀箭極致統治",
+    subtitle: "2020 ALL-TIME DOWNFORCE RECORD · 3-WEEKEND SERIES",
+    badge: "⭐ 2020 史上最快 F1",
+    carId: "mercedes_w11",
+    colorIdx: 0,
+    entryFee: 350000,
+    ownerDiscountFee: 280000,
+    roundLaps: 6,
+    roundPrizeP1: 300000,
+    fastestLapBonus: 40000,
+    cleanRaceBonus: 30000,
+    champBonus: [1800000, 950000, 520000, 280000, 160000],
+    description:
+      "體驗 F1 史上最強抓地力與圈速機器 Mercedes-AMG W11！從銀石主場高速極限、紅牛山地衝刺一路統治至阿布扎比亞斯碼頭黃昏夜景！",
+    rounds: [
+      {
+        trackId: "silverstone",
+        name: "WEEKEND 1 · 銀石主場站",
+        subtitle: "Maggotts-Becketts 史上最快過彎速度",
+      },
+      {
+        trackId: "red_bull_ring",
+        name: "WEEKEND 2 · 紅牛賽道站",
+        subtitle: "高山直路雙重重煞節奏攻防",
+      },
+      {
+        trackId: "yas_marina",
+        name: "WEEKEND 3 · 亞斯碼頭收官站",
+        subtitle: "黃昏入夜 W 酒店穹頂總冠軍決戰",
+      },
+    ],
+  },
+  {
+    id: "apex26_world_tour",
+    title: "2026 新世代 Apex-26 全球巡迴",
+    subtitle: "2026 ACTIVE AERO WORLD TOUR · 3-WEEKEND SERIES",
+    badge: "🌐 2026 全球巡迴",
+    carId: "f1_2026_proto",
+    colorIdx: 0,
+    entryFee: 360000,
+    ownerDiscountFee: 288000,
+    roundLaps: 6,
+    roundPrizeP1: 320000,
+    fastestLapBonus: 45000,
+    cleanRaceBonus: 30000,
+    champBonus: [2000000, 1050000, 580000, 300000, 180000],
+    description:
+      "啟動 2026 X/Z 主動空力與 MOM 350kW 電能加速！橫跨歐洲紅牛山谷、南美聖保羅與北美拉斯維加斯霓虹長街，搶奪新世代世界巡迴冠軍！",
+    rounds: [
+      {
+        trackId: "red_bull_ring",
+        name: "WEEKEND 1 · 奧地利紅牛站",
+        subtitle: "X-Mode 上坡極速與 Z-Mode 下坡重煞",
+      },
+      {
+        trackId: "interlagos",
+        name: "WEEKEND 2 · 巴西聖保羅站",
+        subtitle: "逆時針高低起伏技術混戰",
+      },
+      {
+        trackId: "las_vegas",
+        name: "WEEKEND 3 · 拉斯維加斯夜戰",
+        subtitle: "Strip 超長直路尾流反超終極夜賽",
+      },
+    ],
+  },
 ];
 
 // Realistic reference lap times (seconds) calibrated to Pixel Turismo physics

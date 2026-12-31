@@ -2219,7 +2219,7 @@ body {
 
 .mission-chapters-bar {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -2404,7 +2404,7 @@ body {
 
 @media (max-width: 1080px) {
   .mission-chapters-bar {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .mission-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2422,8 +2422,8 @@ body {
 
 @media (max-height: 520px) {
   .mission-chapters-bar {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 5px;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
   }
   .mission-chapter-tab {
     padding: 5px 6px;
@@ -3377,18 +3377,20 @@ body {
 .rol-series-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  padding-right: 4px;
+  padding-bottom: 6px;
 }
 .rol-card {
   background: rgba(12, 17, 30, 0.94);
   border: 1px solid #3d4f72;
-  padding: 14px;
+  padding: 11px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   cursor: pointer;
   transition: transform 0.12s ease, border-color 0.12s ease;
 }
