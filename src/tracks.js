@@ -2156,6 +2156,9 @@ export function buildTrackInstance(gl, trackDef) {
   };
 
   // Schmitt-trigger hysteresis corner detection + Out-In-Out entry/apex/exit kerb extension
+  // NOTE (from math.js): crossY = tPrev.z * tNext.x - tPrev.x * tNext.z
+  //   curvature < 0  => RIGHT turn (inside = +right / R, outside = -right / L)
+  //   curvature > 0  => LEFT  turn (inside = -right / L, outside = +right / R)
   const kerbOn = isStreetCircuit ? 0.0052 : trackDef.id === "spa" ? 0.0028 : 0.0038;
   const kerbOff = kerbOn * 0.45;
   const rawKerbL = new Uint8Array(n);
@@ -2167,10 +2170,10 @@ export function buildTrackInstance(gl, trackDef) {
   for (let pass = 0; pass < 2; pass++) {
     for (let i = 0; i < n; i++) {
       const c = smoothCurv[i];
-      if (!inRightTurn && c > kerbOn) inRightTurn = true;
-      else if (inRightTurn && c < kerbOff) inRightTurn = false;
-      if (!inLeftTurn && c < -kerbOn) inLeftTurn = true;
-      else if (inLeftTurn && c > -kerbOff) inLeftTurn = false;
+      if (!inRightTurn && c < -kerbOn) inRightTurn = true;
+      else if (inRightTurn && c > -kerbOff) inRightTurn = false;
+      if (!inLeftTurn && c > kerbOn) inLeftTurn = true;
+      else if (inLeftTurn && c < kerbOff) inLeftTurn = false;
 
       if (pass === 1) {
         if (inRightTurn) {
@@ -2198,14 +2201,14 @@ export function buildTrackInstance(gl, trackDef) {
     for (let i = 0; i < n; i++) {
       if (samples[i].bridge || samples[i].tunnel) continue;
       const c = smoothCurv[i];
-      if (c > gravelThresh) {
-        // Right corner -> outside is LEFT (-right): extend ahead for heavy braking + past exit!
+      if (c < -gravelThresh) {
+        // Right corner (curv < 0) -> OUTSIDE is LEFT (-right): extend ahead for heavy braking + past exit!
         for (let d = -10; d <= 12; d++) {
           const idx = (i + d + n) % n;
           if (!samples[idx].bridge && !samples[idx].tunnel) rawGravelL[idx] = 1;
         }
-      } else if (c < -gravelThresh) {
-        // Left corner -> outside is RIGHT (+right)
+      } else if (c > gravelThresh) {
+        // Left corner (curv > 0) -> OUTSIDE is RIGHT (+right)
         for (let d = -10; d <= 12; d++) {
           const idx = (i + d + n) % n;
           if (!samples[idx].bridge && !samples[idx].tunnel) rawGravelR[idx] = 1;
@@ -2216,7 +2219,8 @@ export function buildTrackInstance(gl, trackDef) {
   const gravelLMask = cleanCyclicMask(rawGravelL, 9, 7);
   const gravelRMask = cleanCyclicMask(rawGravelR, 9, 7);
 
-  // Compute smoothly tapered outer barrier offsets (widening up to +10.5m around gravel traps, with self-clearance guard!)
+  // Compute smoothly tapered outer barrier offsets (widening up to +10.5m around TRUE outer gravel traps)
+  // AND strictly clamp against BOTH inner hairpin self-intersection AND non-adjacent track segments!
   const extraGravelW = isStreetCircuit ? 0 : isYas ? 8.5 : 10.5;
   const rawBarL = new Float32Array(n);
   const rawBarR = new Float32Array(n);
@@ -2227,6 +2231,36 @@ export function buildTrackInstance(gl, trackDef) {
   // Smooth barrier transitions over +-10 samples (~22m cosine-like ramp) so walls curve naturally around gravel beds
   const smoothBarL = new Float32Array(n);
   const smoothBarR = new Float32Array(n);
+  const minClearOffset = isStreetCircuit ? 0.90 : 1.15;
+  const clampSideOffset = (i, sideSign, rawOff) => {
+    const s = samples[i];
+    const hw = s.w * 0.5;
+    let b = rawOff;
+    if (b <= minClearOffset) return b;
+    // Step down if offset vertex gets too close to ANY other same-level track sample (including adjacent hairpin leg!)
+    for (let iter = 0; iter < 5; iter++) {
+      const px = s.pos[0] + sideSign * s.right[0] * (hw + b);
+      const pz = s.pos[2] + sideSign * s.right[2] * (hw + b);
+      let maxAllowed = b;
+      for (let k = 0; k < n; k += 2) {
+        const cycD = Math.min(Math.abs(k - i), n - Math.abs(k - i));
+        if (cycD <= 3) continue;
+        const sk = samples[k];
+        // Ignore bridge vs underpass when separated vertically (e.g. Suzuka Figure-8 overpass)
+        if (sk.bridge !== s.bridge && Math.abs(sk.pos[1] - s.pos[1]) > 2.5) continue;
+        const dist = Math.hypot(px - sk.pos[0], pz - sk.pos[2]);
+        const safe = sk.w * 0.5 + (cycD < 48 ? 1.05 : barrierOffset + 1.8);
+        if (dist < safe) {
+          const pen = safe - dist;
+          const cand = Math.max(minClearOffset, b - pen - 0.35);
+          if (cand < maxAllowed) maxAllowed = cand;
+        }
+      }
+      if (maxAllowed >= b - 0.05) break;
+      b = maxAllowed;
+    }
+    return b;
+  };
   for (let i = 0; i < n; i++) {
     if (samples[i].bridge) {
       smoothBarL[i] = 0.55;
@@ -2241,38 +2275,24 @@ export function buildTrackInstance(gl, trackDef) {
       accR += rawBarR[idx] * w;
       wSum += w;
     }
-    let bL = accL / wSum;
-    let bR = accR / wSum;
-    // Self-clearance guard: never let widened gravel barrier overlap another non-adjacent track segment!
-    const s = samples[i];
-    const hw = s.w * 0.5;
-    if (bL > barrierOffset + 0.5) {
-      const testL = Vec3.sub(s.pos, Vec3.scale(s.right, hw + bL));
-      for (let k = 0; k < n; k += 4) {
-        const cycD = Math.min(Math.abs(k - i), n - Math.abs(k - i));
-        if (cycD < 48) continue;
-        const dist = Math.hypot(testL[0] - samples[k].pos[0], testL[2] - samples[k].pos[2]);
-        const safe = samples[k].w * 0.5 + barrierOffset + 3.0;
-        if (dist < safe) {
-          bL = Math.max(barrierOffset, bL - (safe - dist) - 1.0);
-        }
-      }
-    }
-    if (bR > barrierOffset + 0.5) {
-      const testR = Vec3.add(s.pos, Vec3.scale(s.right, hw + bR));
-      for (let k = 0; k < n; k += 4) {
-        const cycD = Math.min(Math.abs(k - i), n - Math.abs(k - i));
-        if (cycD < 48) continue;
-        const dist = Math.hypot(testR[0] - samples[k].pos[0], testR[2] - samples[k].pos[2]);
-        const safe = samples[k].w * 0.5 + barrierOffset + 3.0;
-        if (dist < safe) {
-          bR = Math.max(barrierOffset, bR - (safe - dist) - 1.0);
-        }
-      }
-    }
-    smoothBarL[i] = bL;
-    smoothBarR[i] = bR;
+    smoothBarL[i] = clampSideOffset(i, -1, accL / wSum);
+    smoothBarR[i] = clampSideOffset(i, 1, accR / wSum);
   }
+  // Light local smoothing of clamped offsets (never widening past clamped value) so hairpin walls transition smoothly
+  const tmpL = new Float32Array(n);
+  const tmpR = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    if (samples[i].bridge) {
+      tmpL[i] = 0.55;
+      tmpR[i] = 0.55;
+      continue;
+    }
+    const p = (i - 1 + n) % n, nx = (i + 1) % n;
+    tmpL[i] = Math.min(smoothBarL[i], (smoothBarL[p] + smoothBarL[i] * 2 + smoothBarL[nx]) * 0.25);
+    tmpR[i] = Math.min(smoothBarR[i], (smoothBarR[p] + smoothBarR[i] * 2 + smoothBarR[nx]) * 0.25);
+  }
+  smoothBarL.set(tmpL);
+  smoothBarR.set(tmpR);
 
   // Attach precomputed kerb/gravel/barrier metadata directly onto spline samples for 100% visual-physics sync!
   for (let i = 0; i < n; i++) {
@@ -3108,20 +3128,26 @@ export function buildTrackInstance(gl, trackDef) {
           // Side wall reflector strips
           unlitMb.addOrientedBox(Vec3.add(br0, Vec3.scale(s0.up, 2.5)), s0.right, s0.up, s0.tangent, 0.16, 0.22, 1.4, [1.0, 0.78, 0.36]);
         }
-      } else {
-        addSolidBarrierSegment(mb, bl0, bl1, s0.right, s2.right, s0.up, s2.up, -1, bh, thick, bCol, bTile);
-        addSolidBarrierSegment(mb, br0, br1, s0.right, s2.right, s0.up, s2.up, 1, bh, thick, bCol, bTile);
       }
     }
 
-    // Stacked Tire Wall Barriers on sharp outer corners (non-Monaco circuits) — flush against dynamic outer barrier!
+    // Stacked Tire Wall Barriers on sharp outer corners (non-Monaco circuits) — TRUE outside (curv > 0 LEFT turn => +1 RIGHT outside)!
     if (!trackDef.hasHarbor && i % 6 === 0 && Math.abs(s0.curvature) > 0.014 && !s0.tunnel && !s0.bridge) {
-      const outSign = s0.curvature > 0 ? -1 : 1;
+      const outSign = s0.curvature > 0 ? 1 : -1;
       const sideBarOut = outSign < 0 ? (s0.barrierL ?? barrierOffset) : (s0.barrierR ?? barrierOffset);
       const tp = Vec3.add(s0.pos, Vec3.scale(s0.right, outSign * (hw0 + sideBarOut - 0.55)));
-      const bandCol = (i / 6) % 2 === 0 ? [0.92, 0.18, 0.22] : [0.95, 0.95, 0.97];
-      mb.addOrientedBox(Vec3.add(tp, [0, 0.45, 0]), s0.right, s0.up, s0.tangent, 0.95, 0.9, 2.2, [0.16, 0.16, 0.18], [3, 2]);
-      mb.addOrientedBox(Vec3.add(tp, [0, 1.15, 0]), s0.right, s0.up, s0.tangent, 0.85, 0.55, 2.1, bandCol, [2, 2]);
+      let clearTire = true;
+      for (let k = 0; k < n; k += 2) {
+        const sk = samples[k];
+        if (sk.bridge !== s0.bridge && Math.abs(sk.pos[1] - s0.pos[1]) > 2.5) continue;
+        const d = Math.hypot(tp[0] - sk.pos[0], tp[2] - sk.pos[2]);
+        if (d < sk.w * 0.5 + 1.35) { clearTire = false; break; }
+      }
+      if (clearTire) {
+        const bandCol = (i / 6) % 2 === 0 ? [0.92, 0.18, 0.22] : [0.95, 0.95, 0.97];
+        mb.addOrientedBox(Vec3.add(tp, [0, 0.45, 0]), s0.right, s0.up, s0.tangent, 0.95, 0.9, 2.2, [0.16, 0.16, 0.18], [3, 2]);
+        mb.addOrientedBox(Vec3.add(tp, [0, 1.15, 0]), s0.right, s0.up, s0.tangent, 0.85, 0.55, 2.1, bandCol, [2, 2]);
+      }
     }
 
     // Trackside Sponsor Billboards along straights (placed cleanly behind dynamic barrier)
@@ -3298,6 +3324,119 @@ export function buildTrackInstance(gl, trackDef) {
       }
     }
   }
+
+  // 2b. Non-Folding, Track-Clear Solid 3D Barrier Walls (eliminates hairpin inside spikes & self-intersections!)
+  const isBarrierPtClear = (pt, refIdx, refBridge, refY, strictAll = false) => {
+    for (let k = 0; k < n; k++) {
+      if (!strictAll) {
+        const cycD = Math.min(Math.abs(k - refIdx), n - Math.abs(k - refIdx));
+        if (cycD <= 2) continue;
+      }
+      const sk = samples[k];
+      if (sk.bridge !== refBridge && Math.abs(sk.pos[1] - refY) > 2.5) continue;
+      const d = Math.hypot(pt[0] - sk.pos[0], pt[2] - sk.pos[2]);
+      const req = sk.w * 0.5 + (sk.bridge ? 0.35 : strictAll ? 0.55 : 0.72);
+      if (d < req) return false;
+    }
+    return true;
+  };
+  const emitCleanBarriersForSide = (sideSign) => {
+    const rawPts = [];
+    for (let i = 0; i < n; i += 2) {
+      const s = samples[i];
+      if (s.tunnel) {
+        rawPts.push(null);
+        continue;
+      }
+      const bo = s.bridge ? 0.55 : sideSign < 0 ? (s.barrierL ?? barrierOffset) : (s.barrierR ?? barrierOffset);
+      const p = Vec3.add(s.pos, Vec3.scale(s.right, sideSign * (s.w * 0.5 + bo)));
+      const clear = s.bridge || isBarrierPtClear(p, i, s.bridge, s.pos[1]);
+      rawPts.push({ i, p, s, clear });
+    }
+    // Split into contiguous non-tunnel runs (cyclic if track has no tunnel)
+    const hasTunnel = rawPts.some((v) => v === null);
+    const runs = [];
+    if (!hasTunnel) {
+      runs.push({ closed: true, pts: rawPts.filter((v) => v && v.clear) });
+    } else {
+      let cur = [];
+      for (const v of rawPts) {
+        if (v === null) {
+          if (cur.length >= 2) runs.push({ closed: false, pts: cur });
+          cur = [];
+        } else if (v.clear) {
+          cur.push(v);
+        }
+      }
+      if (cur.length >= 2) runs.push({ closed: false, pts: cur });
+      // Merge start/end runs seamlessly across index 0 when neither is a tunnel
+      if (runs.length >= 2 && rawPts[0] !== null && rawPts[rawPts.length - 1] !== null) {
+        const lastRun = runs.pop();
+        runs[0].pts = lastRun.pts.concat(runs[0].pts);
+      }
+    }
+    const bh = 1.15;
+    const thick = 0.38;
+    const bCol = [0.93, 0.94, 0.96];
+    const cycDist = (i1, i2) => Math.min(Math.abs(i1 - i2), n - Math.abs(i1 - i2));
+    for (const run of runs) {
+      // Locally collapse backward-folding vertices inside ultra-tight hairpins WITHOUT cascading past the corner!
+      let pts = run.pts;
+      for (let pass = 0; pass < 4; pass++) {
+        if (pts.length < 3) break;
+        const nextPts = [];
+        let dropped = 0;
+        const len = pts.length;
+        for (let idx = 0; idx < len; idx++) {
+          if (!run.closed && (idx === 0 || idx === len - 1)) {
+            nextPts.push(pts[idx]);
+            continue;
+          }
+          const prev = nextPts.length ? nextPts[nextPts.length - 1] : pts[(idx - 1 + len) % len];
+          const curr = pts[idx];
+          if (curr.s.bridge || prev.s.bridge || cycDist(prev.i, curr.i) > 10) {
+            nextPts.push(curr);
+            continue;
+          }
+          const dx = curr.p[0] - prev.p[0];
+          const dz = curr.p[2] - prev.p[2];
+          const mtx = prev.s.tangent[0] + curr.s.tangent[0];
+          const mtz = prev.s.tangent[2] + curr.s.tangent[2];
+          const mtLen = Math.hypot(mtx, mtz) || 1;
+          const segFwd = (dx * mtx + dz * mtz) / mtLen;
+          if (segFwd < -0.05) {
+            dropped++;
+            continue;
+          }
+          nextPts.push(curr);
+        }
+        pts = nextPts;
+        if (dropped === 0) break;
+      }
+      const segCount = run.closed ? pts.length : pts.length - 1;
+      for (let idx = 0; idx < segCount; idx++) {
+        const a = pts[idx];
+        const b = pts[(idx + 1) % pts.length];
+        // Guard: never emit a chord that cuts across any same-level track asphalt/kerb (e.g. Melco Hairpin)!
+        if (!a.s.bridge && !b.s.bridge) {
+          const mid = [(a.p[0] + b.p[0]) * 0.5, (a.p[1] + b.p[1]) * 0.5, (a.p[2] + b.p[2]) * 0.5];
+          const q1 = [a.p[0] + (b.p[0] - a.p[0]) * 0.25, a.p[1] + (b.p[1] - a.p[1]) * 0.25, a.p[2] + (b.p[2] - a.p[2]) * 0.25];
+          const q3 = [a.p[0] + (b.p[0] - a.p[0]) * 0.75, a.p[1] + (b.p[1] - a.p[1]) * 0.75, a.p[2] + (b.p[2] - a.p[2]) * 0.75];
+          if (
+            !isBarrierPtClear(mid, 0, false, mid[1], true) ||
+            !isBarrierPtClear(q1, 0, false, q1[1], true) ||
+            !isBarrierPtClear(q3, 0, false, q3[1], true)
+          ) {
+            continue;
+          }
+        }
+        const bTile = a.s.bridge ? [2, 0] : defaultBarrierTile;
+        addSolidBarrierSegment(mb, a.p, b.p, a.s.right, b.s.right, a.s.up, b.s.up, sideSign, bh, thick, bCol, bTile);
+      }
+    }
+  };
+  emitCleanBarriersForSide(-1);
+  emitCleanBarriersForSide(1);
 
   // 3. Sequential 300m / 200m / 100m Braking Distance Boards ahead of heavy corners
   const boardUVs = [
