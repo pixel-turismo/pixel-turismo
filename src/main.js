@@ -6,7 +6,7 @@ import {
   WORLD_MAP_LAND,
   WORLD_MAP_BORDERS,
   WORLD_MAP_REGION_VIEWS,
-} from "./worldMapData.js?v=1";
+} from "./worldMapData.js?v=2";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,
