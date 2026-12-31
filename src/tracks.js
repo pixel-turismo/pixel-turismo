@@ -2088,6 +2088,210 @@ export function buildTrackInstance(gl, trackDef) {
   const defaultBarrierTile = trackDef.barrierTile || [1, 1];
   const barrierOffset = trackDef.barrierOffset ?? 4.5;
 
+  // === PRECOMPUTE SMOOTH CONTINUOUS KERBS (HYSTERESIS + GAP MERGING + MIN LENGTH) & EXPANDED GRAVEL TRAPS ===
+  const isStreetCircuit = trackDef.id === "monaco" || trackDef.id === "macau" || !!trackDef.hasHarbor;
+  const isYas = trackDef.id === "yas_marina";
+  const smoothCurv = new Float32Array(n);
+  const smoothRad = 6;
+  for (let i = 0; i < n; i++) {
+    let acc = 0;
+    let wAcc = 0;
+    for (let d = -smoothRad; d <= smoothRad; d++) {
+      const w = smoothRad + 1 - Math.abs(d);
+      acc += (samples[(i + d + n) % n].curvature || 0) * w;
+      wAcc += w;
+    }
+    smoothCurv[i] = acc / wAcc;
+  }
+
+  // Helper: cyclic morphological gap-merge & short-fragment removal on boolean flags
+  const cleanCyclicMask = (mask, maxGap, minRun) => {
+    const out = Uint8Array.from(mask);
+    // 1. Merge short false gaps between true runs
+    let i = 0;
+    while (i < n) {
+      if (out[i] === 0) {
+        let len = 0;
+        while (len < n && out[(i + len) % n] === 0) len++;
+        if (len <= maxGap && len < n) {
+          for (let k = 0; k < len; k++) out[(i + k) % n] = 1;
+        }
+        i += Math.max(1, len);
+      } else {
+        i++;
+      }
+    }
+    // Check wrap-around gap at seam
+    if (out[0] === 0 && out[n - 1] === 0) {
+      let lead = 0;
+      while (lead < n && out[lead] === 0) lead++;
+      let trail = 0;
+      while (trail < n && out[n - 1 - trail] === 0) trail++;
+      if (lead + trail <= maxGap && lead + trail < n) {
+        for (let k = 0; k < lead; k++) out[k] = 1;
+        for (let k = 0; k < trail; k++) out[n - 1 - k] = 1;
+      }
+    }
+    // 2. Remove isolated short fragments shorter than minRun
+    const visited = new Uint8Array(n);
+    for (let s = 0; s < n; s++) {
+      if (out[s] !== 1 || visited[s]) continue;
+      // Walk backward to start of run
+      let start = s;
+      let backSteps = 0;
+      while (backSteps < n && out[(start - 1 + n) % n] === 1) {
+        start = (start - 1 + n) % n;
+        backSteps++;
+      }
+      let len = 0;
+      while (len < n && out[(start + len) % n] === 1) {
+        visited[(start + len) % n] = 1;
+        len++;
+      }
+      if (len < minRun) {
+        for (let k = 0; k < len; k++) out[(start + k) % n] = 0;
+      }
+    }
+    return out;
+  };
+
+  // Schmitt-trigger hysteresis corner detection + Out-In-Out entry/apex/exit kerb extension
+  const kerbOn = isStreetCircuit ? 0.0052 : trackDef.id === "spa" ? 0.0028 : 0.0038;
+  const kerbOff = kerbOn * 0.45;
+  const rawKerbL = new Uint8Array(n);
+  const rawKerbR = new Uint8Array(n);
+
+  let inRightTurn = false;
+  let inLeftTurn = false;
+  // Two cyclic passes so hysteresis settles cleanly across the start/finish seam
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < n; i++) {
+      const c = smoothCurv[i];
+      if (!inRightTurn && c > kerbOn) inRightTurn = true;
+      else if (inRightTurn && c < kerbOff) inRightTurn = false;
+      if (!inLeftTurn && c < -kerbOn) inLeftTurn = true;
+      else if (inLeftTurn && c > -kerbOff) inLeftTurn = false;
+
+      if (pass === 1) {
+        if (inRightTurn) {
+          // Right turn: right side = inside apex, left side = outside entry & exit
+          for (let d = -6; d <= 6; d++) rawKerbR[(i + d + n) % n] = 1;
+          for (let d = -8; d <= 11; d++) rawKerbL[(i + d + n) % n] = 1;
+        }
+        if (inLeftTurn) {
+          // Left turn: left side = inside apex, right side = outside entry & exit
+          for (let d = -6; d <= 6; d++) rawKerbL[(i + d + n) % n] = 1;
+          for (let d = -8; d <= 11; d++) rawKerbR[(i + d + n) % n] = 1;
+        }
+      }
+    }
+  }
+
+  const kerbLMask = cleanCyclicMask(rawKerbL, 10, 8);
+  const kerbRMask = cleanCyclicMask(rawKerbR, 10, 8);
+
+  // Smoothly expand outer-corner Gravel Traps & Dynamic Barriers on all 6 outdoor circuits (NOT street circuits Monaco/Macau!)
+  const rawGravelL = new Uint8Array(n);
+  const rawGravelR = new Uint8Array(n);
+  if (!isStreetCircuit) {
+    const gravelThresh = trackDef.id === "spa" ? 0.0046 : 0.0056;
+    for (let i = 0; i < n; i++) {
+      if (samples[i].bridge || samples[i].tunnel) continue;
+      const c = smoothCurv[i];
+      if (c > gravelThresh) {
+        // Right corner -> outside is LEFT (-right): extend ahead for heavy braking + past exit!
+        for (let d = -10; d <= 12; d++) {
+          const idx = (i + d + n) % n;
+          if (!samples[idx].bridge && !samples[idx].tunnel) rawGravelL[idx] = 1;
+        }
+      } else if (c < -gravelThresh) {
+        // Left corner -> outside is RIGHT (+right)
+        for (let d = -10; d <= 12; d++) {
+          const idx = (i + d + n) % n;
+          if (!samples[idx].bridge && !samples[idx].tunnel) rawGravelR[idx] = 1;
+        }
+      }
+    }
+  }
+  const gravelLMask = cleanCyclicMask(rawGravelL, 9, 7);
+  const gravelRMask = cleanCyclicMask(rawGravelR, 9, 7);
+
+  // Compute smoothly tapered outer barrier offsets (widening up to +10.5m around gravel traps, with self-clearance guard!)
+  const extraGravelW = isStreetCircuit ? 0 : isYas ? 8.5 : 10.5;
+  const rawBarL = new Float32Array(n);
+  const rawBarR = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    rawBarL[i] = samples[i].bridge ? 0.55 : barrierOffset + (gravelLMask[i] ? extraGravelW : 0);
+    rawBarR[i] = samples[i].bridge ? 0.55 : barrierOffset + (gravelRMask[i] ? extraGravelW : 0);
+  }
+  // Smooth barrier transitions over +-10 samples (~22m cosine-like ramp) so walls curve naturally around gravel beds
+  const smoothBarL = new Float32Array(n);
+  const smoothBarR = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    if (samples[i].bridge) {
+      smoothBarL[i] = 0.55;
+      smoothBarR[i] = 0.55;
+      continue;
+    }
+    let accL = 0, accR = 0, wSum = 0;
+    for (let d = -10; d <= 10; d++) {
+      const idx = (i + d + n) % n;
+      const w = 11 - Math.abs(d);
+      accL += rawBarL[idx] * w;
+      accR += rawBarR[idx] * w;
+      wSum += w;
+    }
+    let bL = accL / wSum;
+    let bR = accR / wSum;
+    // Self-clearance guard: never let widened gravel barrier overlap another non-adjacent track segment!
+    const s = samples[i];
+    const hw = s.w * 0.5;
+    if (bL > barrierOffset + 0.5) {
+      const testL = Vec3.sub(s.pos, Vec3.scale(s.right, hw + bL));
+      for (let k = 0; k < n; k += 4) {
+        const cycD = Math.min(Math.abs(k - i), n - Math.abs(k - i));
+        if (cycD < 48) continue;
+        const dist = Math.hypot(testL[0] - samples[k].pos[0], testL[2] - samples[k].pos[2]);
+        const safe = samples[k].w * 0.5 + barrierOffset + 3.0;
+        if (dist < safe) {
+          bL = Math.max(barrierOffset, bL - (safe - dist) - 1.0);
+        }
+      }
+    }
+    if (bR > barrierOffset + 0.5) {
+      const testR = Vec3.add(s.pos, Vec3.scale(s.right, hw + bR));
+      for (let k = 0; k < n; k += 4) {
+        const cycD = Math.min(Math.abs(k - i), n - Math.abs(k - i));
+        if (cycD < 48) continue;
+        const dist = Math.hypot(testR[0] - samples[k].pos[0], testR[2] - samples[k].pos[2]);
+        const safe = samples[k].w * 0.5 + barrierOffset + 3.0;
+        if (dist < safe) {
+          bR = Math.max(barrierOffset, bR - (safe - dist) - 1.0);
+        }
+      }
+    }
+    smoothBarL[i] = bL;
+    smoothBarR[i] = bR;
+  }
+
+  // Attach precomputed kerb/gravel/barrier metadata directly onto spline samples for 100% visual-physics sync!
+  for (let i = 0; i < n; i++) {
+    const kL = !!kerbLMask[i];
+    const kR = !!kerbRMask[i];
+    const kLPrev = !!kerbLMask[(i - 1 + n) % n];
+    const kLNext = !!kerbLMask[(i + 1) % n];
+    const kRPrev = !!kerbRMask[(i - 1 + n) % n];
+    const kRNext = !!kerbRMask[(i + 1) % n];
+    samples[i].kerbL = kL;
+    samples[i].kerbR = kR;
+    samples[i].kerbRaiseL = kL ? (kLPrev && kLNext ? 0.065 : 0.032) : 0.0;
+    samples[i].kerbRaiseR = kR ? (kRPrev && kRNext ? 0.065 : 0.032) : 0.0;
+    samples[i].gravelL = !!gravelLMask[i];
+    samples[i].gravelR = !!gravelRMask[i];
+    samples[i].barrierL = smoothBarL[i];
+    samples[i].barrierR = smoothBarR[i];
+  }
+
   // 1. Continuous Smooth Terrain Heightfield (Land Circuits) / Harbor Water Grid (Monaco)
   const b = spline.bounds;
   const pad = 280;
@@ -2108,13 +2312,13 @@ export function buildTrackInstance(gl, trackDef) {
     const sp = samples[i];
     if (sp.bridge) continue;
     const hw = sp.w * 0.5;
-    const edgeMinY = sp.pos[1] - Math.abs(sp.right[1] || 0) * (hw + 1.5);
+    const edgeMinY = sp.pos[1] - Math.abs(sp.right[1] || 0) * (hw + Math.max(sp.barrierL || barrierOffset, sp.barrierR || barrierOffset));
     landSamples.push({
       x: sp.pos[0],
       y: sp.pos[1],
       z: sp.pos[2],
       edgeMinY,
-      clearR: hw + barrierOffset + 1.5,
+      clearR: hw + Math.max(sp.barrierL || barrierOffset, sp.barrierR || barrierOffset) + 2.0,
     });
   }
   const lsCount = landSamples.length;
@@ -2233,8 +2437,8 @@ export function buildTrackInstance(gl, trackDef) {
     }
     let y = smoothRoadY * (1.0 - farBlend * 0.72) + baseOuterY * (farBlend * 0.72) - 0.50;
     if (minNearbyEdgeY < Infinity) {
-      // Guarantee terrain stays cleanly below asphalt & kerbs near every track corridor
-      const cap = minNearbyEdgeY - (dMin < 15.5 ? 0.55 : 0.36);
+      // Guarantee terrain stays cleanly below asphalt, kerbs & widened gravel traps near every track corridor
+      const cap = minNearbyEdgeY - (dMin < 24.5 ? 0.55 : 0.36);
       if (y > cap) y = cap;
     }
     return { y, minDist: dMin, minNearbyEdgeY, isWater: false };
@@ -2425,12 +2629,15 @@ export function buildTrackInstance(gl, trackDef) {
 
   // 2D clearance check keeping all trackside props safely outside every segment of the circuit & major landmarks
   const isClearOfTrack = (pt, minDist = 17.5) => {
-    const m2 = minDist * minDist;
     for (let k = 0; k < n; k += 3) {
-      const sp = samples[k].pos;
+      const s = samples[k];
+      const sp = s.pos;
       const dx = pt[0] - sp[0];
       const dz = pt[2] - sp[2];
-      if (dx * dx + dz * dz < m2) return false;
+      const sideLat = dx * s.right[0] + dz * s.right[2];
+      const sideBar = sideLat < 0 ? (s.barrierL ?? barrierOffset) : (s.barrierR ?? barrierOffset);
+      const req = Math.max(minDist, s.w * 0.5 + sideBar + 2.4);
+      if (dx * dx + dz * dz < req * req) return false;
     }
     return true;
   };
@@ -2717,56 +2924,82 @@ export function buildTrackInstance(gl, trackDef) {
     const roadShade = s0.tunnel ? [0.44, 0.47, 0.53] : [0.95, 0.95, 0.95];
     mb.addQuad(p0L, p0R, p1R, p1L, roadShade, roadTile, [0, 0, 1, 1], s0.up);
 
-    // 3D Raised Country-Themed Kerbs (Spa covers ALL 19 corners with Belgian Red/Yellow/Black [2,4]!)
-    const sPrev = samples[(i - 2 + n) % n];
-    const sNext = samples[(i + 2) % n];
-    const localPeakCurv = Math.max(Math.abs(s0.curvature), Math.abs(sPrev.curvature), Math.abs(sNext.curvature));
-    const sharp = trackDef.id === "spa" ? localPeakCurv > 0.0028 : Math.abs(s0.curvature) > 0.0095;
-    const kerbRaise = sharp ? 0.07 : 0.0;
-    const k0L = Vec3.add(Vec3.sub(s0.pos, Vec3.scale(s0.right, hw0 + kw)), Vec3.scale(s0.up, kerbRaise));
-    const k0R = Vec3.add(Vec3.add(s0.pos, Vec3.scale(s0.right, hw0 + kw)), Vec3.scale(s0.up, kerbRaise));
-    const k1L = Vec3.add(Vec3.sub(s1.pos, Vec3.scale(s1.right, hw1 + kw)), Vec3.scale(s1.up, kerbRaise));
-    const k1R = Vec3.add(Vec3.add(s1.pos, Vec3.scale(s1.right, hw1 + kw)), Vec3.scale(s1.up, kerbRaise));
+    // 3D Raised Continuous Country-Themed Kerbs (precomputed with hysteresis, gap-merging & smooth ramp ends!)
+    const hasKerbL0 = !!s0.kerbL;
+    const hasKerbR0 = !!s0.kerbR;
+    const kRaise0L = s0.kerbRaiseL || 0;
+    const kRaise0R = s0.kerbRaiseR || 0;
+    const kRaise1L = s1.kerbRaiseL || 0;
+    const kRaise1R = s1.kerbRaiseR || 0;
+    const k0L = Vec3.add(Vec3.sub(s0.pos, Vec3.scale(s0.right, hw0 + kw)), Vec3.scale(s0.up, kRaise0L));
+    const k0R = Vec3.add(Vec3.add(s0.pos, Vec3.scale(s0.right, hw0 + kw)), Vec3.scale(s0.up, kRaise0R));
+    const k1L = Vec3.add(Vec3.sub(s1.pos, Vec3.scale(s1.right, hw1 + kw)), Vec3.scale(s1.up, kRaise1L));
+    const k1R = Vec3.add(Vec3.add(s1.pos, Vec3.scale(s1.right, hw1 + kw)), Vec3.scale(s1.up, kRaise1R));
 
     const isEauRouge = trackDef.id === "spa" && i >= Math.floor(n * 0.095) && i <= Math.floor(n * 0.158);
-    const isYasStraightEdge = trackDef.id === "yas_marina" && !sharp;
-    const kTile = sharp ? (isEauRouge ? [1, 0] : kerbTile) : isYasStraightEdge ? [2, 2] : trackDef.hasHarbor ? [0, 0] : [3, 0];
-    const kCol = sharp ? (s0.tunnel ? [0.65, 0.68, 0.74] : [1, 1, 1]) : isYasStraightEdge ? [0.12, 0.56, 0.80] : grassColor;
-    mb.addQuad(k0L, p0L, p1L, k1L, kCol, kTile, [0, 0, 1, 1], s0.up);
-    mb.addQuad(p0R, k0R, k1R, p1R, kCol, kTile, [0, 0, 1, 1], s0.up);
-    if (sharp) {
-      const k0LBase = Vec3.sub(k0L, Vec3.scale(s0.up, kerbRaise));
-      const k1LBase = Vec3.sub(k1L, Vec3.scale(s1.up, kerbRaise));
-      const k0RBase = Vec3.sub(k0R, Vec3.scale(s0.up, kerbRaise));
-      const k1RBase = Vec3.sub(k1R, Vec3.scale(s1.up, kerbRaise));
-      mb.addQuad(k0LBase, k0L, k1L, k1LBase, [0.85, 0.85, 0.88], kTile);
-      mb.addQuad(k0R, k0RBase, k1RBase, k1R, [0.85, 0.85, 0.88], kTile);
+    const kTileL = hasKerbL0 ? (isEauRouge ? [1, 0] : kerbTile) : isYas ? [2, 2] : trackDef.hasHarbor ? [0, 0] : [3, 0];
+    const kTileR = hasKerbR0 ? (isEauRouge ? [1, 0] : kerbTile) : isYas ? [2, 2] : trackDef.hasHarbor ? [0, 0] : [3, 0];
+    const kColL = hasKerbL0 ? (s0.tunnel ? [0.65, 0.68, 0.74] : [1, 1, 1]) : isYas ? [0.12, 0.56, 0.80] : grassColor;
+    const kColR = hasKerbR0 ? (s0.tunnel ? [0.65, 0.68, 0.74] : [1, 1, 1]) : isYas ? [0.12, 0.56, 0.80] : grassColor;
+    mb.addQuad(k0L, p0L, p1L, k1L, kColL, kTileL, [0, 0, 1, 1], s0.up);
+    mb.addQuad(p0R, k0R, k1R, p1R, kColR, kTileR, [0, 0, 1, 1], s0.up);
+    if (hasKerbL0) {
+      const k0LBase = Vec3.sub(k0L, Vec3.scale(s0.up, kRaise0L));
+      const k1LBase = Vec3.sub(k1L, Vec3.scale(s1.up, kRaise1L));
+      mb.addQuad(k0LBase, k0L, k1L, k1LBase, [0.85, 0.85, 0.88], kTileL);
+    }
+    if (hasKerbR0) {
+      const k0RBase = Vec3.sub(k0R, Vec3.scale(s0.up, kRaise0R));
+      const k1RBase = Vec3.sub(k1R, Vec3.scale(s1.up, kRaise1R));
+      mb.addQuad(k0R, k0RBase, k1RBase, k1R, [0.85, 0.85, 0.88], kTileR);
     }
 
-    // Run-off shoulder stops cleanly at barrier
-    const skirtExt = s0.bridge ? 0.55 : Math.max(0.3, barrierOffset - kw + 0.25);
-    const g0L = Vec3.sub(s0.pos, Vec3.scale(s0.right, hw0 + kw + skirtExt));
-    const g0R = Vec3.add(s0.pos, Vec3.scale(s0.right, hw0 + kw + skirtExt));
-    const g1L = Vec3.sub(s1.pos, Vec3.scale(s1.right, hw1 + kw + skirtExt));
-    const g1R = Vec3.add(s1.pos, Vec3.scale(s1.right, hw1 + kw + skirtExt));
+    // Expanded Run-off / Gravel Trap shoulder stops cleanly at each side's dynamic barrier!
+    const b0L = s0.bridge ? 0.55 : (s0.barrierL ?? barrierOffset);
+    const b0R = s0.bridge ? 0.55 : (s0.barrierR ?? barrierOffset);
+    const b1L = s1.bridge ? 0.55 : (s1.barrierL ?? barrierOffset);
+    const b1R = s1.bridge ? 0.55 : (s1.barrierR ?? barrierOffset);
+    const skirt0L = s0.bridge ? 0.55 : Math.max(0.3, b0L - kw + 0.25);
+    const skirt0R = s0.bridge ? 0.55 : Math.max(0.3, b0R - kw + 0.25);
+    const skirt1L = s1.bridge ? 0.55 : Math.max(0.3, b1L - kw + 0.25);
+    const skirt1R = s1.bridge ? 0.55 : Math.max(0.3, b1R - kw + 0.25);
+    const g0L = Vec3.sub(s0.pos, Vec3.scale(s0.right, hw0 + kw + skirt0L));
+    const g0R = Vec3.add(s0.pos, Vec3.scale(s0.right, hw0 + kw + skirt0R));
+    const g1L = Vec3.sub(s1.pos, Vec3.scale(s1.right, hw1 + kw + skirt1L));
+    const g1R = Vec3.add(s1.pos, Vec3.scale(s1.right, hw1 + kw + skirt1R));
 
     if (!s0.bridge) {
       g0L[1] -= 0.04; g0R[1] -= 0.04; g1L[1] -= 0.04; g1R[1] -= 0.04;
     }
 
-    const isYas = trackDef.id === "yas_marina";
-    const useGravelL = !trackDef.hasHarbor && !isYas && !s0.bridge && !s0.tunnel && s0.curvature > 0.011;
-    const useGravelR = !trackDef.hasHarbor && !isYas && !s0.bridge && !s0.tunnel && s0.curvature < -0.011;
-    const suzukaTurf = trackDef.id === "suzuka" && sharp;
+    const useGravelL = !!s0.gravelL;
+    const useGravelR = !!s0.gravelR;
+    const suzukaTurfL = trackDef.id === "suzuka" && hasKerbL0 && !useGravelL;
+    const suzukaTurfR = trackDef.id === "suzuka" && hasKerbR0 && !useGravelR;
     const yasBlueStripe = ((i >> 2) & 1) === 0 ? [0.10, 0.66, 0.90] : [0.08, 0.48, 0.76];
-    const yasApronCol = sharp ? yasBlueStripe : [0.12, 0.56, 0.80];
+    const yasApronColL = hasKerbL0 || useGravelL ? yasBlueStripe : [0.12, 0.56, 0.80];
+    const yasApronColR = hasKerbR0 || useGravelR ? yasBlueStripe : [0.12, 0.56, 0.80];
+    const gravelCol = trackDef.id === "red_bull_ring" ? [0.88, 0.84, 0.75] : [0.92, 0.87, 0.76];
     const tileL = isYas ? [2, 2] : useGravelL ? [0, 3] : [3, 0];
-    const colL = isYas ? yasApronCol : useGravelL ? [0.95, 0.90, 0.80] : suzukaTurf ? [0.35, 0.78, 0.42] : grassColor;
+    const colL = isYas ? yasApronColL : useGravelL ? gravelCol : suzukaTurfL ? [0.35, 0.78, 0.42] : grassColor;
     const tileR = isYas ? [2, 2] : useGravelR ? [0, 3] : [3, 0];
-    const colR = isYas ? yasApronCol : useGravelR ? [0.95, 0.90, 0.80] : suzukaTurf ? [0.35, 0.78, 0.42] : grassColor;
+    const colR = isYas ? yasApronColR : useGravelR ? gravelCol : suzukaTurfR ? [0.35, 0.78, 0.42] : grassColor;
 
-    mb.addQuad(g0L, k0L, k1L, g1L, colL, tileL, [0, 0, 1, 1], s0.up);
-    mb.addQuad(k0R, g0R, g1R, k1R, colR, tileR, [0, 0, 1, 1], s0.up);
+    // Subdivide wide gravel/run-off shoulders into parallel strips (each UV [0..1]) so texture stays crisp with zero atlas bleed
+    const stripsL = useGravelL && skirt0L > 5.5 ? 3 : 1;
+    for (let st = 0; st < stripsL; st++) {
+      const t0 = st / stripsL, t1 = (st + 1) / stripsL;
+      const a0 = Vec3.lerp(g0L, k0L, t0), a1 = Vec3.lerp(g0L, k0L, t1);
+      const b1 = Vec3.lerp(g1L, k1L, t1), b0 = Vec3.lerp(g1L, k1L, t0);
+      mb.addQuad(a0, a1, b1, b0, colL, tileL, [0, 0, 1, 1], s0.up);
+    }
+    const stripsR = useGravelR && skirt0R > 5.5 ? 3 : 1;
+    for (let st = 0; st < stripsR; st++) {
+      const t0 = st / stripsR, t1 = (st + 1) / stripsR;
+      const a0 = Vec3.lerp(k0R, g0R, t0), a1 = Vec3.lerp(k0R, g0R, t1);
+      const b1 = Vec3.lerp(k1R, g1R, t1), b0 = Vec3.lerp(k1R, g1R, t0);
+      mb.addQuad(a0, a1, b1, b0, colR, tileR, [0, 0, 1, 1], s0.up);
+    }
 
     // Gentle Sloping Berm to Terrain (Land Circuits) / Concrete Seawall Quay (Monaco) — eliminates vertical green walls!
     if (!s0.bridge) {
@@ -2830,20 +3063,23 @@ export function buildTrackInstance(gl, trackDef) {
       }
     }
 
-    // Solid 3D Barriers & Monaco Seafront Tunnel (with harbor colonnade openings & overhead lights!)
+    // Solid 3D Barriers & Monaco Seafront Tunnel (following each side's dynamic widened gravel barrier offset!)
     if (i % 2 === 0) {
       const s2 = samples[(i + 2) % n];
-      const bo = s0.bridge ? 0.55 : barrierOffset;
+      const boL0 = s0.bridge ? 0.55 : (s0.barrierL ?? barrierOffset);
+      const boR0 = s0.bridge ? 0.55 : (s0.barrierR ?? barrierOffset);
+      const boL1 = s2.bridge ? 0.55 : (s2.barrierL ?? barrierOffset);
+      const boR1 = s2.bridge ? 0.55 : (s2.barrierR ?? barrierOffset);
       const isTun = s0.tunnel;
       const bh = isTun ? 4.6 : 1.15;
       const thick = isTun ? 0.75 : 0.38;
       const bTile = isTun ? [3, 1] : s0.bridge ? [2, 0] : defaultBarrierTile;
       const bCol = isTun ? [0.82, 0.84, 0.88] : [0.93, 0.94, 0.96];
 
-      const bl0 = Vec3.sub(s0.pos, Vec3.scale(s0.right, s0.w * 0.5 + bo));
-      const bl1 = Vec3.sub(s2.pos, Vec3.scale(s2.right, s2.w * 0.5 + bo));
-      const br0 = Vec3.add(s0.pos, Vec3.scale(s0.right, s0.w * 0.5 + bo));
-      const br1 = Vec3.add(s2.pos, Vec3.scale(s2.right, s2.w * 0.5 + bo));
+      const bl0 = Vec3.sub(s0.pos, Vec3.scale(s0.right, s0.w * 0.5 + boL0));
+      const bl1 = Vec3.sub(s2.pos, Vec3.scale(s2.right, s2.w * 0.5 + boL1));
+      const br0 = Vec3.add(s0.pos, Vec3.scale(s0.right, s0.w * 0.5 + boR0));
+      const br1 = Vec3.add(s2.pos, Vec3.scale(s2.right, s2.w * 0.5 + boR1));
 
       if (isTun) {
         // Solid cliffside inner wall (right side = inland in Monaco clockwise direction, left side = seaward colonnade!)
@@ -2878,20 +3114,22 @@ export function buildTrackInstance(gl, trackDef) {
       }
     }
 
-    // Stacked Tire Wall Barriers on sharp outer corners (non-Monaco circuits)
+    // Stacked Tire Wall Barriers on sharp outer corners (non-Monaco circuits) — flush against dynamic outer barrier!
     if (!trackDef.hasHarbor && i % 6 === 0 && Math.abs(s0.curvature) > 0.014 && !s0.tunnel && !s0.bridge) {
       const outSign = s0.curvature > 0 ? -1 : 1;
-      const tp = Vec3.add(s0.pos, Vec3.scale(s0.right, outSign * (hw0 + barrierOffset - 0.55)));
+      const sideBarOut = outSign < 0 ? (s0.barrierL ?? barrierOffset) : (s0.barrierR ?? barrierOffset);
+      const tp = Vec3.add(s0.pos, Vec3.scale(s0.right, outSign * (hw0 + sideBarOut - 0.55)));
       const bandCol = (i / 6) % 2 === 0 ? [0.92, 0.18, 0.22] : [0.95, 0.95, 0.97];
       mb.addOrientedBox(Vec3.add(tp, [0, 0.45, 0]), s0.right, s0.up, s0.tangent, 0.95, 0.9, 2.2, [0.16, 0.16, 0.18], [3, 2]);
       mb.addOrientedBox(Vec3.add(tp, [0, 1.15, 0]), s0.right, s0.up, s0.tangent, 0.85, 0.55, 2.1, bandCol, [2, 2]);
     }
 
-    // Trackside Sponsor Billboards along straights
+    // Trackside Sponsor Billboards along straights (placed cleanly behind dynamic barrier)
     if (i % 38 === 14 && i > 24 && i < n - 24 && Math.abs(s0.curvature) < 0.007 && !s0.tunnel && !s0.bridge) {
       const side = Math.floor(i / 38) % 2 === 0 ? 1 : -1;
-      const spPos = Vec3.add(s0.pos, Vec3.scale(s0.right, side * (hw0 + barrierOffset + 1.5)));
-      if (isClearOfTrack(spPos, hw0 + barrierOffset + 0.6)) {
+      const sideBarSp = side < 0 ? (s0.barrierL ?? barrierOffset) : (s0.barrierR ?? barrierOffset);
+      const spPos = Vec3.add(s0.pos, Vec3.scale(s0.right, side * (hw0 + sideBarSp + 1.5)));
+      if (isClearOfTrack(spPos, hw0 + sideBarSp + 0.6)) {
         const bannerTile = Math.floor(i / 38) % 2 === 0 ? [1, 3] : [2, 3];
         addSignBoard(Vec3.add(spPos, [0, 2.4, 0]), s0.right, s0.up, s0.tangent, 4.6, 1.85, bannerTile, [0, 1, 1, 0], 1.5);
       }
@@ -3087,8 +3325,9 @@ export function buildTrackInstance(gl, trackDef) {
       offsets.forEach((back, bIdx) => {
         const bs = samples[(idx - back + n) % n];
         if (bs.tunnel || bs.bridge) return;
-        const bp = Vec3.add(bs.pos, Vec3.scale(bs.right, boardSide * (bs.w * 0.5 + barrierOffset + 0.85)));
-        if (!isClearOfTrack(bp, bs.w * 0.5 + barrierOffset + 0.15)) return;
+        const sideBarBp = boardSide < 0 ? (bs.barrierL ?? barrierOffset) : (bs.barrierR ?? barrierOffset);
+        const bp = Vec3.add(bs.pos, Vec3.scale(bs.right, boardSide * (bs.w * 0.5 + sideBarBp + 0.85)));
+        if (!isClearOfTrack(bp, bs.w * 0.5 + sideBarBp + 0.15)) return;
         addSignBoard(Vec3.add(bp, [0, 2.0, 0]), bs.right, bs.up, bs.tangent, 1.95, 1.1, [3, 3], localBoardUVs[bIdx], 1.45);
       });
     }

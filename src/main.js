@@ -1,6 +1,6 @@
-import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=2";
+import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=3";
 import { MeshBuilder, RetroRenderer } from "./renderer.js?v=34";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=32";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=33";
 import {
   WORLD_MAP_GRATICULE,
   WORLD_MAP_LAND,
@@ -33,7 +33,7 @@ import {
   getRoadSurfaceY,
   resolveCarCollisions,
   stepCarPhysics,
-} from "./physics.js?v=36";
+} from "./physics.js?v=37";
 import { RetroAudio } from "./audio.js?v=28";
 import { DualSenseController } from "./dualsense.js?v=25";
 import { IdleGuard } from "./idleGuard.js";

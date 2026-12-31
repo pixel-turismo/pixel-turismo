@@ -68,11 +68,11 @@ export function getRoadSurfaceY(sample, lateral = 0, trackDef = null) {
   const hw = (sample.w || 14) * 0.5;
   const absLat = Math.abs(lateral);
   let y = sample.pos[1] + (sample.right[1] || 0) * lateral;
-  const kerbThresh = trackDef?.id === "spa" ? 0.0028 : 0.0095;
-  const sharp = Math.abs(sample.curvature || 0) > kerbThresh;
-  if (sharp && absLat > hw && absLat <= hw + 1.25) {
+  const hasKerb = lateral < 0 ? !!sample.kerbL : !!sample.kerbR;
+  const kerbRaise = lateral < 0 ? (sample.kerbRaiseL || 0.065) : (sample.kerbRaiseR || 0.065);
+  if (hasKerb && absLat > hw && absLat <= hw + 1.25) {
     const kerbFrac = (absLat - hw) / 1.25;
-    y += 0.07 * (sample.up[1] || 1) * kerbFrac;
+    y += kerbRaise * (sample.up[1] || 1) * kerbFrac;
   } else if (!sample.bridge && absLat > hw + 1.25) {
     y -= 0.04;
   }
@@ -412,7 +412,8 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
     (1 + car.slipstreamActive * (isSennaAI ? 0.095 : isLegendAI ? 0.08 : 0.062) + catchup * 0.58);
   const baseAeroDrag = phys.aeroDragCoeff || 0.00016;
   const aeroDrag = baseAeroDrag * dragMult * (1 + phys.downforce * 0.08);
-  const rollingRes = car.onGravel ? 7.5 : car.offRoad ? 4.6 : 0.012;
+  const gravelRes = Math.abs(vFwd) > 15 ? 4.8 : 1.05 + (Math.abs(vFwd) / 15) * 3.75;
+  const rollingRes = car.onGravel ? gravelRes : car.offRoad ? 4.4 : 0.012;
 
   const activeGear = Math.max(1, Math.min(totalGears, car.gear || 1));
   const curGearRatio = gearRatios[activeGear - 1];
@@ -458,7 +459,7 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
     const gearPunch = Math.min(1.36, 0.78 + gearRel * 0.16);
     const speedTaper = Math.max(0, 1.18 - 0.98 * Math.pow(speedRatio, 1.65));
     const tractionLoss = 1.0 - car.wheelspin * 0.20;
-    const offTrackPowerCut = car.onGravel ? 0.45 : car.offRoad && vFwd > 24 ? 0.62 : 1.0;
+    const offTrackPowerCut = car.onGravel && vFwd > 14 ? 0.50 : car.offRoad && vFwd > 24 ? 0.62 : 1.0;
     const scrapePowerCut = car.wallScrapeTimer > 0 ? 0.70 : 1.0;
     const slipstreamPull = 1.0 + car.slipstreamActive * (isLegendAI ? 0.075 : 0.055) + catchup;
     accelForce +=
@@ -646,12 +647,15 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
   const hw = sSample.w * 0.5;
   const absLat = Math.abs(proj.lateral);
 
-  car.onKerb = absLat >= hw - 0.3 && absLat <= hw + 1.25;
+  const hasSideKerb = proj.lateral < 0 ? !!sSample.kerbL : !!sSample.kerbR;
+  const hasSideGravel = proj.lateral < 0 ? !!sSample.gravelL : !!sSample.gravelR;
+  car.onKerb = hasSideKerb && absLat >= hw - 0.3 && absLat <= hw + 1.25;
   car.offRoad = absLat > hw + 1.25;
-  car.onGravel = car.offRoad && !track.def.hasHarbor && !sSample.bridge && !sSample.tunnel && ((proj.lateral < 0 && sSample.curvature > 0.013) || (proj.lateral > 0 && sSample.curvature < -0.013));
+  car.onGravel = car.offRoad && hasSideGravel;
 
-  // Barrier collision (bridge uses tighter 0.55m deck guardrail!)
-  const effectiveBarrier = sSample.bridge ? 0.55 : barrierOffset;
+  // Dynamic barrier collision matching expanded gravel traps (bridge uses tighter 0.55m deck guardrail!)
+  const sideBarrier = proj.lateral < 0 ? (sSample.barrierL ?? barrierOffset) : (sSample.barrierR ?? barrierOffset);
+  const effectiveBarrier = sSample.bridge ? 0.55 : sideBarrier;
   const maxLat = Math.max(hw * 0.5, hw + effectiveBarrier - 1.25);
   if (absLat > maxLat) {
     const sign = Math.sign(proj.lateral);
@@ -691,7 +695,8 @@ export function stepCarPhysics(car, input, track, dt, raceTime, particles, allCa
   }
 
   const kerbBump = car.onKerb && Math.abs(car.speed) > 8 ? Math.abs(Math.sin(raceTime * 55)) * 0.008 : 0;
-  car.pos[1] = getRoadSurfaceY(sSample, proj.lateral, track.def) + kerbBump + 0.002;
+  const gravelBump = car.onGravel && Math.abs(car.speed) > 5 ? Math.abs(Math.sin(raceTime * 42)) * 0.012 : 0;
+  car.pos[1] = getRoadSurfaceY(sSample, proj.lateral, track.def) + kerbBump + gravelBump + 0.002;
 
   if (particles) {
     if ((car.slipRatio > 0.28 || (handbrake && Math.abs(car.speed) > 8)) && Math.random() < 0.45) {
@@ -1399,7 +1404,8 @@ export function enforceTrackBounds(car, track) {
   const proj = spline.findClosestNearS(car.pos, car.trackS, 45);
   car.trackS = proj.s;
   const sSample = proj.sample;
-  const effectiveBarrier = sSample.bridge ? 0.55 : (track.def.barrierOffset ?? 4.5);
+  const sideBarrier = proj.lateral < 0 ? (sSample.barrierL ?? (track.def.barrierOffset ?? 4.5)) : (sSample.barrierR ?? (track.def.barrierOffset ?? 4.5));
+  const effectiveBarrier = sSample.bridge ? 0.55 : sideBarrier;
   const maxLat = Math.max(sSample.w * 0.25, sSample.w * 0.5 + effectiveBarrier - 1.25);
   if (Math.abs(proj.lateral) > maxLat) {
     const sign = Math.sign(proj.lateral);
