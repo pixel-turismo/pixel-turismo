@@ -1153,13 +1153,20 @@ in vec2 vUV;
 uniform vec3 uSkyTop;
 uniform vec3 uSkyHorizon;
 uniform vec3 uGroundColor;
-uniform float uHorizonY;
-uniform float uCamYaw;
+uniform vec3 uCamFwd;
+uniform vec3 uCamRight;
+uniform vec3 uCamUp;
+uniform float uTanHalfFov;
+uniform float uAspect;
 uniform float uTime;
 out vec4 outColor;
 
 float skyHash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+float skyHash3(vec3 p) {
+  return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
 }
 
 float skyNoise(vec2 p) {
@@ -1185,40 +1192,45 @@ float skyFbm(vec2 p) {
 }
 
 void main() {
-  float y = vUV.y;
+  // Exact 3D world-space view ray for this pixel (zero camera-lock, zero +-PI seam!)
+  vec2 ndc = vUV * 2.0 - 1.0;
+  vec3 ray = normalize(
+    uCamFwd +
+    uCamRight * (ndc.x * uTanHalfFov * uAspect) +
+    uCamUp * (ndc.y * uTanHalfFov)
+  );
+  float elev = ray.y;
   vec3 col;
-  if (y >= uHorizonY) {
-    float t = clamp((y - uHorizonY) / max(0.01, 1.0 - uHorizonY), 0.0, 1.0);
-    col = mix(uSkyHorizon, uSkyTop, pow(t, 0.68));
+  if (elev >= 0.0) {
+    float t = clamp(elev, 0.0, 1.0);
+    col = mix(uSkyHorizon, uSkyTop, pow(t, 0.62));
     // Soft atmospheric horizon scattering band
-    float horizonGlow = exp(-t * 9.5) * 0.14;
-    col += uSkyHorizon * horizonGlow;
+    col += uSkyHorizon * (exp(-t * 10.5) * 0.14);
 
     // Detect daytime vs twilight/night automatically from sky palette
     float dayness = smoothstep(0.24, 0.48, uSkyTop.b + uSkyHorizon.g * 0.35);
     if (dayness > 0.02) {
-      // World-locked drifting wispy clouds (classic GT daytime atmosphere!)
-      float invT = 1.0 / (t + 0.18);
-      vec2 cloudUV = vec2(uCamYaw * 1.15 + (vUV.x - 0.5) * 2.4 * (0.45 + 0.28 * invT), invT * 0.95);
-      cloudUV.x += uTime * 0.008;
-      float c1 = skyFbm(cloudUV * vec2(1.15, 0.85));
-      float c2 = skyFbm(cloudUV * vec2(2.35, 1.65) + vec2(3.7, -1.9));
-      float cloud = smoothstep(0.50, 0.80, c1 * 0.72 + c2 * 0.28);
-      float bandFade = smoothstep(0.03, 0.20, t) * (1.0 - smoothstep(0.66, 0.98, t));
-      vec3 cloudCol = mix(uSkyHorizon * 0.96 + vec3(0.12), vec3(0.96, 0.98, 1.0), smoothstep(0.05, 0.45, t));
-      col = mix(col, cloudCol, cloud * bandFade * 0.58 * dayness);
+      // True world-space flat cloud layer above the circuit (exact 3D angular lock with trees/buildings!)
+      vec2 cloudUV = (ray.xz / (elev + 0.16)) * 1.15;
+      cloudUV += vec2(uTime * 0.004, uTime * 0.0018);
+      float c1 = skyFbm(cloudUV * vec2(0.85, 0.72));
+      float c2 = skyFbm(cloudUV * vec2(1.95, 1.65) + vec2(3.7, -1.9));
+      float cloud = smoothstep(0.49, 0.79, c1 * 0.72 + c2 * 0.28);
+      float bandFade = smoothstep(0.025, 0.16, elev) * (1.0 - smoothstep(0.72, 0.99, elev));
+      vec3 cloudCol = mix(uSkyHorizon * 0.96 + vec3(0.12), vec3(0.96, 0.98, 1.0), smoothstep(0.04, 0.40, elev));
+      col = mix(col, cloudCol, cloud * bandFade * 0.60 * dayness);
     }
     if (dayness < 0.85) {
-      // Subtle starry twilight / Vegas night sky shimmer
-      vec2 starGrid = vec2(floor((uCamYaw * 6.0 + vUV.x * 16.0) * 14.0), floor(vUV.y * 140.0));
-      float st = skyHash(starGrid);
+      // World-locked 3D stars for twilight / Vegas night sky
+      vec3 starCell = floor(ray * 165.0);
+      float st = skyHash3(starCell);
       float twinkle = 0.65 + 0.35 * sin(uTime * 2.2 + st * 40.0);
-      float starMask = step(0.994, st) * smoothstep(0.22, 0.62, t) * (1.0 - dayness);
-      col += vec3(0.88, 0.92, 1.0) * starMask * twinkle * 0.75;
+      float starMask = step(0.993, st) * smoothstep(0.08, 0.35, elev) * (1.0 - dayness);
+      col += vec3(0.88, 0.92, 1.0) * starMask * twinkle * 0.78;
     }
   } else {
-    float t = clamp((uHorizonY - y) / max(0.01, uHorizonY), 0.0, 1.0);
-    col = mix(uSkyHorizon * 0.85, uGroundColor, pow(t, 0.4));
+    float t = clamp(-elev, 0.0, 1.0);
+    col = mix(uSkyHorizon * 0.85, uGroundColor, pow(t, 0.45));
   }
   outColor = vec4(col, 0.0);
 }
@@ -1460,19 +1472,27 @@ export class RetroRenderer {
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
 
-    // Draw sky backdrop
+    // Draw sky backdrop using exact 3D camera basis vectors (100% world-space locked clouds & stars!)
+    const aspect = (this.canvas.width / Math.max(1, this.canvas.height)) || (this.internalW / this.internalH);
+    const effectiveFov = aspect < 1.0 ? Math.min(82, fovDeg + (1.0 - aspect) * 26) : fovDeg;
+    const tanHalfFov = Math.tan(((effectiveFov * Math.PI) / 180) * 0.5);
+
     const dir = Vec3.norm(Vec3.sub(cameraTarget, cameraEye));
-    const horizonY = Math.max(0.15, Math.min(0.85, 0.52 - dir[1] * 0.65));
+    const camRight = Vec3.norm(Vec3.cross(dir, [0, 1, 0]));
+    const camUp = Vec3.norm(Vec3.cross(camRight, dir));
+    const horizonY = Math.max(0.15, Math.min(0.85, 0.5 - (dir[1] / Math.max(0.1, tanHalfFov)) * 0.5));
     this.lastHorizonY = horizonY;
     this.lastTimeSec = timeSec || 0;
 
-    const camYaw = Math.atan2(dir[0], dir[2]);
     gl.useProgram(this.skyProg);
     gl.uniform3fv(gl.getUniformLocation(this.skyProg, "uSkyTop"), theme.skyTop);
     gl.uniform3fv(gl.getUniformLocation(this.skyProg, "uSkyHorizon"), theme.skyHorizon);
     gl.uniform3fv(gl.getUniformLocation(this.skyProg, "uGroundColor"), theme.groundColor);
-    gl.uniform1f(gl.getUniformLocation(this.skyProg, "uHorizonY"), horizonY);
-    gl.uniform1f(gl.getUniformLocation(this.skyProg, "uCamYaw"), camYaw);
+    gl.uniform3fv(gl.getUniformLocation(this.skyProg, "uCamFwd"), dir);
+    gl.uniform3fv(gl.getUniformLocation(this.skyProg, "uCamRight"), camRight);
+    gl.uniform3fv(gl.getUniformLocation(this.skyProg, "uCamUp"), camUp);
+    gl.uniform1f(gl.getUniformLocation(this.skyProg, "uTanHalfFov"), tanHalfFov);
+    gl.uniform1f(gl.getUniformLocation(this.skyProg, "uAspect"), aspect);
     gl.uniform1f(gl.getUniformLocation(this.skyProg, "uTime"), this.lastTimeSec);
     gl.bindVertexArray(this.emptyVAO);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1482,8 +1502,6 @@ export class RetroRenderer {
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
 
-    const aspect = (this.canvas.width / Math.max(1, this.canvas.height)) || (this.internalW / this.internalH);
-    const effectiveFov = aspect < 1.0 ? Math.min(82, fovDeg + (1.0 - aspect) * 26) : fovDeg;
     const zNear = Math.max(0.06, Math.min(0.5, Number.isFinite(nearPlane) ? nearPlane : 0.28));
     this.proj = Mat4.perspective((effectiveFov * Math.PI) / 180, aspect, zNear, 1600.0);
     this.view = Mat4.lookAt(cameraEye, cameraTarget, [0, 1, 0]);
