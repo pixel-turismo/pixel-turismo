@@ -1,12 +1,12 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=3";
 import { MeshBuilder, RetroRenderer } from "./renderer.js?v=34";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=34";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=35";
 import {
   WORLD_MAP_GRATICULE,
   WORLD_MAP_LAND,
   WORLD_MAP_BORDERS,
   WORLD_MAP_REGION_VIEWS,
-} from "./worldMapData.js?v=2";
+} from "./worldMapData.js?v=3";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,
@@ -34,7 +34,7 @@ import {
   resolveCarCollisions,
   stepCarPhysics,
 } from "./physics.js?v=37";
-import { RetroAudio } from "./audio.js?v=28";
+import { RetroAudio } from "./audio.js?v=29";
 import { DualSenseController } from "./dualsense.js?v=25";
 import { IdleGuard } from "./idleGuard.js";
 import {
@@ -47,7 +47,7 @@ import {
   hasPassedTier,
   isTrackUnlocked,
   resolveLicenseTestGeometry,
-} from "./licenses.js?v=19";
+} from "./licenses.js?v=20";
 import {
   MISSIONS,
   MISSION_CHAPTERS,
@@ -75,7 +75,7 @@ import {
   getSortedChampionshipStandings,
   getWeekendPositionPrize,
   simulateQualifyingGrid,
-} from "./weekends.js?v=1";
+} from "./weekends.js?v=2";
 
 export const BASE_RACE_PRIZE = 22500; // 3 LAPS + AMATEUR + 5 AI baseline (20,000-25,000 Cr)
 export const DIFF_MULTIPLIERS = {
@@ -1129,12 +1129,14 @@ class PixelTurismoApp {
   _resolveRaceBgmId(trackIdOverride = null) {
     const mode = this.raceBgmMode || "auto";
     if (mode === "random") {
-      const pool = ["race_eurorock", "race_jfusion", "race_senna"];
+      const pool = ["race_eurorock", "race_jfusion", "race_brazil", "race_vegas", "race_senna"];
       return pool[Math.floor(Math.random() * pool.length)];
     }
     if (mode !== "auto") return mode;
     const tid = trackIdOverride || this.trackDef?.id || TRACK_DEFS[this.selectedTrackIdx]?.id || "monza";
     if (this.raceMode === "SENNA_DUEL" || tid === "macau") return "race_senna";
+    if (tid === "interlagos") return "race_brazil";
+    if (tid === "las_vegas") return "race_vegas";
     if (tid === "monaco" || tid === "suzuka" || tid === "yas_marina") return "race_jfusion";
     return "race_eurorock";
   }
@@ -1143,7 +1145,16 @@ class PixelTurismoApp {
     const modeEl = document.getElementById("set-bgm-mode");
     const mode = modeEl ? modeEl.value : this.raceBgmMode || "auto";
     if (mode === "auto" || mode === "random") {
-      const cycle = ["race_eurorock", "race_jfusion", "race_senna", "garage_lounge", "results_victory", "menu_original"];
+      const cycle = [
+        "race_eurorock",
+        "race_jfusion",
+        "race_brazil",
+        "race_vegas",
+        "race_senna",
+        "garage_lounge",
+        "results_victory",
+        "menu_original",
+      ];
       const idx = (this._bgmPreviewCycleIdx || 0) % cycle.length;
       this._bgmPreviewCycleIdx = idx + 1;
       return cycle[idx];
@@ -1393,20 +1404,24 @@ class PixelTurismoApp {
       };
     }
 
-    // World Circuits Region Tabs (ALL / EUROPE / ASIA & MIDDLE EAST)
+    // World Circuits Region Tabs (ALL / AMERICAS / EUROPE / ASIA & MIDDLE EAST)
     const regionTabs = document.getElementById("wc-region-tabs");
     if (regionTabs) {
       regionTabs.onclick = (e) => {
         const tab = e.target.closest("[data-region]");
         if (!tab) return;
         this.selectedTrackRegion = tab.dataset.region || "all";
+        const americasIds = ["interlagos", "las_vegas"];
         const europeIds = ["monza", "silverstone", "spa", "monaco", "red_bull_ring"];
+        const asiaMeIds = ["suzuka", "macau", "yas_marina"];
         const isInRegion = (tr) =>
           this.selectedTrackRegion === "all"
             ? true
-            : this.selectedTrackRegion === "europe"
-              ? europeIds.includes(tr.id)
-              : !europeIds.includes(tr.id);
+            : this.selectedTrackRegion === "americas"
+              ? americasIds.includes(tr.id)
+              : this.selectedTrackRegion === "europe"
+                ? europeIds.includes(tr.id)
+                : asiaMeIds.includes(tr.id);
         const curTr = TRACK_DEFS[this.selectedTrackIdx];
         if (!curTr || !isInRegion(curTr)) {
           const firstMatchUnlocked = TRACK_DEFS.findIndex(
@@ -3374,10 +3389,18 @@ class PixelTurismoApp {
     document.getElementById("tt-unlimited-pill").classList.toggle("hidden", !isTT);
     if (!isTT) this._updatePrizePreview();
 
+    const americasIds = ["interlagos", "las_vegas"];
     const europeIds = ["monza", "silverstone", "spa", "monaco", "red_bull_ring"];
+    const asiaMeIds = ["suzuka", "macau", "yas_marina"];
     const region = this.selectedTrackRegion || "all";
     const isInRegion = (tr) =>
-      region === "all" ? true : region === "europe" ? europeIds.includes(tr.id) : !europeIds.includes(tr.id);
+      region === "all"
+        ? true
+        : region === "americas"
+          ? americasIds.includes(tr.id)
+          : region === "europe"
+            ? europeIds.includes(tr.id)
+            : asiaMeIds.includes(tr.id);
 
     document.querySelectorAll("#wc-region-tabs .wc-region-tab").forEach((tab) => {
       tab.classList.toggle("active", tab.dataset.region === region);

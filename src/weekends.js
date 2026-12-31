@@ -159,6 +159,9 @@ const TRACK_BENCHMARK_APEX26 = {
   monaco: 62.0,
   macau: 73.0,
   yas_marina: 70.5,
+  red_bull_ring: 56.5,
+  interlagos: 60.5,
+  las_vegas: 72.5,
 };
 
 export function getLegendSeries(seriesId) {

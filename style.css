@@ -4108,22 +4108,27 @@ body {
 .wc-world-map-svg[data-region-focus="europe"] .wc-pin.active .wc-pin-dot {
   r: 2.3;
 }
-.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin text {
+.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin text,
+.wc-world-map-svg[data-region-focus="americas"] .wc-pin text {
   font-size: 7.4px;
   stroke-width: 2.4px;
   letter-spacing: 0.4px;
 }
-.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin-ring {
+.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin-ring,
+.wc-world-map-svg[data-region-focus="americas"] .wc-pin-ring {
   r: 5.8;
   stroke-width: 1.1px;
 }
-.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin-dot {
+.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin-dot,
+.wc-world-map-svg[data-region-focus="americas"] .wc-pin-dot {
   r: 2.8;
 }
-.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin.active .wc-pin-ring {
+.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin.active .wc-pin-ring,
+.wc-world-map-svg[data-region-focus="americas"] .wc-pin.active .wc-pin-ring {
   r: 8.2;
 }
-.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin.active .wc-pin-dot {
+.wc-world-map-svg[data-region-focus="asia_me"] .wc-pin.active .wc-pin-dot,
+.wc-world-map-svg[data-region-focus="americas"] .wc-pin.active .wc-pin-dot {
   r: 3.6;
 }
 .wc-pin {

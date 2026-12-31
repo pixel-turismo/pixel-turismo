@@ -2052,6 +2052,462 @@ export const TRACK_DEFS = [
       { x: 204.01, y: 4.72, z: 282.29, w: 14.8 },
     ],
   },
+  {
+    id: "interlagos",
+    unlockLicense: "A",
+    unlockLabel: "需國內 A 級執照",
+    name: "AUTÓDROMO JOSÉ CARLOS PACE (INTERLAGOS)",
+    zhName: "巴西 英特拉格斯賽道",
+    country: "BRAZIL",
+    realLength: "4.309 km",
+    corners: 15,
+    difficulty: "★★★★☆",
+    description: "南美熱情桑巴殿堂！經典逆時針高低落差賽道：由終點直路俯衝落 Senna S 連續彎與 Curva do Sol，經 Reta Oposta 殺入高技術內場彎群，最後沿 Subida dos Boxes 全油門長上坡衝線。",
+    kerbTile: [0, 4],
+    barrierTile: [1, 1],
+    barrierOffset: 4.6,
+    theme: {
+      skyTop: [0.11, 0.44, 0.88],
+      skyHorizon: [0.68, 0.86, 0.98],
+      groundColor: [0.22, 0.46, 0.21],
+      fogColor: [0.72, 0.86, 0.96],
+      fogStart: 320,
+      fogEnd: 980,
+      sunDir: [0.46, 0.84, 0.28],
+      grassTint: [0.80, 0.98, 0.74],
+      treeStyle: "park_oak",
+    },
+    points: [
+      { x: -156.86, y: 14.2, z: 218.29, w: 15.0 },
+      { x: -152.82, y: 14.19, z: 233.18, w: 15.0 },
+      { x: -148.77, y: 14.15, z: 248.06, w: 15.0 },
+      { x: -144.68, y: 14.09, z: 262.93, w: 15.0 },
+      { x: -140.54, y: 14.02, z: 277.78, w: 15.0 },
+      { x: -136.31, y: 13.95, z: 292.61, w: 15.0 },
+      { x: -131.97, y: 13.88, z: 307.41, w: 15.0 },
+      { x: -127.48, y: 13.83, z: 322.17, w: 15.0, bank: 0.4 },
+      { x: -120.68, y: 13.8, z: 335.95, w: 15.0, bank: 0.49 },
+      { x: -111.3, y: 13.77, z: 348.14, w: 15.0, bank: 0.88 },
+      { x: -98.32, y: 13.45, z: 356.15, w: 15.0, bank: 1.57 },
+      { x: -83.42, y: 12.84, z: 354.34, w: 15.0, bank: 1.48 },
+      { x: -72.21, y: 11.99, z: 343.85, w: 15.0 },
+      { x: -62.28, y: 11.01, z: 332.05, w: 15.0 },
+      { x: -51.31, y: 9.99, z: 321.27, w: 15.0, bank: -1.62 },
+      { x: -36.32, y: 9.05, z: 320.19, w: 15.0, bank: -1.11 },
+      { x: -22.08, y: 8.29, z: 326.02, w: 15.0 },
+      { x: -8.32, y: 7.79, z: 332.98, w: 15.0 },
+      { x: 5.51, y: 7.6, z: 339.79, w: 15.0, bank: 0.38 },
+      { x: 20.18, y: 7.47, z: 344.35, w: 15.0, bank: 0.88 },
+      { x: 35.54, y: 7.08, z: 343.41, w: 15.0 },
+      { x: 50.85, y: 6.46, z: 341.53, w: 15.0, bank: 0.42 },
+      { x: 65.57, y: 5.68, z: 337.12, w: 15.0, bank: 0.56 },
+      { x: 78.93, y: 4.83, z: 329.44, w: 15.0 },
+      { x: 91.43, y: 4.0, z: 320.41, w: 15.0 },
+      { x: 103.34, y: 3.27, z: 310.63, w: 15.0, bank: 0.44 },
+      { x: 113.33, y: 2.73, z: 298.92, w: 15.0, bank: 0.42 },
+      { x: 121.17, y: 2.44, z: 285.66, w: 15.0 },
+      { x: 127.25, y: 2.4, z: 271.5, w: 15.0 },
+      { x: 131.51, y: 2.35, z: 256.68, w: 15.0 },
+      { x: 135.09, y: 2.27, z: 241.68, w: 15.0 },
+      { x: 138.66, y: 2.15, z: 226.68, w: 15.0 },
+      { x: 142.22, y: 2.02, z: 211.67, w: 15.0 },
+      { x: 145.76, y: 1.87, z: 196.66, w: 15.0 },
+      { x: 149.28, y: 1.72, z: 181.65, w: 15.0 },
+      { x: 152.79, y: 1.59, z: 166.63, w: 15.0 },
+      { x: 156.28, y: 1.49, z: 151.61, w: 15.0 },
+      { x: 159.75, y: 1.42, z: 136.58, w: 15.0 },
+      { x: 163.19, y: 1.4, z: 121.55, w: 15.0 },
+      { x: 166.61, y: 1.38, z: 106.51, w: 15.0 },
+      { x: 170.03, y: 1.33, z: 91.47, w: 15.0 },
+      { x: 173.5, y: 1.23, z: 76.45, w: 15.0 },
+      { x: 177.03, y: 1.11, z: 61.43, w: 15.0 },
+      { x: 180.62, y: 0.96, z: 46.43, w: 15.0 },
+      { x: 184.24, y: 0.79, z: 31.44, w: 15.0 },
+      { x: 187.89, y: 0.61, z: 16.46, w: 15.0 },
+      { x: 191.56, y: 0.41, z: 1.48, w: 15.0 },
+      { x: 195.22, y: 0.22, z: -13.5, w: 15.0 },
+      { x: 198.88, y: 0.03, z: -28.48, w: 15.0 },
+      { x: 202.51, y: -0.14, z: -43.47, w: 15.0 },
+      { x: 206.1, y: -0.29, z: -58.47, w: 15.0 },
+      { x: 209.65, y: -0.42, z: -73.48, w: 15.0 },
+      { x: 213.13, y: -0.51, z: -88.5, w: 15.0 },
+      { x: 216.55, y: -0.58, z: -103.54, w: 15.0 },
+      { x: 219.87, y: -0.6, z: -118.6, w: 15.0 },
+      { x: 223.1, y: -0.62, z: -133.68, w: 15.0, bank: 0.37 },
+      { x: 224.03, y: -0.69, z: -148.99, w: 15.0, bank: 1.16 },
+      { x: 217.79, y: -0.81, z: -162.82, w: 15.0, bank: 1.31 },
+      { x: 205.17, y: -0.95, z: -171.39, w: 15.0, bank: 0.78 },
+      { x: 190.35, y: -1.12, z: -175.58, w: 15.0 },
+      { x: 175.26, y: -1.28, z: -178.79, w: 15.0 },
+      { x: 160.17, y: -1.42, z: -181.97, w: 15.0 },
+      { x: 144.95, y: -1.53, z: -184.4, w: 15.0 },
+      { x: 129.57, y: -1.59, z: -184.75, w: 15.0, bank: 0.49 },
+      { x: 114.4, y: -1.59, z: -182.01, w: 15.0, bank: 0.52 },
+      { x: 100.2, y: -1.41, z: -176.16, w: 15.0, bank: 0.41 },
+      { x: 87.12, y: -1.03, z: -167.99, w: 15.0 },
+      { x: 74.74, y: -0.47, z: -158.83, w: 15.0, bank: 0.63 },
+      { x: 65.12, y: 0.25, z: -146.81, w: 15.0 },
+      { x: 56.12, y: 1.1, z: -134.28, w: 13.8 },
+      { x: 47.24, y: 2.05, z: -121.67, w: 13.8 },
+      { x: 38.47, y: 3.05, z: -108.99, w: 13.8 },
+      { x: 29.78, y: 4.06, z: -96.25, w: 13.8 },
+      { x: 21.15, y: 5.03, z: -83.47, w: 13.8 },
+      { x: 12.56, y: 5.94, z: -70.66, w: 13.8 },
+      { x: 4.0, y: 6.73, z: -57.83, w: 13.8 },
+      { x: -4.55, y: 7.37, z: -44.99, w: 13.8 },
+      { x: -13.11, y: 7.85, z: -32.17, w: 13.8 },
+      { x: -21.7, y: 8.12, z: -19.36, w: 13.8 },
+      { x: -30.33, y: 8.2, z: -6.58, w: 13.8 },
+      { x: -39.03, y: 8.16, z: 6.16, w: 13.8 },
+      { x: -47.81, y: 8.05, z: 18.84, w: 13.8 },
+      { x: -56.72, y: 7.88, z: 31.42, w: 13.8, bank: -0.36 },
+      { x: -67.31, y: 7.67, z: 42.55, w: 13.8, bank: -1.01 },
+      { x: -81.48, y: 7.44, z: 48.36, w: 13.8, bank: -0.56 },
+      { x: -96.7, y: 7.19, z: 50.8, w: 13.8 },
+      { x: -112.08, y: 6.95, z: 51.09, w: 13.8, bank: -0.66 },
+      { x: -126.99, y: 6.74, z: 47.29, w: 13.8, bank: -0.39 },
+      { x: -141.13, y: 6.57, z: 41.15, w: 13.8, bank: -0.41 },
+      { x: -154.03, y: 6.45, z: 32.8, w: 13.8, bank: -1.0 },
+      { x: -162.42, y: 6.4, z: 20.02, w: 13.8, bank: -0.62 },
+      { x: -167.36, y: 6.41, z: 5.42, w: 13.8 },
+      { x: -171.09, y: 6.45, z: -9.54, w: 13.8 },
+      { x: -174.46, y: 6.51, z: -24.59, w: 13.8 },
+      { x: -177.47, y: 6.6, z: -39.72, w: 13.8 },
+      { x: -179.89, y: 6.71, z: -54.95, w: 13.8 },
+      { x: -181.25, y: 6.83, z: -70.3, w: 13.8, bank: -1.18 },
+      { x: -175.36, y: 6.96, z: -84.09, w: 13.8, bank: -1.82 },
+      { x: -161.53, y: 7.09, z: -89.46, w: 13.8, bank: -1.87 },
+      { x: -147.86, y: 7.21, z: -82.67, w: 13.8, bank: -0.39 },
+      { x: -135.3, y: 7.32, z: -73.73, w: 13.8, bank: 0.44 },
+      { x: -121.49, y: 7.4, z: -67.21, w: 13.8, bank: 1.29 },
+      { x: -106.27, y: 7.46, z: -68.82, w: 13.8, bank: 1.16 },
+      { x: -93.57, y: 7.5, z: -77.36, w: 13.8, bank: 1.06 },
+      { x: -85.73, y: 7.49, z: -90.47, w: 13.8, bank: 1.18 },
+      { x: -85.06, y: 7.36, z: -105.65, w: 13.8, bank: 1.47 },
+      { x: -93.41, y: 7.1, z: -118.3, w: 13.8, bank: 0.51 },
+      { x: -104.37, y: 6.72, z: -129.14, w: 13.8 },
+      { x: -116.02, y: 6.26, z: -139.24, w: 13.8 },
+      { x: -127.39, y: 5.74, z: -149.66, w: 13.8 },
+      { x: -137.29, y: 5.2, z: -161.46, w: 13.8, bank: -0.39 },
+      { x: -145.18, y: 4.66, z: -174.69, w: 13.8, bank: -0.43 },
+      { x: -150.68, y: 4.17, z: -189.08, w: 13.8 },
+      { x: -154.83, y: 3.76, z: -203.94, w: 13.8 },
+      { x: -158.72, y: 3.45, z: -218.86, w: 13.8, bank: -0.43 },
+      { x: -159.97, y: 3.26, z: -234.15, w: 13.8, bank: -1.54 },
+      { x: -151.76, y: 3.2, z: -246.66, w: 13.8, bank: -2.12 },
+      { x: -137.49, y: 3.08, z: -247.16, w: 13.8, bank: -1.78 },
+      { x: -126.06, y: 2.78, z: -236.89, w: 13.8 },
+      { x: -115.55, y: 2.31, z: -225.61, w: 13.8 },
+      { x: -105.19, y: 1.71, z: -214.19, w: 13.8 },
+      { x: -94.67, y: 1.01, z: -202.91, w: 13.8 },
+      { x: -83.61, y: 0.26, z: -192.16, w: 13.8 },
+      { x: -71.46, y: -0.5, z: -182.73, w: 13.8, bank: 0.77 },
+      { x: -56.98, y: -1.21, z: -177.55, w: 13.8, bank: 0.42 },
+      { x: -41.8, y: -1.83, z: -174.93, w: 13.8, bank: 0.62 },
+      { x: -26.49, y: -2.32, z: -176.21, w: 13.8, bank: 0.65 },
+      { x: -12.04, y: -2.65, z: -181.5, w: 13.8, bank: 0.53 },
+      { x: 0.92, y: -2.79, z: -189.79, w: 13.8, bank: 0.6 },
+      { x: 11.47, y: -2.78, z: -200.99, w: 13.8, bank: 0.38 },
+      { x: 20.2, y: -2.71, z: -213.7, w: 13.8 },
+      { x: 28.4, y: -2.59, z: -226.76, w: 13.8 },
+      { x: 36.34, y: -2.43, z: -239.98, w: 13.8 },
+      { x: 44.03, y: -2.24, z: -253.35, w: 13.8 },
+      { x: 51.53, y: -2.05, z: -266.83, w: 13.8 },
+      { x: 58.88, y: -1.86, z: -280.39, w: 13.8 },
+      { x: 66.13, y: -1.7, z: -294.0, w: 13.8 },
+      { x: 73.29, y: -1.58, z: -307.65, w: 13.8, bank: 0.72 },
+      { x: 76.16, y: -1.51, z: -322.49, w: 13.8, bank: 2.11 },
+      { x: 65.47, y: -1.49, z: -332.93, w: 13.8, bank: 0.9 },
+      { x: 51.32, y: -1.4, z: -339.05, w: 13.8 },
+      { x: 36.83, y: -1.18, z: -344.34, w: 15.0 },
+      { x: 22.16, y: -0.86, z: -349.08, w: 15.0 },
+      { x: 7.4, y: -0.45, z: -353.53, w: 15.0 },
+      { x: -7.77, y: 0.05, z: -356.15, w: 15.0, bank: 0.61 },
+      { x: -23.12, y: 0.59, z: -354.97, w: 15.0 },
+      { x: -38.3, y: 1.17, z: -352.27, w: 15.0 },
+      { x: -53.33, y: 1.76, z: -348.82, w: 15.0 },
+      { x: -68.21, y: 2.33, z: -344.76, w: 15.0 },
+      { x: -82.95, y: 2.86, z: -340.23, w: 15.0, bank: 0.96 },
+      { x: -94.16, y: 3.32, z: -331.03, w: 15.0, bank: 1.01 },
+      { x: -101.12, y: 3.7, z: -317.72, w: 15.0, bank: -1.94 },
+      { x: -115.81, y: 3.98, z: -314.55, w: 15.0, bank: -1.04 },
+      { x: -130.31, y: 4.15, z: -317.58, w: 15.0, bank: 1.73 },
+      { x: -143.42, y: 4.2, z: -309.5, w: 15.0 },
+      { x: -155.61, y: 4.27, z: -300.08, w: 15.0, bank: 0.41 },
+      { x: -166.06, y: 4.45, z: -288.76, w: 15.0, bank: 0.47 },
+      { x: -174.18, y: 4.73, z: -275.68, w: 15.0, bank: 0.42 },
+      { x: -179.96, y: 5.1, z: -261.4, w: 15.0 },
+      { x: -184.02, y: 5.56, z: -246.52, w: 15.0 },
+      { x: -187.74, y: 6.08, z: -231.56, w: 15.0 },
+      { x: -191.32, y: 6.63, z: -216.56, w: 15.0 },
+      { x: -194.79, y: 7.21, z: -201.53, w: 15.0 },
+      { x: -198.18, y: 7.79, z: -186.48, w: 15.0 },
+      { x: -201.51, y: 8.35, z: -171.43, w: 15.0 },
+      { x: -204.81, y: 8.87, z: -156.36, w: 15.0 },
+      { x: -208.11, y: 9.32, z: -141.3, w: 15.0 },
+      { x: -211.45, y: 9.69, z: -126.24, w: 15.0 },
+      { x: -214.84, y: 9.96, z: -111.2, w: 15.0 },
+      { x: -218.37, y: 10.14, z: -96.18, w: 15.0 },
+      { x: -221.56, y: 10.2, z: -81.1, w: 15.0 },
+      { x: -223.62, y: 10.25, z: -65.82, w: 15.0 },
+      { x: -224.03, y: 10.4, z: -50.41, w: 15.0 },
+      { x: -223.48, y: 10.66, z: -35.0, w: 15.0 },
+      { x: -221.89, y: 10.99, z: -19.66, w: 15.0 },
+      { x: -218.95, y: 11.38, z: -4.53, w: 15.0 },
+      { x: -215.29, y: 11.8, z: 10.45, w: 15.0 },
+      { x: -211.46, y: 12.23, z: 25.39, w: 15.0 },
+      { x: -207.5, y: 12.64, z: 40.3, w: 15.0 },
+      { x: -203.41, y: 13.0, z: 55.17, w: 15.0 },
+      { x: -199.23, y: 13.29, z: 70.01, w: 15.0 },
+      { x: -194.98, y: 13.49, z: 84.84, w: 15.0 },
+      { x: -190.67, y: 13.59, z: 99.65, w: 15.0 },
+      { x: -186.34, y: 13.61, z: 114.45, w: 15.0 },
+      { x: -182.0, y: 13.66, z: 129.25, w: 15.0 },
+      { x: -177.68, y: 13.76, z: 144.05, w: 15.0 },
+      { x: -173.39, y: 13.88, z: 158.86, w: 15.0 },
+      { x: -169.16, y: 14.0, z: 173.69, w: 15.0 },
+      { x: -165.01, y: 14.1, z: 188.55, w: 15.0 },
+      { x: -160.92, y: 14.17, z: 203.41, w: 15.0 },
+    ],
+  },
+  {
+    id: "las_vegas",
+    unlockLicense: "S",
+    unlockLabel: "需國際超級執照",
+    name: "LAS VEGAS STRIP CIRCUIT",
+    zhName: "美國 拉斯維加斯街道賽",
+    country: "USA",
+    realLength: "6.201 km",
+    corners: 17,
+    difficulty: "★★★★☆",
+    description: "璀璨霓虹極速不夜城！逆時針夜間街道高速戰：繞過巨型發光球體 Sphere 彎區後，殺上長達 1.9 公里嘅拉斯維加斯大道全油門極速狂飆，掠過百樂宮噴泉與霓虹賭場酒店群重煞入 T14–T16。",
+    kerbTile: [1, 0],
+    barrierTile: [3, 4],
+    barrierOffset: 1.55,
+    theme: {
+      skyTop: [0.03, 0.04, 0.14],
+      skyHorizon: [0.20, 0.09, 0.36],
+      groundColor: [0.13, 0.14, 0.19],
+      fogColor: [0.13, 0.08, 0.25],
+      fogStart: 360,
+      fogEnd: 1120,
+      sunDir: [0.24, 0.88, 0.41],
+      grassTint: [0.24, 0.25, 0.32],
+      treeStyle: "vegas_strip",
+    },
+    points: [
+      { x: 259.82, y: 0.39, z: 536.6, w: 14.4 },
+      { x: 274.55, y: 0.42, z: 526.17, w: 14.4 },
+      { x: 288.86, y: 0.45, z: 515.18, w: 14.4 },
+      { x: 303.14, y: 0.48, z: 504.14, w: 14.4 },
+      { x: 317.39, y: 0.51, z: 493.07, w: 14.4 },
+      { x: 331.52, y: 0.54, z: 481.84, w: 14.4 },
+      { x: 343.82, y: 0.57, z: 468.75, w: 14.4 },
+      { x: 347.14, y: 0.61, z: 451.6, w: 14.4 },
+      { x: 335.92, y: 0.64, z: 438.13, w: 14.4 },
+      { x: 318.56, y: 0.67, z: 433.66, w: 14.4 },
+      { x: 300.96, y: 0.7, z: 436.89, w: 14.4 },
+      { x: 284.7, y: 0.74, z: 444.69, w: 14.4 },
+      { x: 268.69, y: 0.77, z: 453.02, w: 14.4 },
+      { x: 252.56, y: 0.8, z: 461.12, w: 14.4 },
+      { x: 235.71, y: 0.83, z: 467.52, w: 14.4 },
+      { x: 217.86, y: 0.86, z: 469.52, w: 14.4 },
+      { x: 200.67, y: 0.89, z: 464.52, w: 14.4 },
+      { x: 186.2, y: 0.92, z: 453.82, w: 14.4 },
+      { x: 174.36, y: 0.95, z: 440.26, w: 14.4 },
+      { x: 166.26, y: 0.98, z: 424.18, w: 14.4 },
+      { x: 161.64, y: 1.0, z: 406.77, w: 14.4 },
+      { x: 160.02, y: 1.03, z: 388.8, w: 14.4 },
+      { x: 159.31, y: 1.05, z: 370.77, w: 14.4 },
+      { x: 158.81, y: 1.07, z: 352.73, w: 14.4 },
+      { x: 158.37, y: 1.09, z: 334.69, w: 14.4 },
+      { x: 157.96, y: 1.11, z: 316.65, w: 14.4 },
+      { x: 157.57, y: 1.13, z: 298.61, w: 14.4 },
+      { x: 157.19, y: 1.14, z: 280.57, w: 14.4 },
+      { x: 156.81, y: 1.16, z: 262.52, w: 14.4 },
+      { x: 156.44, y: 1.17, z: 244.48, w: 14.4 },
+      { x: 156.07, y: 1.18, z: 226.44, w: 14.4 },
+      { x: 155.71, y: 1.19, z: 208.4, w: 14.4 },
+      { x: 155.34, y: 1.19, z: 190.35, w: 14.4 },
+      { x: 154.98, y: 1.2, z: 172.31, w: 14.4 },
+      { x: 154.62, y: 1.2, z: 154.27, w: 14.4 },
+      { x: 154.26, y: 1.2, z: 136.23, w: 14.4 },
+      { x: 153.9, y: 1.2, z: 118.18, w: 14.4 },
+      { x: 153.54, y: 1.19, z: 100.14, w: 14.4 },
+      { x: 153.18, y: 1.19, z: 82.1, w: 14.4 },
+      { x: 152.82, y: 1.18, z: 64.06, w: 14.4 },
+      { x: 152.47, y: 1.17, z: 46.01, w: 14.4 },
+      { x: 152.11, y: 1.16, z: 27.97, w: 14.4 },
+      { x: 151.75, y: 1.15, z: 9.93, w: 14.4 },
+      { x: 151.4, y: 1.13, z: -8.11, w: 14.4 },
+      { x: 151.04, y: 1.12, z: -26.16, w: 14.4 },
+      { x: 150.69, y: 1.1, z: -44.2, w: 14.4 },
+      { x: 150.34, y: 1.08, z: -62.24, w: 14.4 },
+      { x: 150.0, y: 1.06, z: -80.29, w: 13.6 },
+      { x: 149.67, y: 1.03, z: -98.33, w: 13.6 },
+      { x: 149.37, y: 1.01, z: -116.37, w: 13.6 },
+      { x: 149.12, y: 0.98, z: -134.42, w: 13.6 },
+      { x: 149.07, y: 0.96, z: -152.46, w: 13.6 },
+      { x: 155.14, y: 0.93, z: -168.58, w: 13.6 },
+      { x: 172.69, y: 0.9, z: -171.71, w: 13.6 },
+      { x: 190.73, y: 0.87, z: -172.09, w: 13.6 },
+      { x: 208.78, y: 0.84, z: -172.36, w: 13.6 },
+      { x: 226.82, y: 0.81, z: -172.61, w: 13.6 },
+      { x: 244.87, y: 0.78, z: -172.86, w: 13.6 },
+      { x: 262.91, y: 0.74, z: -173.2, w: 13.6 },
+      { x: 280.91, y: 0.71, z: -174.26, w: 13.6 },
+      { x: 298.39, y: 0.68, z: -178.66, w: 13.6 },
+      { x: 314.84, y: 0.65, z: -186.02, w: 13.6 },
+      { x: 329.58, y: 0.61, z: -196.38, w: 13.6 },
+      { x: 342.08, y: 0.58, z: -209.36, w: 13.6 },
+      { x: 352.03, y: 0.55, z: -224.38, w: 13.6 },
+      { x: 359.24, y: 0.51, z: -240.9, w: 13.6 },
+      { x: 363.65, y: 0.48, z: -258.38, w: 13.6 },
+      { x: 365.43, y: 0.45, z: -276.32, w: 13.6 },
+      { x: 364.08, y: 0.42, z: -294.25, w: 13.6 },
+      { x: 349.45, y: 0.39, z: -303.08, w: 13.6 },
+      { x: 336.6, y: 0.36, z: -314.91, w: 13.6 },
+      { x: 337.33, y: 0.34, z: -332.57, w: 13.6 },
+      { x: 344.83, y: 0.31, z: -348.96, w: 13.6 },
+      { x: 354.34, y: 0.28, z: -364.29, w: 13.6 },
+      { x: 362.27, y: 0.26, z: -380.25, w: 13.6 },
+      { x: 345.83, y: 0.24, z: -382.73, w: 13.6 },
+      { x: 327.78, y: 0.22, z: -382.78, w: 13.6 },
+      { x: 309.74, y: 0.2, z: -382.84, w: 13.6 },
+      { x: 291.69, y: 0.18, z: -382.91, w: 13.6 },
+      { x: 273.65, y: 0.16, z: -382.98, w: 13.6 },
+      { x: 255.6, y: 0.15, z: -383.05, w: 13.6 },
+      { x: 237.55, y: 0.14, z: -383.11, w: 13.6 },
+      { x: 219.51, y: 0.13, z: -383.15, w: 13.6 },
+      { x: 201.46, y: 0.12, z: -383.22, w: 13.6 },
+      { x: 183.42, y: 0.11, z: -383.31, w: 13.6 },
+      { x: 165.37, y: 0.1, z: -383.44, w: 13.6 },
+      { x: 147.33, y: 0.1, z: -383.65, w: 13.6 },
+      { x: 129.3, y: 0.1, z: -384.35, w: 13.6 },
+      { x: 111.35, y: 0.1, z: -386.2, w: 13.6 },
+      { x: 93.56, y: 0.1, z: -389.23, w: 13.6 },
+      { x: 76.26, y: 0.11, z: -394.3, w: 13.6 },
+      { x: 60.52, y: 0.11, z: -402.99, w: 13.6 },
+      { x: 47.24, y: 0.12, z: -415.18, w: 13.6 },
+      { x: 35.64, y: 0.13, z: -428.99, w: 14.4 },
+      { x: 25.43, y: 0.15, z: -443.87, w: 14.4 },
+      { x: 16.37, y: 0.16, z: -459.47, w: 14.4 },
+      { x: 8.43, y: 0.18, z: -475.67, w: 14.4 },
+      { x: 1.52, y: 0.19, z: -492.34, w: 14.4 },
+      { x: -5.0, y: 0.21, z: -509.16, w: 14.4 },
+      { x: -12.36, y: 0.23, z: -525.64, w: 15.4 },
+      { x: -21.21, y: 0.26, z: -541.35, w: 15.4 },
+      { x: -32.32, y: 0.28, z: -555.54, w: 15.4 },
+      { x: -46.24, y: 0.3, z: -566.93, w: 15.4 },
+      { x: -62.81, y: 0.33, z: -573.98, w: 15.4 },
+      { x: -80.15, y: 0.36, z: -578.99, w: 15.4 },
+      { x: -97.65, y: 0.39, z: -583.37, w: 15.4 },
+      { x: -115.22, y: 0.42, z: -587.49, w: 15.4 },
+      { x: -132.85, y: 0.45, z: -591.37, w: 15.4 },
+      { x: -150.1, y: 0.48, z: -591.2, w: 15.4 },
+      { x: -156.65, y: 0.51, z: -574.5, w: 15.4 },
+      { x: -163.49, y: 0.54, z: -557.82, w: 15.4 },
+      { x: -172.36, y: 0.57, z: -542.11, w: 15.4 },
+      { x: -182.24, y: 0.61, z: -527.01, w: 15.4 },
+      { x: -192.57, y: 0.64, z: -512.21, w: 15.4 },
+      { x: -203.1, y: 0.67, z: -497.56, w: 15.4 },
+      { x: -213.68, y: 0.7, z: -482.94, w: 15.4 },
+      { x: -224.2, y: 0.74, z: -468.28, w: 15.4 },
+      { x: -234.52, y: 0.77, z: -453.48, w: 15.4 },
+      { x: -244.52, y: 0.8, z: -438.45, w: 15.4 },
+      { x: -253.91, y: 0.83, z: -423.05, w: 15.4 },
+      { x: -262.98, y: 0.86, z: -407.44, w: 15.4 },
+      { x: -271.98, y: 0.89, z: -391.8, w: 15.4 },
+      { x: -280.94, y: 0.92, z: -376.14, w: 15.4 },
+      { x: -289.85, y: 0.95, z: -360.44, w: 15.4 },
+      { x: -298.63, y: 0.98, z: -344.68, w: 15.4 },
+      { x: -307.21, y: 1.0, z: -328.8, w: 15.4 },
+      { x: -315.49, y: 1.03, z: -312.77, w: 15.4 },
+      { x: -323.44, y: 1.05, z: -296.57, w: 15.4 },
+      { x: -331.02, y: 1.07, z: -280.19, w: 15.4 },
+      { x: -338.14, y: 1.09, z: -263.61, w: 15.4 },
+      { x: -344.69, y: 1.11, z: -246.8, w: 15.4 },
+      { x: -350.57, y: 1.13, z: -229.73, w: 15.4 },
+      { x: -355.61, y: 1.14, z: -212.41, w: 15.4 },
+      { x: -359.64, y: 1.16, z: -194.82, w: 15.4 },
+      { x: -362.45, y: 1.17, z: -177.0, w: 15.4 },
+      { x: -363.79, y: 1.18, z: -159.01, w: 15.4 },
+      { x: -364.38, y: 1.19, z: -140.97, w: 15.4 },
+      { x: -364.74, y: 1.19, z: -122.93, w: 15.4 },
+      { x: -364.95, y: 1.2, z: -104.88, w: 15.4 },
+      { x: -365.07, y: 1.2, z: -86.84, w: 15.4 },
+      { x: -365.16, y: 1.2, z: -68.79, w: 15.4 },
+      { x: -365.23, y: 1.2, z: -50.75, w: 15.4 },
+      { x: -365.29, y: 1.19, z: -32.7, w: 15.4 },
+      { x: -365.34, y: 1.19, z: -14.65, w: 15.4 },
+      { x: -365.38, y: 1.18, z: 3.39, w: 15.4 },
+      { x: -365.41, y: 1.17, z: 21.44, w: 15.4 },
+      { x: -365.43, y: 1.16, z: 39.48, w: 15.4 },
+      { x: -365.43, y: 1.15, z: 57.53, w: 15.4 },
+      { x: -365.39, y: 1.13, z: 75.58, w: 15.4 },
+      { x: -365.33, y: 1.12, z: 93.62, w: 15.4 },
+      { x: -365.29, y: 1.1, z: 111.67, w: 15.4 },
+      { x: -365.24, y: 1.08, z: 129.71, w: 15.4 },
+      { x: -365.2, y: 1.06, z: 147.76, w: 15.4 },
+      { x: -365.15, y: 1.03, z: 165.81, w: 15.4 },
+      { x: -365.11, y: 1.01, z: 183.85, w: 15.4 },
+      { x: -365.06, y: 0.98, z: 201.9, w: 15.4 },
+      { x: -365.02, y: 0.96, z: 219.94, w: 15.4 },
+      { x: -364.98, y: 0.93, z: 237.99, w: 15.4 },
+      { x: -364.93, y: 0.9, z: 256.04, w: 15.4 },
+      { x: -364.89, y: 0.87, z: 274.08, w: 15.4 },
+      { x: -364.86, y: 0.84, z: 292.13, w: 15.4 },
+      { x: -364.84, y: 0.81, z: 310.18, w: 15.4 },
+      { x: -364.82, y: 0.78, z: 328.22, w: 15.4 },
+      { x: -364.8, y: 0.74, z: 346.27, w: 15.4 },
+      { x: -364.79, y: 0.71, z: 364.31, w: 15.4 },
+      { x: -364.76, y: 0.68, z: 382.36, w: 15.4 },
+      { x: -364.72, y: 0.65, z: 400.41, w: 15.4 },
+      { x: -364.67, y: 0.61, z: 418.45, w: 15.4 },
+      { x: -364.58, y: 0.58, z: 436.5, w: 15.4 },
+      { x: -364.46, y: 0.55, z: 454.54, w: 15.4 },
+      { x: -364.26, y: 0.51, z: 472.59, w: 15.4 },
+      { x: -363.89, y: 0.48, z: 490.63, w: 15.4 },
+      { x: -363.37, y: 0.45, z: 508.67, w: 15.4 },
+      { x: -362.79, y: 0.42, z: 526.71, w: 14.4 },
+      { x: -358.69, y: 0.39, z: 543.3, w: 14.4 },
+      { x: -340.8, y: 0.36, z: 544.82, w: 14.4 },
+      { x: -323.89, y: 0.34, z: 550.43, w: 14.4 },
+      { x: -311.67, y: 0.31, z: 563.56, w: 14.4 },
+      { x: -299.09, y: 0.28, z: 576.48, w: 14.4 },
+      { x: -284.53, y: 0.26, z: 586.83, w: 14.4 },
+      { x: -266.54, y: 0.24, z: 587.57, w: 14.4 },
+      { x: -248.49, y: 0.22, z: 587.63, w: 14.4 },
+      { x: -230.45, y: 0.2, z: 587.69, w: 14.4 },
+      { x: -212.4, y: 0.18, z: 587.77, w: 14.4 },
+      { x: -194.35, y: 0.16, z: 587.87, w: 14.4 },
+      { x: -176.31, y: 0.15, z: 587.99, w: 14.4 },
+      { x: -158.26, y: 0.14, z: 588.13, w: 14.4 },
+      { x: -140.22, y: 0.13, z: 588.29, w: 14.4 },
+      { x: -122.17, y: 0.12, z: 588.46, w: 14.4 },
+      { x: -104.13, y: 0.11, z: 588.64, w: 14.4 },
+      { x: -86.08, y: 0.1, z: 588.84, w: 14.4 },
+      { x: -68.04, y: 0.1, z: 589.05, w: 14.4 },
+      { x: -49.99, y: 0.1, z: 589.26, w: 14.4 },
+      { x: -31.95, y: 0.1, z: 589.49, w: 14.4 },
+      { x: -13.9, y: 0.1, z: 589.72, w: 14.4 },
+      { x: 4.14, y: 0.11, z: 589.97, w: 14.4 },
+      { x: 22.19, y: 0.11, z: 590.22, w: 14.4 },
+      { x: 40.23, y: 0.12, z: 590.47, w: 14.4 },
+      { x: 58.27, y: 0.13, z: 590.72, w: 14.4 },
+      { x: 76.32, y: 0.15, z: 590.97, w: 14.4 },
+      { x: 94.36, y: 0.16, z: 591.18, w: 14.4 },
+      { x: 112.41, y: 0.18, z: 591.31, w: 14.4 },
+      { x: 130.46, y: 0.19, z: 591.37, w: 14.4 },
+      { x: 148.5, y: 0.21, z: 591.3, w: 14.4 },
+      { x: 166.44, y: 0.23, z: 589.62, w: 14.4 },
+      { x: 183.8, y: 0.26, z: 584.76, w: 14.4 },
+      { x: 200.19, y: 0.28, z: 577.24, w: 14.4 },
+      { x: 215.35, y: 0.3, z: 567.47, w: 14.4 },
+      { x: 230.2, y: 0.33, z: 557.22, w: 14.4 },
+      { x: 245.02, y: 0.36, z: 546.92, w: 14.4 },
+    ],
+  },
 ];
 
 function addSolidBarrierSegment(mb, p0, p1, right0, right1, up0, up1, outwardSign, height, thickness, col, tile) {
@@ -2089,8 +2545,9 @@ export function buildTrackInstance(gl, trackDef) {
   const barrierOffset = trackDef.barrierOffset ?? 4.5;
 
   // === PRECOMPUTE SMOOTH CONTINUOUS KERBS (HYSTERESIS + GAP MERGING + MIN LENGTH) & EXPANDED GRAVEL TRAPS ===
-  const isStreetCircuit = trackDef.id === "monaco" || trackDef.id === "macau" || !!trackDef.hasHarbor;
+  const isStreetCircuit = trackDef.id === "monaco" || trackDef.id === "macau" || trackDef.id === "las_vegas" || !!trackDef.hasHarbor;
   const isYas = trackDef.id === "yas_marina";
+  const isVegas = trackDef.id === "las_vegas";
   const smoothCurv = new Float32Array(n);
   const smoothRad = 6;
   for (let i = 0; i < n; i++) {
@@ -2433,7 +2890,8 @@ export function buildTrackInstance(gl, trackDef) {
       : trackDef.id === "monaco" ? 6.5
       : trackDef.id === "suzuka" ? 4.8
       : trackDef.id === "monza" ? 2.6
-      : trackDef.id === "yas_marina" ? 0.0
+      : (trackDef.id === "yas_marina" || trackDef.id === "las_vegas") ? 0.0
+      : trackDef.id === "interlagos" ? 4.2
       : 1.8;
     const outerRoll =
       hillAmp === 0.0
@@ -2454,6 +2912,9 @@ export function buildTrackInstance(gl, trackDef) {
       // Flat artificial island & Arabian desert plane — zero hills or steep mounds!
       const microRipple = Math.sin(x * 0.014 + z * 0.011) * 0.18;
       baseOuterY = Math.max(groundY + 0.52, avgTrackY * 0.25) + microRipple;
+    } else if (trackDef.id === "las_vegas") {
+      // Flat Las Vegas Strip urban valley floor — zero hills!
+      baseOuterY = Math.max(groundY + 0.45, avgTrackY * 0.3);
     }
     let y = smoothRoadY * (1.0 - farBlend * 0.72) + baseOuterY * (farBlend * 0.72) - 0.50;
     if (minNearbyEdgeY < Infinity) {
@@ -2466,13 +2927,15 @@ export function buildTrackInstance(gl, trackDef) {
 
   const getTerrainY = (x, z) => getTerrainInfo(x, z).y;
 
-  const landTile = trackDef.id === "yas_marina" ? [0, 3] : [3, 0];
+  const landTile = trackDef.id === "yas_marina" ? [0, 3] : trackDef.id === "las_vegas" ? [2, 2] : [3, 0];
   const landTint = trackDef.id === "monaco"
     ? [0.64, 0.70, 0.56]
     : trackDef.id === "macau"
     ? [0.46, 0.62, 0.44]
     : trackDef.id === "yas_marina"
     ? [0.84, 0.72, 0.54]
+    : trackDef.id === "las_vegas"
+    ? [0.17, 0.18, 0.24]
     : [grassColor[0] * 0.86, grassColor[1] * 0.88, grassColor[2] * 0.84];
   const waterTint = [0.95, 0.98, 1.0];
 
@@ -2604,6 +3067,10 @@ export function buildTrackInstance(gl, trackDef) {
               ];
               tint = jpFields[pat];
             }
+          } else if (trackDef.id === "las_vegas") {
+            cellTile = [2, 2];
+            const blk = ((gx * 3 + gz * 7) & 3) * 0.016;
+            tint = [0.16 + blk, 0.17 + blk, 0.23 + blk * 1.2];
           } else if (trackDef.id === "red_bull_ring") {
             // Lush Styrian Alpine meadow & forest-edge grass variation
             const wave = Math.sin(xA * 0.018 + zA * 0.014) * 0.06;
@@ -2666,6 +3133,14 @@ export function buildTrackInstance(gl, trackDef) {
     if (suzukaWheelXZ) {
       if (Math.hypot(pt[0] - suzukaWheelXZ[0], pt[2] - suzukaWheelXZ[1]) < 30.0) return false;
     }
+    if (trackDef.id === "las_vegas") {
+      if (Math.hypot(pt[0] - 167.5, pt[2] - (-275.5)) < 68.0) return false;
+      if (pt[0] > -475 && pt[0] < -375 && pt[2] > -10 && pt[2] < 175) return false;
+      if (Math.hypot(pt[0] - (-310.0), pt[2] - 116.0) < 34.0) return false;
+    }
+    if (trackDef.id === "interlagos") {
+      if (Math.abs(pt[0] - 162.0) < 38.0 && Math.abs(pt[2] - (-216.0)) < 66.0) return false;
+    }
     return true;
   };
 
@@ -2673,7 +3148,7 @@ export function buildTrackInstance(gl, trackDef) {
   const cx = (b.minX + b.maxX) * 0.5;
   const cz = (b.minZ + b.maxZ) * 0.5;
   const outerDist = Math.hypot((b.maxX - b.minX) * 0.5, (b.maxZ - b.minZ) * 0.5) + 205;
-  const hillCount = trackDef.id === "yas_marina" ? 0 : 28;
+  const hillCount = (trackDef.id === "yas_marina" || trackDef.id === "las_vegas") ? 0 : 28;
   for (let h = 0; h < hillCount; h++) {
     const a = (h / hillCount) * Math.PI * 2;
     const distScale = h % 2 === 0 ? 1.0 : 1.12;
@@ -3000,10 +3475,11 @@ export function buildTrackInstance(gl, trackDef) {
     const yasApronColL = hasKerbL0 || useGravelL ? yasBlueStripe : [0.12, 0.56, 0.80];
     const yasApronColR = hasKerbR0 || useGravelR ? yasBlueStripe : [0.12, 0.56, 0.80];
     const gravelCol = trackDef.id === "red_bull_ring" ? [0.88, 0.84, 0.75] : [0.92, 0.87, 0.76];
-    const tileL = isYas ? [2, 2] : useGravelL ? [0, 3] : [3, 0];
-    const colL = isYas ? yasApronColL : useGravelL ? gravelCol : suzukaTurfL ? [0.35, 0.78, 0.42] : grassColor;
-    const tileR = isYas ? [2, 2] : useGravelR ? [0, 3] : [3, 0];
-    const colR = isYas ? yasApronColR : useGravelR ? gravelCol : suzukaTurfR ? [0.35, 0.78, 0.42] : grassColor;
+    const vegasApronCol = ((i >> 2) & 1) === 0 ? [0.24, 0.22, 0.34] : [0.18, 0.19, 0.26];
+    const tileL = (isYas || isVegas) ? [2, 2] : useGravelL ? [0, 3] : [3, 0];
+    const colL = isYas ? yasApronColL : isVegas ? vegasApronCol : useGravelL ? gravelCol : suzukaTurfL ? [0.35, 0.78, 0.42] : grassColor;
+    const tileR = (isYas || isVegas) ? [2, 2] : useGravelR ? [0, 3] : [3, 0];
+    const colR = isYas ? yasApronColR : isVegas ? vegasApronCol : useGravelR ? gravelCol : suzukaTurfR ? [0.35, 0.78, 0.42] : grassColor;
 
     // Subdivide wide gravel/run-off shoulders into parallel strips (each UV [0..1]) so texture stays crisp with zero atlas bleed
     const stripsL = useGravelL && skirt0L > 5.5 ? 3 : 1;
@@ -3043,8 +3519,8 @@ export function buildTrackInstance(gl, trackDef) {
         const e1L = [b1Lx, Math.min(g1L[1] - 0.22, getTerrainY(b1Lx, b1Lz) - 0.35), b1Lz];
         const e0R = [b0Rx, Math.min(g0R[1] - 0.22, getTerrainY(b0Rx, b0Rz) - 0.35), b0Rz];
         const e1R = [b1Rx, Math.min(g1R[1] - 0.22, getTerrainY(b1Rx, b1Rz) - 0.35), b1Rz];
-        const embCol = isYas ? [0.76, 0.65, 0.49] : [grassColor[0] * 0.80, grassColor[1] * 0.84, grassColor[2] * 0.78];
-        const embTile = isYas ? [0, 3] : [3, 0];
+        const embCol = isYas ? [0.76, 0.65, 0.49] : isVegas ? [0.17, 0.18, 0.24] : [grassColor[0] * 0.80, grassColor[1] * 0.84, grassColor[2] * 0.78];
+        const embTile = isYas ? [0, 3] : isVegas ? [2, 2] : [3, 0];
         mb.addQuad(e0L, g0L, g1L, e1L, embCol, embTile);
         mb.addQuad(g0R, e0R, e1R, g1R, embCol, embTile);
       }
@@ -3317,6 +3793,23 @@ export function buildTrackInstance(gl, trackDef) {
             const topCol = isColonial ? [0.76, 0.30, 0.24] : null;
             mb.addOrientedBox([propPos[0], groundY - 0.6 + plinthH * 0.5, propPos[2]], s0.right, [0, 1, 0], s0.tangent, 11.2, plinthH, 11.8, [0.50, 0.52, 0.56], [3, 1]);
             mb.addOrientedBox(Vec3.add(propPos, [0, h * 0.5, 0]), s0.right, [0, 1, 0], s0.tangent, 10.0, h, 10.8, col, tile, topCol);
+          }
+        } else if (trackDef.theme.treeStyle === "vegas_strip") {
+          const uFrac = i / n;
+          // Keep T5-T9 Sphere Arena bowl unobstructed so the Giant Glowing Sphere commands the view!
+          if (uFrac > 0.20 && uFrac < 0.43 && side < 0) continue;
+          if ((Math.floor(i / treeStep) + (side > 0 ? 1 : 0)) % 3 === 0) {
+            addCircuitTree(propPos, i + (side > 0 ? 17 : 0), "yas_palm");
+          } else {
+            const h = 16 + ((i * 19) % 28);
+            const isGold = Math.floor(i / treeStep) % 3 === 1;
+            const tile = isGold ? [2, 6] : [1, 5];
+            const col = isGold ? [0.96, 0.88, 0.68] : [0.78, 0.86, 0.98];
+            const plinthH = Math.max(0.6, propPos[1] - (groundY - 0.6));
+            mb.addOrientedBox([propPos[0], groundY - 0.6 + plinthH * 0.5, propPos[2]], s0.right, [0, 1, 0], s0.tangent, 12.0, plinthH, 12.6, [0.22, 0.24, 0.30], [3, 1]);
+            mb.addOrientedBox(Vec3.add(propPos, [0, h * 0.5, 0]), s0.right, [0, 1, 0], s0.tangent, 11.2, h, 11.8, col, tile);
+            const neonTrim = Math.floor(i / treeStep) % 2 === 0 ? [1.0, 0.22, 0.70] : [0.22, 0.92, 1.0];
+            unlitMb.addOrientedBox(Vec3.add(propPos, [0, h + 0.4, 0]), s0.right, [0, 1, 0], s0.tangent, 11.6, 0.65, 12.2, neonTrim);
           }
         } else {
           addCircuitTree(propPos, i + (side > 0 ? 17 : 0));
@@ -4931,6 +5424,269 @@ export function buildTrackInstance(gl, trackDef) {
       }
     }
   }
+
+  if (trackDef.id === "interlagos") {
+    // === BRAZIL INTERLAGOS (Autódromo José Carlos Pace — Arched Pit Building, NE Lagoon, Senna S Grandstands & São Paulo Skyline) ===
+    const brGreen = [0.08, 0.62, 0.28];
+    const brYellow = [0.98, 0.82, 0.10];
+    const brBlue = [0.08, 0.28, 0.72];
+    const concreteWhite = [0.91, 0.92, 0.94];
+
+    // 1. Iconic White Arched Pit Building & Race Control Complex along Subida dos Boxes (Infield Right Side near Start/Finish)
+    const pitS = samples[Math.floor(n * 0.982)];
+    const pitBase = Vec3.add(pitS.pos, Vec3.scale(pitS.right, pitS.w * 0.5 + barrierOffset + 12.5));
+    if (isClearOfTrack(pitBase, pitS.w * 0.5 + barrierOffset + 4.5)) {
+      const py = getTerrainY(pitBase[0], pitBase[2]) - 0.6;
+      mb.addOrientedBox([pitBase[0], py + 4.2, pitBase[2]], pitS.right, [0, 1, 0], pitS.tangent, 16.5, 8.4, 96.0, [0.84, 0.86, 0.90], [1, 5], concreteWhite);
+      // Brazilian Green-Yellow-Blue pit fascia stripes
+      mb.addOrientedBox([pitBase[0], py + 8.6, pitBase[2]], pitS.right, [0, 1, 0], pitS.tangent, 17.2, 0.65, 97.0, brGreen);
+      mb.addOrientedBox([pitBase[0], py + 9.2, pitBase[2]], pitS.right, [0, 1, 0], pitS.tangent, 17.4, 0.55, 97.0, brYellow);
+      // Repeating iconic white arch ribs across the pit roof canopy!
+      for (let a = -42; a <= 42; a += 12) {
+        const archPos = Vec3.add([pitBase[0], py + 10.6, pitBase[2]], Vec3.scale(pitS.tangent, a));
+        mb.addOrientedBox(archPos, pitS.right, [0, 1, 0], pitS.tangent, 18.6, 2.2, 3.2, concreteWhite, [2, 2]);
+      }
+      // Interlagos Control Tower
+      const ctlPos = Vec3.add([pitBase[0], py, pitBase[2]], Vec3.scale(pitS.tangent, 52.0));
+      if (isClearOfTrack(ctlPos, pitS.w * 0.5 + barrierOffset + 4.5)) {
+        mb.addBox(ctlPos[0], py + 10.5, ctlPos[2], 10.5, 21.0, 10.5, concreteWhite, [1, 5]);
+        mb.addBox(ctlPos[0], py + 18.2, ctlPos[2], 12.2, 3.8, 12.2, brBlue, [1, 5]);
+        mb.addBox(ctlPos[0], py + 20.6, ctlPos[2], 12.8, 0.9, 12.8, brYellow);
+      }
+    }
+
+    // 2. Covered Main Straight Grandstands (Av. Interlagos West Side) + Senna S & Reta Oposta Fan Stands
+    [
+      { frac: 0.965, side: -1, dist: 16.0, len: 46, roof: brGreen },
+      { frac: 0.015, side: -1, dist: 16.0, len: 46, roof: brYellow },
+      { frac: 0.082, side: -1, dist: 22.0, len: 38, roof: brBlue },   // Senna S T1-T2 outer hill stand
+      { frac: 0.165, side: -1, dist: 22.0, len: 36, roof: brGreen },  // Curva do Sol
+      { frac: 0.345, side: -1, dist: 22.0, len: 34, roof: brYellow }, // Descida do Lago
+      { frac: 0.685, side: -1, dist: 20.0, len: 38, roof: brGreen },  // Junção
+    ].forEach(({ frac, side, dist, len, roof }) => {
+      const gs = samples[Math.floor(n * frac)];
+      const gPos = Vec3.add(gs.pos, Vec3.scale(gs.right, side * (gs.w * 0.5 + barrierOffset + dist)));
+      if (isClearOfTrack(gPos, gs.w * 0.5 + barrierOffset + 5.5)) {
+        const gy = getTerrainY(gPos[0], gPos[2]) - 0.5;
+        addGrandstand([gPos[0], gy, gPos[2]], gs.right, [0, 1, 0], gs.tangent, 11.5, len, -side, roof);
+      }
+    });
+
+    // 3. North-East Infield Lagoon ("Lago" next to Descida do Lago, matching satellite imagery!)
+    const lakeX = 162.0, lakeZ = -216.0;
+    if (isClearOfTrack([lakeX, 0, lakeZ], 28.0)) {
+      const ly = getTerrainY(lakeX, lakeZ) + 0.18;
+      mb.addBox(lakeX, ly - 0.15, lakeZ, 54.0, 0.45, 108.0, [0.58, 0.60, 0.64], [3, 1]);
+      mb.addBox(lakeX, ly + 0.10, lakeZ, 49.0, 0.25, 103.0, [0.12, 0.48, 0.56], [0, 2]);
+    }
+
+    // 4. Infield Atlantic Forest Groves & Distant São Paulo Urban Residential / High-Rise Skyline!
+    let ilIdx = 0;
+    for (let gx = b.minX - 190; gx <= b.maxX + 190; gx += 34) {
+      for (let gz = b.minZ - 190; gz <= b.maxZ + 190; gz += 34) {
+        const jx = gx + (rand() - 0.5) * 14;
+        const jz = gz + (rand() - 0.5) * 14;
+        if (!isClearOfTrack([jx, 0, jz], 24.0)) continue;
+        if (Math.abs(jx - lakeX) < 38.0 && Math.abs(jz - lakeZ) < 65.0) continue;
+        const inside = isInsideLoopXZ(jx, jz);
+        if (inside) {
+          if (ilIdx % 3 === 0) {
+            addCircuitTree([jx, 0, jz], ilIdx * 17 + 5, "park_oak");
+          }
+        } else {
+          const distOut = Math.max(
+            Math.max(0, b.minX - jx, jx - b.maxX),
+            Math.max(0, b.minZ - jz, jz - b.maxZ)
+          );
+          // Surrounding São Paulo Cidade Dutra / Av. Interlagos skyline ring!
+          if (distOut > 42 && ilIdx % 3 !== 0) {
+            const by = getTerrainY(jx, jz) - 0.6;
+            const isTower = ilIdx % 4 === 0;
+            const bh2 = isTower ? 22 + (ilIdx % 5) * 7 : 9 + (ilIdx % 4) * 3;
+            const bw2 = isTower ? 14.0 : 12.5;
+            const bCol2 = isTower
+              ? [0.82, 0.84, 0.89]
+              : ilIdx % 2 === 0
+              ? [0.88, 0.74, 0.62]
+              : [0.92, 0.89, 0.82];
+            const bTile2 = isTower ? [1, 5] : [0, 5];
+            const roofC = isTower ? [0.55, 0.58, 0.64] : [0.74, 0.36, 0.24];
+            mb.addBox(jx, by + bh2 * 0.5, jz, bw2, bh2, bw2, bCol2, bTile2, roofC);
+          } else if (ilIdx % 2 === 0) {
+            addCircuitTree([jx, 0, jz], ilIdx * 13 + 3, "park_oak");
+          }
+        }
+        ilIdx++;
+      }
+    }
+  }
+
+  if (trackDef.id === "las_vegas") {
+    // === USA LAS VEGAS STRIP CIRCUIT (Night Street Race — Giant Glowing LED Sphere, Bellagio Fountains, Strip Casinos & Streetlights) ===
+    const neonPink = [1.0, 0.18, 0.68];
+    const neonCyan = [0.18, 0.92, 1.0];
+    const neonGold = [1.0, 0.82, 0.24];
+    const neonViolet = [0.64, 0.24, 1.0];
+
+    // 1. Trackside Night-Race LED Streetlight Masts along the entire 6.2 km Boulevard Circuit
+    for (let fi = 8; fi < n - 8; fi += 22) {
+      const fs = samples[fi];
+      const side = ((fi / 22) | 0) % 2 === 0 ? 1 : -1;
+      const sideBar = side < 0 ? (fs.barrierL ?? barrierOffset) : (fs.barrierR ?? barrierOffset);
+      const poleBase = Vec3.add(fs.pos, Vec3.scale(fs.right, side * (fs.w * 0.5 + sideBar + 2.4)));
+      if (!isClearOfTrack(poleBase, fs.w * 0.5 + sideBar + 1.0) || !isClearOfProps(poleBase)) continue;
+      const py0 = getTerrainY(poleBase[0], poleBase[2]) - 0.6;
+      const mastTop = fs.pos[1] + 12.6;
+      const mastH = Math.max(8.0, mastTop - py0);
+      mb.addBox(poleBase[0], py0 + mastH * 0.5, poleBase[2], 0.52, mastH, 0.52, [0.30, 0.33, 0.42]);
+      const armPos = Vec3.add([poleBase[0], mastTop - 0.3, poleBase[2]], Vec3.scale(fs.right, -side * 1.9));
+      mb.addOrientedBox(armPos, fs.right, [0, 1, 0], fs.tangent, 4.0, 0.34, 0.42, [0.34, 0.38, 0.48]);
+      const headPos = Vec3.add([poleBase[0], mastTop - 0.5, poleBase[2]], Vec3.scale(fs.right, -side * 3.5));
+      const isCyan = ((fi / 22) | 0) % 3 === 0;
+      const glowCol = isCyan ? [0.55, 0.94, 1.0] : [1.0, 0.94, 0.82];
+      unlitMb.addOrientedBox(headPos, fs.right, [0, 1, 0], fs.tangent, 1.3, 0.26, 2.5, glowCol);
+    }
+
+    // 2. ICONIC GIANT GLOWING LED "MSG SPHERE" inside the T5–T9 Semicircular Arena Bowl (X=167.5, Z=-275.5)!
+    const sphX = 167.5, sphZ = -275.5;
+    {
+      const sy0 = getTerrainY(sphX, sphZ) - 0.4;
+      const R = 42.0;
+      // Dark circular arena plaza podium & glowing cyan perimeter ring
+      mb.addPrism(sphX, sy0, sy0 + 2.4, -52, sphZ - 52, 52, sphZ + 52, -46, sphZ - 46, 46, sphZ + 46, [0.14, 0.15, 0.22], [0.20, 0.22, 0.30], [2, 2]);
+      unlitMb.addPrism(sphX, sy0 + 2.4, sy0 + 3.1, -45.5, sphZ - 45.5, 45.5, sphZ + 45.5, -44.0, sphZ - 44.0, 44.0, sphZ + 44.0, neonCyan, neonCyan);
+
+      // Build smooth 14-sided × 9-band geodesic glowing LED Exosphere (vivid sunset-plasma gradient: magenta -> violet -> cyan -> gold!)
+      const segs = 14;
+      const bands = 9;
+      const bandColors = [
+        [0.42, 0.12, 0.76],
+        [0.68, 0.16, 0.88],
+        [0.96, 0.20, 0.68],
+        [1.00, 0.42, 0.32],
+        [1.00, 0.78, 0.20],
+        [0.32, 0.90, 0.98],
+        [0.20, 0.68, 1.00],
+        [0.48, 0.32, 0.98],
+        [0.86, 0.28, 0.94],
+        [1.00, 0.92, 0.55],
+      ];
+      const centerY = sy0 + 12.0;
+      for (let bi = 0; bi < bands; bi++) {
+        // Elevation angle from -0.26 rad (below equator skirt) up to +pi/2 (crown)
+        const phi0 = -0.26 + (bi / bands) * (Math.PI * 0.5 + 0.26);
+        const phi1 = -0.26 + ((bi + 1) / bands) * (Math.PI * 0.5 + 0.26);
+        const r0 = Math.cos(phi0) * R;
+        const y0 = centerY + Math.sin(phi0) * R;
+        const r1 = Math.max(0.6, Math.cos(phi1) * R);
+        const y1 = centerY + Math.sin(phi1) * R;
+        const c0 = bandColors[bi];
+        for (let si = 0; si < segs; si++) {
+          const a0 = (si / segs) * Math.PI * 2;
+          const a1 = ((si + 1) / segs) * Math.PI * 2;
+          const p00 = [sphX + Math.cos(a0) * r0, y0, sphZ + Math.sin(a0) * r0];
+          const p10 = [sphX + Math.cos(a1) * r0, y0, sphZ + Math.sin(a1) * r0];
+          const p11 = [sphX + Math.cos(a1) * r1, y1, sphZ + Math.sin(a1) * r1];
+          const p01 = [sphX + Math.cos(a0) * r1, y1, sphZ + Math.sin(a0) * r1];
+          // Subtle longitudinal LED panel pulse variation
+          const pulse = 0.90 + ((si + bi) % 3) * 0.06;
+          const col = [Math.min(1, c0[0] * pulse), Math.min(1, c0[1] * pulse), Math.min(1, c0[2] * pulse)];
+          const nx = Math.cos((a0 + a1) * 0.5) * Math.cos((phi0 + phi1) * 0.5);
+          const ny = Math.sin((phi0 + phi1) * 0.5);
+          const nz = Math.sin((a0 + a1) * 0.5) * Math.cos((phi0 + phi1) * 0.5);
+          unlitMb.addQuad(p00, p10, p11, p01, col, [2, 2], [0, 0, 1, 1], [nx, ny, nz]);
+        }
+      }
+    }
+
+    // 3. BELLAGIO FOUNTAINS LAGOON & SOARING ILLUMINATED WATER JETS along The Strip (West Side, X ≈ -424, Z ≈ 80)!
+    const belX = -426.0, belZ = 82.0;
+    if (isClearOfTrack([belX, 0, belZ], 34.0)) {
+      const by0 = getTerrainY(belX, belZ);
+      // Stone balustrade & dark midnight reflecting lagoon
+      mb.addBox(belX, by0 + 0.35, belZ, 46.0, 0.9, 148.0, [0.46, 0.48, 0.56], [3, 1]);
+      mb.addBox(belX, by0 + 0.65, belZ, 41.0, 0.45, 142.0, [0.08, 0.24, 0.46], [0, 2]);
+      // 17 choreographed glowing vertical & arched fountain water plumes!
+      for (let fj = -60; fj <= 60; fj += 7.5) {
+        const jz = belZ + fj;
+        const centerBoost = 1.0 - Math.abs(fj) / 72.0;
+        const jetH = 12.0 + centerBoost * 20.0 + ((Math.abs(fj * 3) | 0) % 5) * 1.8;
+        const jetCol = Math.abs(fj) < 16 ? [1.0, 0.96, 0.84] : (fj % 15 === 0 ? neonCyan : [0.86, 0.95, 1.0]);
+        // Glowing base spray pool ring + towering tapered water column
+        unlitMb.addBox(belX + 8.0, by0 + 1.2, jz, 2.8, 0.9, 2.8, jetCol);
+        unlitMb.addPrism(
+          belX + 8.0,
+          by0 + 1.0,
+          by0 + 1.0 + jetH,
+          -0.95,
+          jz - 0.95,
+          0.95,
+          jz + 0.95,
+          -0.28,
+          jz - 0.28,
+          0.28,
+          jz + 0.28,
+          jetCol,
+          [1.0, 1.0, 1.0]
+        );
+      }
+      // Grand Curved Bellagio Resort Main Tower rising behind the Fountains!
+      mb.addBox(belX - 42.0, by0 + 28.0, belZ, 24.0, 56.0, 118.0, [0.92, 0.84, 0.70], [0, 5], [0.72, 0.36, 0.24]);
+      mb.addBox(belX - 38.0, by0 + 24.0, belZ - 72.0, 20.0, 48.0, 42.0, [0.90, 0.82, 0.68], [0, 5]);
+      mb.addBox(belX - 38.0, by0 + 24.0, belZ + 72.0, 20.0, 48.0, 42.0, [0.90, 0.82, 0.68], [0, 5]);
+      unlitMb.addBox(belX - 29.5, by0 + 54.5, belZ, 1.2, 2.4, 96.0, neonGold);
+    }
+
+    // 4. PARIS LAS VEGAS GLOWING EIFFEL TOWER SILHOUETTE (East Side of Strip across from Bellagio, X ≈ -312, Z ≈ 115)!
+    const eifX = -310.0, eifZ = 116.0;
+    if (isClearOfTrack([eifX, 0, eifZ], 26.0)) {
+      const ey0 = getTerrainY(eifX, eifZ) - 0.5;
+      const bronze = [0.74, 0.58, 0.38];
+      // Lower 4 flared legs / base tier
+      mb.addPrism(eifX, ey0, ey0 + 18.0, -13.0, eifZ - 13.0, 13.0, eifZ + 13.0, -6.8, eifZ - 6.8, 6.8, eifZ + 6.8, bronze, [0.84, 0.68, 0.46], [2, 2]);
+      unlitMb.addBox(eifX, ey0 + 18.4, eifZ, 15.0, 1.1, 15.0, neonGold);
+      // Mid observation spire
+      mb.addPrism(eifX, ey0 + 18.8, ey0 + 38.0, -6.2, eifZ - 6.2, 6.2, eifZ + 6.2, -2.6, eifZ - 2.6, 2.6, eifZ + 2.6, bronze, [0.88, 0.72, 0.48], [2, 2]);
+      unlitMb.addBox(eifX, ey0 + 38.3, eifZ, 6.4, 0.9, 6.4, neonGold);
+      // Upper spire + glowing beacon
+      mb.addPrism(eifX, ey0 + 38.6, ey0 + 58.0, -2.4, eifZ - 2.4, 2.4, eifZ + 2.4, -0.5, eifZ - 0.5, 0.5, eifZ + 0.5, [0.88, 0.72, 0.48], neonGold);
+      unlitMb.addBox(eifX, ey0 + 59.5, eifZ, 1.6, 3.2, 1.6, [1.0, 0.96, 0.80]);
+    }
+
+    // 5. MODERN F1 GRAND PRIX PLAZA PIT BUILDING & NEON ROOFTOP CANOPY (East Harmon Ave Start/Finish Straight)
+    const lvPitS = samples[Math.floor(n * 0.988)];
+    const lvPitPos = Vec3.add(lvPitS.pos, Vec3.scale(lvPitS.right, -(lvPitS.w * 0.5 + barrierOffset + 15.5)));
+    if (isClearOfTrack(lvPitPos, lvPitS.w * 0.5 + barrierOffset + 5.5)) {
+      const py = getTerrainY(lvPitPos[0], lvPitPos[2]) - 0.6;
+      mb.addOrientedBox([lvPitPos[0], py + 6.5, lvPitPos[2]], lvPitS.right, [0, 1, 0], lvPitS.tangent, 21.0, 13.0, 118.0, [0.18, 0.20, 0.28], [1, 5]);
+      // Crimson & Neon-Magenta Las Vegas F1 Pit Club Roof Canopy
+      mb.addOrientedBox([lvPitPos[0], py + 13.6, lvPitPos[2]], lvPitS.right, [0, 1, 0], lvPitS.tangent, 23.5, 1.4, 122.0, [0.86, 0.10, 0.22]);
+      unlitMb.addOrientedBox([lvPitPos[0], py + 14.5, lvPitPos[2]], lvPitS.right, [0, 1, 0], lvPitS.tangent, 24.0, 0.55, 122.0, neonPink);
+      unlitMb.addOrientedBox([lvPitPos[0], py + 9.2, lvPitPos[2]], lvPitS.right, [0, 1, 0], lvPitS.tangent, 21.6, 0.48, 118.0, neonCyan);
+    }
+
+    // 6. ICONIC LAS VEGAS STRIP MEGA-RESORTS & GLOWING NEON CASINO SKYLINE!
+    [
+      { x: -432, z: -320, w: 28, d: 78, h: 64, col: [0.96, 0.86, 0.62], tile: [2, 6], neon: neonGold },   // Wynn / Encore Gold Curved Towers
+      { x: -434, z: -205, w: 26, d: 72, h: 54, col: [0.92, 0.86, 0.76], tile: [0, 5], neon: neonPink },   // Venetian / Palazzo
+      { x: -432, z: -85,  w: 30, d: 80, h: 58, col: [0.94, 0.92, 0.88], tile: [0, 5], neon: neonCyan },   // Caesars Palace Towers
+      { x: -430, z: 255,  w: 26, d: 68, h: 62, col: [0.76, 0.88, 0.98], tile: [1, 5], neon: neonViolet }, // Cosmopolitan / Aria Glass Towers
+      { x: -430, z: 385,  w: 28, d: 74, h: 56, col: [0.22, 0.82, 0.58], tile: [2, 6], neon: neonGold },   // MGM Emerald Resort Silhouette
+      { x: -306, z: -250, w: 24, d: 64, h: 48, col: [0.88, 0.82, 0.94], tile: [1, 5], neon: neonPink },   // Flamingo / LINQ Neon Promenade
+      { x: -306, z: -90,  w: 24, d: 62, h: 44, col: [0.92, 0.86, 0.76], tile: [0, 5], neon: neonGold },   // Horseshoe / Cromwell
+      { x: -306, z: 285,  w: 26, d: 66, h: 52, col: [0.82, 0.88, 0.96], tile: [1, 5], neon: neonCyan },   // Planet Hollywood
+    ].forEach((bldg) => {
+      if (!isClearOfTrack([bldg.x, 0, bldg.z], 32.0)) return;
+      const by = getTerrainY(bldg.x, bldg.z) - 0.6;
+      mb.addBox(bldg.x, by + bldg.h * 0.5, bldg.z, bldg.w, bldg.h, bldg.d, bldg.col, bldg.tile);
+      // Glowing rooftop neon crown + vertical neon marquee pylon facing The Strip!
+      unlitMb.addBox(bldg.x, by + bldg.h + 0.8, bldg.z, bldg.w + 1.2, 1.4, bldg.d + 1.2, bldg.neon);
+      const stripFaceX = bldg.x < -365 ? bldg.x + bldg.w * 0.5 + 0.8 : bldg.x - bldg.w * 0.5 - 0.8;
+      unlitMb.addBox(stripFaceX, by + bldg.h * 0.52, bldg.z, 0.9, bldg.h * 0.78, 3.2, bldg.neon);
+      unlitMb.addBox(stripFaceX, by + 9.0, bldg.z, 1.4, 5.5, Math.min(28.0, bldg.d * 0.55), bldg.neon);
+    });
+  }
+
 
   // Build 3D Gantry Signal Light Pod meshes (Off / Red / Green) synced with start countdown
   const makePodMesh = (col) => {

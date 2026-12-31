@@ -97,7 +97,7 @@
       </nav>
       <div class="pt-drawer-foot">
         PIXEL TURISMO // GT-98 ENGINE<br />
-        <span>40 CARS · 8 F1 CIRCUITS · 120HZ PHYSICS</span>
+        <span>40 CARS · 10 F1 CIRCUITS · 120HZ PHYSICS</span>
       </div>
     </aside>
 
@@ -318,7 +318,8 @@
         <button id="btn-tracks-back" class="gt-btn small">◀ 更換車輛</button>
         <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />WORLD CIRCUITS // 世界真實 F1 賽道地圖</div>
         <div id="wc-region-tabs" class="wc-region-tabs" role="tablist" aria-label="賽道地區篩選">
-          <button type="button" class="wc-region-tab active" data-region="all">🌍 ALL <span class="wc-count">(8)</span></button>
+          <button type="button" class="wc-region-tab active" data-region="all">🌍 ALL <span class="wc-count">(10)</span></button>
+          <button type="button" class="wc-region-tab" data-region="americas">🌎 AMERICAS <span class="wc-count">(2)</span></button>
           <button type="button" class="wc-region-tab" data-region="europe">🇪🇺 EUROPE <span class="wc-count">(5)</span></button>
           <button type="button" class="wc-region-tab" data-region="asia_me">🌏 ASIA &amp; ME <span class="wc-count">(3)</span></button>
         </div>
@@ -382,6 +383,18 @@
               <line class="wc-pin-leader" x1="0" y1="0" x2="18" y2="-22" />
               <circle class="wc-pin-ring" r="9" /><circle class="wc-pin-dot" r="4" />
               <text x="22" y="-23" text-anchor="start">SUZUKA</text>
+            </g>
+            <g class="wc-pin" data-map-track="las_vegas" data-region="americas" transform="translate(180.1,190.3)" role="button" tabindex="0">
+              <circle class="wc-pin-hit" r="18" />
+              <line class="wc-pin-leader" x1="0" y1="0" x2="24" y2="18" />
+              <circle class="wc-pin-ring" r="9" /><circle class="wc-pin-dot" r="4" />
+              <text x="28" y="22" text-anchor="start">LAS VEGAS</text>
+            </g>
+            <g class="wc-pin" data-map-track="interlagos" data-region="americas" transform="translate(370.3,354.1)" role="button" tabindex="0">
+              <circle class="wc-pin-hit" r="18" />
+              <line class="wc-pin-leader" x1="0" y1="0" x2="26" y2="16" />
+              <circle class="wc-pin-ring" r="9" /><circle class="wc-pin-dot" r="4" />
+              <text x="30" y="20" text-anchor="start">INTERLAGOS</text>
             </g>
           </g>
         </svg>
@@ -685,6 +698,8 @@
                   <option value="random">隨機輪播 (Random)</option>
                   <option value="race_eurorock">鎖定：Euro-Rock (高速賽道)</option>
                   <option value="race_jfusion">鎖定：J-Fusion / Synthwave (街道/技術)</option>
+                  <option value="race_brazil">鎖定：Samba-Fusion (巴西熱帶節奏)</option>
+                  <option value="race_vegas">鎖定：Outrun Neon (拉斯維加斯霓虹電子)</option>
                   <option value="race_senna">鎖定：VS Senna Turbo (傳奇對決)</option>
                   <option value="menu_original">鎖定：主頁原曲 (Classic GT)</option>
                 </select>
@@ -1181,7 +1196,7 @@
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-  <script type="module" src="src/main.js?v=77"></script>
+  <script type="module" src="src/main.js?v=78"></script>
   <script>
     if (
       "serviceWorker" in navigator &&

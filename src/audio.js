@@ -1409,6 +1409,100 @@ export class RetroAudio {
       return;
     }
 
+    // === TRACK 4B: INTERLAGOS BRAZIL — Upbeat Samba-Fusion / Partido-Alto Jazz-Funk (136 BPM) ===
+    if (trackId === "race_brazil") {
+      // 16th-note step = 110ms (~136 BPM)
+      const bars = [
+        { bass: 110.0, fifth: 164.81, chord: [440.0, 554.37, 659.25, 830.61] },   // A6/9
+        { bass: 92.50, fifth: 138.59, chord: [369.99, 440.0, 554.37, 659.25] },   // F#m7
+        { bass: 123.47, fifth: 185.0, chord: [493.88, 587.33, 739.99, 880.0] },   // Bm7
+        { bass: 82.41, fifth: 123.47, chord: [329.63, 415.30, 493.88, 587.33] },  // E9
+      ];
+      const sambaLead = [
+        659.25, 0, 739.99, 880.0, 0, 830.61, 739.99, 0,
+        659.25, 0, 554.37, 0, 659.25, 739.99, 0, 0,
+        587.33, 0, 659.25, 739.99, 0, 880.0, 0, 739.99,
+        830.61, 0, 880.0, 987.77, 0, 880.0, 0, 0,
+      ];
+      const tickBrazil = () => {
+        if (mySession !== this._bgmSessionId || !this.ctx || this.muted || !this.bgmEnabled) return;
+        if (this.ctx.state !== "running") return;
+        const step = this.bgmStep++;
+        const s16 = step % 16;
+        const b = bars[Math.floor(step / 16) % bars.length];
+        const t = this.ctx.currentTime;
+        // Syncopated Brazilian surdo + partido-alto bass groove
+        if (s16 === 0 || s16 === 3 || s16 === 7 || s16 === 8 || s16 === 11 || s16 === 15) {
+          const bf = s16 === 7 || s16 === 15 ? b.fifth : b.bass;
+          this._bgmTone(chan, bf, "triangle", t, 0.15, 0.086, 0.007, 880);
+        }
+        // Partido-alto brassy Rhodes chord comping (3-3-2 feel)
+        if (s16 === 0 || s16 === 6 || s16 === 11) {
+          this._bgmRhodesChord(chan, b.chord, t, 0.28, 0.022);
+        }
+        // Bright tropical flute/brass fusion melody
+        const note = sambaLead[step % sambaLead.length];
+        if (note > 0) {
+          this._bgmTone(chan, note, "triangle", t, 0.19, 0.036, 0.008, 3400);
+          this._bgmTone(chan, note * 1.5, "sine", t, 0.09, 0.012, 0.005);
+        }
+        // Surdo kick + tamborim / shaker 16th-note groove
+        if (s16 === 0 || s16 === 7 || s16 === 8 || s16 === 15) this._bgmKick(chan, t, 0.13, s16 % 8 === 0 ? 118 : 142);
+        if (s16 === 3 || s16 === 6 || s16 === 10 || s16 === 13) this._bgmNoiseHit(chan, t, 0.065, 2900, 1.8, 0.038);
+        this._bgmNoiseHit(chan, t, 0.026, 8800, 2.8, s16 % 2 === 0 ? 0.017 : 0.011);
+      };
+      tickBrazil();
+      this.bgmTimer = setInterval(tickBrazil, 110);
+      return;
+    }
+
+    // === TRACK 4C: LAS VEGAS STRIP — Retro Outrun Neon Synthwave (134 BPM) ===
+    if (trackId === "race_vegas") {
+      // 16th-note step = 112ms (~134 BPM)
+      const seq = [
+        { root: 87.31, pad: [349.23, 415.30, 523.25, 622.25] },   // Fm7
+        { root: 69.30, pad: [277.18, 349.23, 415.30, 523.25] },   // Dbmaj7
+        { root: 103.83, pad: [415.30, 523.25, 622.25, 783.99] },  // Abmaj7
+        { root: 77.78, pad: [311.13, 392.0, 466.16, 622.25] },    // Eb6
+      ];
+      const neonLead = [
+        523.25, 0, 622.25, 0, 698.46, 0, 622.25, 523.25,
+        466.16, 0, 523.25, 0, 415.30, 0, 0, 0,
+        523.25, 0, 622.25, 0, 783.99, 0, 698.46, 622.25,
+        587.33, 0, 622.25, 0, 698.46, 0, 0, 0,
+      ];
+      const tickVegas = () => {
+        if (mySession !== this._bgmSessionId || !this.ctx || this.muted || !this.bgmEnabled) return;
+        if (this.ctx.state !== "running") return;
+        const step = this.bgmStep++;
+        const s16 = step % 16;
+        const cur = seq[Math.floor(step / 16) % seq.length];
+        const t = this.ctx.currentTime;
+        // Rolling 16th-note Outrun octave synthwave bassline
+        const oct = s16 % 2 === 1 ? 2.0 : 1.0;
+        this._bgmTone(chan, cur.root * oct, "sawtooth", t, 0.11, s16 % 4 === 0 ? 0.074 : 0.052, 0.006, 740);
+        // Lush shimmering neon polysynth pad chords
+        if (s16 === 0) {
+          cur.pad.forEach((pf) => {
+            this._bgmTone(chan, pf, "sawtooth", t, 1.65, 0.017, 0.14, 1550);
+          });
+        }
+        // Electric neon dual-oscillator lead
+        const nl = neonLead[step % neonLead.length];
+        if (nl > 0) {
+          this._bgmTone(chan, nl, "sawtooth", t, 0.23, 0.030, 0.010, 2600);
+          this._bgmTone(chan, nl * 1.005, "square", t, 0.23, 0.020, 0.010, 2200);
+        }
+        // Punchy 80s four-on-the-floor kick + gated snare
+        if (s16 % 4 === 0) this._bgmKick(chan, t, 0.14, 132);
+        if (s16 === 4 || s16 === 12) this._bgmNoiseHit(chan, t, 0.135, 1750, 1.05, 0.060);
+        if (s16 % 2 === 0) this._bgmNoiseHit(chan, t, 0.032, 8400, 2.5, 0.015);
+      };
+      tickVegas();
+      this.bgmTimer = setInterval(tickVegas, 112);
+      return;
+    }
+
     // === TRACK 5: LEGEND DUEL: VS SENNA — Dark Turbo Synth-Orchestral (146 BPM) ===
     if (trackId === "race_senna") {
       // 16th-note step = 103ms (~146 BPM)
