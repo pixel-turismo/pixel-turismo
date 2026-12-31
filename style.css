@@ -3043,16 +3043,29 @@ body {
   color: #ff6b78;
   border-color: rgba(255, 107, 120, 0.55);
 }
-@media (pointer: coarse), (max-width: 900px) {
+@media (pointer: coarse), (max-width: 900px), (max-height: 500px) {
   .fps-counter {
-    left: auto;
+    left: calc(156px + env(safe-area-inset-left, 0px));
+    top: calc(12px + env(safe-area-inset-top, 0px));
     bottom: auto;
-    top: calc(46px + env(safe-area-inset-top, 0px));
-    right: calc(160px + env(safe-area-inset-right, 0px));
-    font-size: 10px;
+    right: auto;
+    font-size: 9.5px;
+    padding: 1px 6px;
+    z-index: 60;
+  }
+  #app.has-global-bar .fps-counter {
+    top: calc(7px + env(safe-area-inset-top, 0px));
+    left: calc(114px + env(safe-area-inset-left, 0px));
+    bottom: auto;
+    right: auto;
   }
 }
 @media (max-width: 600px) {
+  #app.has-global-bar .fps-counter {
+    top: calc(46px + env(safe-area-inset-top, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+  }
+}
   .car-story-modal {
     width: 96vw;
     max-height: 92dvh;
@@ -4612,4 +4625,361 @@ body {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* ===== ACCENT THEME CSS VARIABLES & HUD OPACITY ===== */
+:root {
+  --accent-color: #ff4752;
+  --accent-border: #e62424;
+  --accent-glow: rgba(255, 71, 82, 0.36);
+  --hud-opacity: 1;
+}
+#app.accent-cyan {
+  --accent-color: #2ce6ff;
+  --accent-border: #1ae0f0;
+  --accent-glow: rgba(26, 224, 240, 0.36);
+}
+#app.accent-gold {
+  --accent-color: #ffd15c;
+  --accent-border: #f5b82e;
+  --accent-glow: rgba(245, 184, 46, 0.36);
+}
+#app.accent-green {
+  --accent-color: #46e88a;
+  --accent-border: #22d46e;
+  --accent-glow: rgba(34, 212, 110, 0.36);
+}
+.gt-global-bar {
+  border-bottom-color: var(--accent-border);
+}
+.pt-drawer {
+  border-right-color: var(--accent-border);
+}
+.pt-drawer-nav {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+}
+.gt-btn.primary {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+.wc-selected-card {
+  border-left-color: var(--accent-color);
+}
+#hud .hud-top-left,
+#hud .hud-top-right,
+#hud #tachoCanvas,
+#hud .hud-tip {
+  opacity: var(--hud-opacity, 1);
+}
+
+/* ===== QUICK UI / HUD CUSTOMIZATION MODAL ===== */
+.ui-cust-card {
+  width: min(460px, 92vw);
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ui-cust-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid #2c3f66;
+  padding-bottom: 8px;
+}
+.ui-cust-head h2 {
+  font-size: 14px;
+  letter-spacing: 0.8px;
+  color: #f0f6ff;
+  margin: 0;
+}
+.ui-accent-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.ui-accent-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: rgba(14, 22, 42, 0.92);
+  border: 1px solid #3c5482;
+  color: #dbe8ff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ui-accent-btn:hover {
+  border-color: #8cc0ff;
+}
+.ui-accent-btn.active {
+  border-color: #ffffff;
+  background: rgba(30, 48, 86, 0.96);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+.ua-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  flex-shrink: 0;
+}
+.ua-red { background: #ff4752; }
+.ua-cyan { background: #1ae0f0; }
+.ua-gold { background: #f5b82e; }
+.ua-green { background: #22d46e; }
+.ui-cust-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* ===== MOBILE / TOUCH: AUTO-HIDE KEYBOARD CONTROL HINTS ===== */
+@media (pointer: coarse) {
+  .controls-mini,
+  #hud-controls-tip {
+    display: none !important;
+  }
+}
+body.is-touch-device .controls-mini,
+.hud.touch-active #hud-controls-tip {
+  display: none !important;
+}
+
+/* ===== MOBILE LANDSCAPE (SHORT HEIGHT <= 500px): ZERO OVERLAP MAIN MENU & FULL ONE-SCREEN WORLD CIRCUITS ===== */
+@media (max-height: 500px) {
+  .gt-global-bar {
+    height: 34px;
+    padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
+  }
+  #app.has-global-bar .overlay-screen {
+    top: calc(34px + env(safe-area-inset-top, 0px));
+  }
+  .pt-drawer {
+    top: calc(34px + env(safe-area-inset-top, 0px));
+  }
+  .gtb-menu-btn {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+  .gtb-crest {
+    width: 18px;
+    height: 18px;
+  }
+  .gtb-credits-text b {
+    font-size: 12px;
+  }
+  .gtb-car-strip {
+    padding: 2px 8px;
+  }
+  .gtb-car-name {
+    font-size: 11px;
+  }
+  .gtb-pp-pill {
+    padding: 2px 7px;
+    font-size: 10px;
+  }
+
+  /* Main Menu: compact left/right cards so ROAD OF LEGEND NEVER touches SHOWCASE footer */
+  #screen-title {
+    padding: 4px max(12px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    gap: 2px;
+  }
+  #screen-title .title-header {
+    margin-top: 0;
+    flex-shrink: 0;
+  }
+  #screen-title .site-logo-crest {
+    width: 26px;
+    height: 26px;
+  }
+  #screen-title .gt-logo {
+    font-size: 17px;
+    line-height: 1.05;
+  }
+  #screen-title .gt-sub {
+    font-size: 8px;
+    letter-spacing: 2px;
+  }
+  .title-stage-grid {
+    grid-template-columns: minmax(195px, 232px) minmax(0, 1fr) minmax(185px, 220px);
+    gap: 8px;
+    margin: 0;
+    align-items: center;
+    overflow: hidden;
+  }
+  .title-side-col {
+    gap: 4px;
+  }
+  .venue-section-label {
+    font-size: 8.5px;
+    letter-spacing: 1px;
+  }
+  .side-tile,
+  .venue-card {
+    padding: 5px 8px;
+    gap: 3px;
+  }
+  .venue-fac-card {
+    padding: 5px 8px;
+    gap: 7px;
+  }
+  .vc-icon-badge.sm {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
+  .vc-en {
+    font-size: 10.5px;
+    letter-spacing: 0.5px;
+  }
+  .vc-zh {
+    font-size: 9px;
+  }
+  .vc-desc {
+    display: none;
+  }
+  .vc-dual-actions {
+    gap: 4px;
+  }
+  .vc-sub-btn {
+    padding: 4px 6px;
+    font-size: 9.5px;
+  }
+  .title-footer {
+    flex-shrink: 0;
+    margin-top: 2px;
+    gap: 6px;
+    align-items: center;
+  }
+  .turntable-caption {
+    padding: 3px 9px;
+    font-size: 9.5px;
+  }
+  .controls-mini {
+    padding: 3px 8px;
+    font-size: 9px;
+    gap: 4px 8px;
+  }
+
+  /* World Circuits: entire map + selected strip + START RACE button fit cleanly on one landscape screen! */
+  #screen-tracks {
+    padding: 4px max(10px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+    gap: 4px;
+    overflow-y: auto;
+  }
+  #screen-tracks > .topbar {
+    padding: 0 0 4px 0;
+    gap: 6px;
+    min-height: 0;
+  }
+  #screen-tracks .screen-title {
+    font-size: 12px;
+    letter-spacing: 0.6px;
+  }
+  #screen-tracks .topbar-logo {
+    width: 18px;
+    height: 18px;
+  }
+  #screen-tracks .gt-btn.small {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+  .wc-region-tabs {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  .wc-region-tab {
+    padding: 3px 8px;
+    font-size: 9.5px;
+    white-space: nowrap;
+  }
+  .wc-map-stage {
+    flex: 1 1 auto;
+    min-height: 108px;
+  }
+  .wc-map-hint {
+    top: 4px;
+    left: 6px;
+    font-size: 8.5px;
+    padding: 2px 6px;
+  }
+  .tracks-bottom-dock {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .wc-selected-card {
+    padding: 4px 8px;
+    gap: 8px;
+    grid-template-columns: 24px 66px minmax(140px, 1fr) auto 24px;
+  }
+  .wc-nav-arrow {
+    height: 36px;
+    font-size: 11px;
+  }
+  .wc-sel-svg {
+    height: 36px;
+    padding: 2px;
+  }
+  .wc-sel-main h3 {
+    font-size: 12px;
+  }
+  .wc-sel-en {
+    font-size: 8.5px;
+  }
+  .wc-sel-meta {
+    font-size: 9.5px;
+  }
+  .wc-sel-desc {
+    display: none;
+  }
+  .wc-sel-best {
+    font-size: 9.5px;
+  }
+  .wc-unlock-cta {
+    padding: 3px 7px;
+    font-size: 9.5px;
+  }
+  #screen-tracks .race-options-bar {
+    padding: 5px 8px;
+    gap: 4px 8px;
+    justify-content: space-between;
+  }
+  #screen-tracks .opt-group {
+    gap: 4px;
+  }
+  #screen-tracks .opt-group label {
+    font-size: 9px;
+  }
+  #screen-tracks .race-slider {
+    width: 64px;
+  }
+  #screen-tracks .race-slider-val {
+    font-size: 9.5px;
+    min-width: 38px;
+  }
+  #screen-tracks .diff-btn,
+  #screen-tracks .ai-spec-btn {
+    padding: 3px 6px;
+    font-size: 9px;
+  }
+  #screen-tracks .prize-preview-pill,
+  #screen-tracks .tt-pill {
+    font-size: 9.5px;
+    padding: 3px 7px;
+  }
+  #btn-launch-race {
+    padding: 6px 12px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
 }

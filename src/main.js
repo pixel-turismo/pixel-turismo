@@ -222,6 +222,8 @@ function defaultSave() {
       targetFps: 120,
       showFps: false,
       haloMode: "transparent",
+      hudOpacity: 100,
+      accentTheme: "red",
       lastLaps: 3,
       lastAiCount: 5,
       muted: false,
@@ -336,6 +338,13 @@ export function normalizeSave(raw) {
         : base.settings.raceBgmMode,
       playerName: sanitizePlayerName(raw.settings?.playerName),
       playerFlag: typeof raw.settings?.playerFlag === "string" ? raw.settings.playerFlag : base.settings.playerFlag,
+      hudOpacity:
+        typeof raw.settings?.hudOpacity === "number" && isFinite(raw.settings.hudOpacity)
+          ? Math.max(55, Math.min(100, Math.round(raw.settings.hudOpacity)))
+          : 100,
+      accentTheme: ["red", "cyan", "gold", "green"].includes(raw.settings?.accentTheme)
+        ? raw.settings.accentTheme
+        : "red",
       touchLayout: cloneTouchLayout(raw.settings?.touchLayout),
     },
   };
@@ -779,6 +788,13 @@ class PixelTurismoApp {
     this.targetFps = sanitizeTargetFps(s.targetFps);
     this.showFps = !!s.showFps;
     this.haloMode = ["transparent", "hidden", "solid"].includes(s.haloMode) ? s.haloMode : "transparent";
+    this.hudOpacity =
+      typeof s.hudOpacity === "number" && isFinite(s.hudOpacity)
+        ? Math.max(55, Math.min(100, Math.round(s.hudOpacity)))
+        : 100;
+    this.accentTheme = ["red", "cyan", "gold", "green"].includes(s.accentTheme) ? s.accentTheme : "red";
+    this._applyUiCustomization();
+    document.body.classList.toggle("is-touch-device", !!this.touchDetected);
     this._fpsFrames = 0;
     this._fpsElapsed = 0;
     this._physicsAccum = 0;
@@ -899,6 +915,131 @@ class PixelTurismoApp {
     }
 
     this._updateGlobalClock();
+  }
+
+  _applyUiCustomization() {
+    const appEl = document.getElementById("app");
+    const theme = ["red", "cyan", "gold", "green"].includes(this.accentTheme) ? this.accentTheme : "red";
+    const opacity = Math.max(55, Math.min(100, Math.round(Number(this.hudOpacity) || 100)));
+    if (appEl) {
+      appEl.classList.remove("accent-cyan", "accent-gold", "accent-green");
+      if (theme !== "red") appEl.classList.add(`accent-${theme}`);
+    }
+    document.documentElement.style.setProperty("--hud-opacity", String((opacity / 100).toFixed(2)));
+    const fpsEl = document.getElementById("fps-counter");
+    if (fpsEl) fpsEl.classList.toggle("hidden", !this.showFps);
+  }
+
+  _syncUiCustomizeModal() {
+    const fpsCk = document.getElementById("ui-cust-fps");
+    const scanCk = document.getElementById("ui-cust-scanlines");
+    const ditherCk = document.getElementById("ui-cust-dither");
+    const opRange = document.getElementById("ui-cust-hud-opacity");
+    const opVal = document.getElementById("ui-cust-hud-opacity-val");
+    if (fpsCk) fpsCk.checked = !!this.showFps;
+    if (scanCk) scanCk.checked = !!this.renderer.scanlines;
+    if (ditherCk) ditherCk.checked = !!this.renderer.dither;
+    const op = Math.max(55, Math.min(100, Math.round(Number(this.hudOpacity) || 100)));
+    if (opRange) opRange.value = String(op);
+    if (opVal) opVal.textContent = `${op}%`;
+    document.querySelectorAll("#ui-cust-accent-row .ui-accent-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.accentTheme === (this.accentTheme || "red"));
+    });
+  }
+
+  _openUiCustomizeModal() {
+    this._syncUiCustomizeModal();
+    document.getElementById("screen-ui-customize")?.classList.add("active");
+    this.audio?.playBeep?.(640, 0.05, "triangle");
+  }
+
+  _closeUiCustomizeModal() {
+    document.getElementById("screen-ui-customize")?.classList.remove("active");
+  }
+
+  _persistUiCustomization() {
+    this.save.settings = {
+      ...this.save.settings,
+      showFps: !!this.showFps,
+      scanlines: !!this.renderer.scanlines,
+      dither: !!this.renderer.dither,
+      hudOpacity: this.hudOpacity,
+      accentTheme: this.accentTheme,
+    };
+    writeSave(this.save);
+    const sf = document.getElementById("set-show-fps");
+    if (sf) sf.checked = !!this.showFps;
+    const ss = document.getElementById("set-scanlines");
+    if (ss) ss.checked = !!this.renderer.scanlines;
+    const sd = document.getElementById("set-dither");
+    if (sd) sd.checked = !!this.renderer.dither;
+  }
+
+  _bindUiCustomizeModal() {
+    const fpsCk = document.getElementById("ui-cust-fps");
+    if (fpsCk) {
+      fpsCk.onchange = () => {
+        this.showFps = !!fpsCk.checked;
+        this._fpsFrames = 0;
+        this._fpsElapsed = 0;
+        this._applyUiCustomization();
+        this._persistUiCustomization();
+      };
+    }
+    const scanCk = document.getElementById("ui-cust-scanlines");
+    if (scanCk) {
+      scanCk.onchange = () => {
+        this.renderer.scanlines = !!scanCk.checked;
+        this._persistUiCustomization();
+      };
+    }
+    const ditherCk = document.getElementById("ui-cust-dither");
+    if (ditherCk) {
+      ditherCk.onchange = () => {
+        this.renderer.dither = !!ditherCk.checked;
+        this._persistUiCustomization();
+      };
+    }
+    const opRange = document.getElementById("ui-cust-hud-opacity");
+    const opVal = document.getElementById("ui-cust-hud-opacity-val");
+    if (opRange) {
+      opRange.oninput = () => {
+        this.hudOpacity = Math.max(55, Math.min(100, Math.round(Number(opRange.value) || 100)));
+        if (opVal) opVal.textContent = `${this.hudOpacity}%`;
+        this._applyUiCustomization();
+        this._persistUiCustomization();
+      };
+    }
+    const accentRow = document.getElementById("ui-cust-accent-row");
+    if (accentRow) {
+      accentRow.onclick = (e) => {
+        const btn = e.target.closest(".ui-accent-btn[data-accent-theme]");
+        if (!btn) return;
+        this.accentTheme = btn.dataset.accentTheme || "red";
+        this._applyUiCustomization();
+        this._syncUiCustomizeModal();
+        this._persistUiCustomization();
+        this.audio?.playBeep?.(720, 0.045, "triangle");
+      };
+    }
+    const resetBtn = document.getElementById("btn-ui-cust-reset");
+    if (resetBtn) {
+      resetBtn.onclick = () => {
+        this.showFps = false;
+        this.renderer.scanlines = true;
+        this.renderer.dither = true;
+        this.hudOpacity = 100;
+        this.accentTheme = "red";
+        this._applyUiCustomization();
+        this._syncUiCustomizeModal();
+        this._persistUiCustomization();
+        this.audio?.playBeep?.(520, 0.055, "triangle");
+      };
+    }
+    const closeBtn = document.getElementById("btn-ui-cust-close");
+    if (closeBtn) closeBtn.onclick = () => this._closeUiCustomizeModal();
+    const xBtn = document.getElementById("btn-ui-cust-x");
+    if (xBtn) xBtn.onclick = () => this._closeUiCustomizeModal();
   }
 
   _togglePtDrawer(forceOpen = null) {
@@ -1217,6 +1358,25 @@ class PixelTurismoApp {
     if (btnDrawerGarage) btnDrawerGarage.onclick = openGarageFromBar;
     const btnGtBarCar = document.getElementById("btn-gt-bar-car");
     if (btnGtBarCar) btnGtBarCar.onclick = openGarageFromBar;
+
+    const btnDrawerTouchEditor = document.getElementById("btn-drawer-touch-editor");
+    if (btnDrawerTouchEditor) {
+      btnDrawerTouchEditor.onclick = () => {
+        unlockAudio();
+        this._togglePtDrawer(false);
+        this._openTouchEditor("DRAWER");
+      };
+    }
+
+    const btnDrawerUiCustom = document.getElementById("btn-drawer-ui-custom");
+    if (btnDrawerUiCustom) {
+      btnDrawerUiCustom.onclick = () => {
+        unlockAudio();
+        this._togglePtDrawer(false);
+        this._openUiCustomizeModal();
+      };
+    }
+    this._bindUiCustomizeModal();
 
     // World Circuits Interactive Map Pin clicks
     const mapPinsGroup = document.getElementById("wc-map-pins");

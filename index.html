@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=39" />
+  <link rel="stylesheet" href="style.css?v=40" />
 </head>
 <body>
   <div id="app" class="has-global-bar" style="touch-action: manipulation;">
@@ -77,6 +77,15 @@
           <span class="pdi-label"><b>名車車庫</b><small>GARAGE · 40 CARS</small></span>
         </button>
         <div class="pt-drawer-sep"></div>
+        <button id="btn-drawer-touch-editor" class="pt-drawer-item" type="button">
+          <span class="pdi-icon">🎮</span>
+          <span class="pdi-label"><b>自訂觸控按鍵佈局</b><small>EDIT TOUCH CONTROLS</small></span>
+        </button>
+        <button id="btn-drawer-ui-custom" class="pt-drawer-item" type="button">
+          <span class="pdi-icon">🎨</span>
+          <span class="pdi-label"><b>介面與顯示自訂</b><small>CUSTOMIZE UI / HUD</small></span>
+        </button>
+        <div class="pt-drawer-sep"></div>
         <button id="btn-settings" class="pt-drawer-item" type="button">
           <span class="pdi-icon">⚙</span>
           <span class="pdi-label"><b>系統與畫質設定</b><small>SETTINGS / FX / AUDIO</small></span>
@@ -88,7 +97,7 @@
       </nav>
       <div class="pt-drawer-foot">
         PIXEL TURISMO // GT-98 ENGINE<br />
-        <span>40 CARS · 7 F1 CIRCUITS · 120HZ PHYSICS</span>
+        <span>40 CARS · 8 F1 CIRCUITS · 120HZ PHYSICS</span>
       </div>
     </aside>
 
@@ -1114,12 +1123,65 @@
       </div>
     </div>
 
+    <!-- QUICK UI / HUD CUSTOMIZATION OVERLAY (opened from PT Menu Drawer) -->
+    <div id="screen-ui-customize" class="overlay-screen modal-screen">
+      <div class="modal-card ui-cust-card">
+        <div class="ui-cust-head">
+          <h2>🎨 CUSTOMIZE UI / HUD // 介面與顯示自訂</h2>
+          <button id="btn-ui-cust-x" class="pt-drawer-close" type="button" aria-label="關閉">✕</button>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-group-title">📺 顯示與復古濾鏡</div>
+          <div class="setting-row">
+            <label for="ui-cust-fps">顯示 FPS 計數器 Show FPS</label>
+            <input type="checkbox" id="ui-cust-fps" />
+          </div>
+          <div class="setting-row">
+            <label for="ui-cust-scanlines">CRT 掃描線濾鏡 Scanlines</label>
+            <input type="checkbox" id="ui-cust-scanlines" checked />
+          </div>
+          <div class="setting-row">
+            <label for="ui-cust-dither">PS1 4×4 Bayer 色階抖動 Dithering</label>
+            <input type="checkbox" id="ui-cust-dither" checked />
+          </div>
+          <div class="setting-row">
+            <label for="ui-cust-hud-opacity">賽中 HUD 透明度：<b id="ui-cust-hud-opacity-val">100%</b></label>
+            <input type="range" id="ui-cust-hud-opacity" min="55" max="100" step="5" value="100" />
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-group-title">🎯 主題強調色 ACCENT THEME</div>
+          <div id="ui-cust-accent-row" class="ui-accent-row">
+            <button type="button" class="ui-accent-btn active" data-accent-theme="red">
+              <span class="ua-swatch ua-red"></span>經典 GT 紅
+            </button>
+            <button type="button" class="ui-accent-btn" data-accent-theme="cyan">
+              <span class="ua-swatch ua-cyan"></span>賽博青藍
+            </button>
+            <button type="button" class="ui-accent-btn" data-accent-theme="gold">
+              <span class="ua-swatch ua-gold"></span>冠軍耀金
+            </button>
+            <button type="button" class="ui-accent-btn" data-accent-theme="green">
+              <span class="ua-swatch ua-green"></span>競速翠綠
+            </button>
+          </div>
+        </div>
+
+        <div class="ui-cust-actions">
+          <button type="button" id="btn-ui-cust-reset" class="gt-btn small">↺ 還原預設</button>
+          <button type="button" id="btn-ui-cust-close" class="gt-btn primary small">✓ 完成並儲存</button>
+        </div>
+      </div>
+    </div>
+
     <!-- GAMEPAD STATUS TOAST (shown briefly only when a controller connects) -->
     <div id="gamepad-toast" class="gamepad-toast hidden" role="status" aria-live="polite">🎮 Controller Connected</div>
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-  <script type="module" src="src/main.js?v=73"></script>
+  <script type="module" src="src/main.js?v=74"></script>
   <script>
     if (
       "serviceWorker" in navigator &&
