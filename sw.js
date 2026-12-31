@@ -5,7 +5,7 @@
  * - Offline: serves cached assets seamlessly so the full game loads & races without internet.
  */
 
-const CACHE_NAME = "pixel-turismo-v29";
+const CACHE_NAME = "pixel-turismo-v30";
 
 const PRECACHE_ASSETS = [
   "./",

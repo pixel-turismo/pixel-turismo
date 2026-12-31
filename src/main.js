@@ -1,6 +1,6 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=3";
-import { MeshBuilder, RetroRenderer } from "./renderer.js?v=35";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=37";
+import { MeshBuilder, RetroRenderer } from "./renderer.js?v=36";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=38";
 import {
   WORLD_MAP_GRATICULE,
   WORLD_MAP_LAND,
@@ -6897,6 +6897,14 @@ class PixelTurismoApp {
           !!car.isPlayer
         );
       }
+    }
+
+    // Translucent FIA Catch Fencing pass (drawn double-sided after opaque scene & cars for clean wire transparency!)
+    if (this.trackInstance.fenceMesh && this.trackInstance.fenceMesh.vertexCount > 0) {
+      this.renderer.drawMesh(this.trackInstance.fenceMesh, Mat4.identity(), false, {
+        alpha: 0.94,
+        doubleSided: true,
+      });
     }
 
     this.renderer.drawParticles(this.particles);

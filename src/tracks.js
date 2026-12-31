@@ -2063,8 +2063,8 @@ export const TRACK_DEFS = [
     corners: 15,
     difficulty: "★★★★☆",
     description: "南美熱情桑巴殿堂！經典逆時針高低落差賽道：由終點直路俯衝落 Senna S 連續彎與 Curva do Sol，經 Reta Oposta 殺入高技術內場彎群，最後沿 Subida dos Boxes 全油門長上坡衝線。",
-    kerbTile: [0, 4],
-    barrierTile: [1, 1],
+    kerbTile: [4, 0],
+    barrierTile: [4, 2],
     barrierOffset: 4.6,
     theme: {
       skyTop: [0.11, 0.44, 0.88],
@@ -2536,6 +2536,7 @@ export function buildTrackInstance(gl, trackDef) {
   const spline = new ClosedSplineTrack(trackDef.points, 1400);
   const mb = new MeshBuilder();
   const unlitMb = new MeshBuilder();
+  const fenceMb = new MeshBuilder();
   const samples = spline.samples;
   const n = samples.length;
 
@@ -2759,10 +2760,16 @@ export function buildTrackInstance(gl, trackDef) {
     const kLNext = !!kerbLMask[(i + 1) % n];
     const kRPrev = !!kerbRMask[(i - 1 + n) % n];
     const kRNext = !!kerbRMask[(i + 1) % n];
+    const kLPrev2 = !!kerbLMask[(i - 2 + n) % n];
+    const kLNext2 = !!kerbLMask[(i + 2) % n];
+    const kRPrev2 = !!kerbRMask[(i - 2 + n) % n];
+    const kRNext2 = !!kerbRMask[(i + 2) % n];
     samples[i].kerbL = kL;
     samples[i].kerbR = kR;
-    samples[i].kerbRaiseL = kL ? (kLPrev && kLNext ? 0.065 : 0.032) : 0.0;
-    samples[i].kerbRaiseR = kR ? (kRPrev && kRNext ? 0.065 : 0.032) : 0.0;
+    samples[i].kerbRaiseL = kL ? (kLPrev && kLNext ? 0.062 : 0.028) : 0.0;
+    samples[i].kerbRaiseR = kR ? (kRPrev && kRNext ? 0.062 : 0.028) : 0.0;
+    samples[i].kerbWL = !kL ? 1.25 : (!kLPrev || !kLNext) ? 0.62 : (!kLPrev2 || !kLNext2) ? 0.96 : 1.32;
+    samples[i].kerbWR = !kR ? 1.25 : (!kRPrev || !kRNext) ? 0.62 : (!kRPrev2 || !kRNext2) ? 0.96 : 1.32;
     samples[i].gravelL = !!gravelLMask[i];
     samples[i].gravelR = !!gravelRMask[i];
     samples[i].barrierL = smoothBarL[i];
@@ -3233,26 +3240,27 @@ export function buildTrackInstance(gl, trackDef) {
       );
     }
     const toFront = Vec3.scale(right, faceSign);
-    const tiers = 4;
+    const tiers = 6;
     const tierD = depth / tiers;
-    const tierH = 1.25;
+    const tierH = 0.96;
     for (let t = 0; t < tiers; t++) {
       const backStep = (t - (tiers - 1) * 0.5) * -tierD;
       const h = (t + 1) * tierH;
       const c = Vec3.add(basePos, Vec3.add(Vec3.scale(toFront, backStep), Vec3.scale(up, h * 0.5)));
-      mb.addOrientedBox(c, right, up, forward, tierD + 0.1, h, length, [0.92, 0.92, 0.95], [2, 1], [0.85, 0.87, 0.9]);
+      mb.addOrientedBox(c, right, up, forward, tierD + 0.12, h, length, [0.96, 0.95, 0.94], [2, 1], [0.82, 0.84, 0.88]);
     }
-    const totalH = tiers * tierH + 2.4;
+    const totalH = tiers * tierH + 2.6;
     const roofCenter = Vec3.add(basePos, Vec3.scale(up, totalH));
-    mb.addOrientedBox(roofCenter, right, up, forward, depth + 2.0, 0.55, length + 0.8, roofTint, [2, 2], [0.96, 0.96, 0.98]);
-    const fascia = Vec3.add(roofCenter, Vec3.add(Vec3.scale(toFront, depth * 0.5 + 0.8), Vec3.scale(up, -0.35)));
-    mb.addOrientedBox(fascia, right, up, forward, 0.35, 0.9, length + 0.6, [0.95, 0.22, 0.28], [1, 3]);
-    [-length * 0.45, length * 0.45].forEach((lz) => {
+    mb.addOrientedBox(roofCenter, right, up, forward, depth + 2.4, 0.46, length + 1.0, roofTint, [2, 2], [0.96, 0.96, 0.98]);
+    const fascia = Vec3.add(roofCenter, Vec3.add(Vec3.scale(toFront, depth * 0.5 + 1.0), Vec3.scale(up, -0.32)));
+    mb.addOrientedBox(fascia, right, up, forward, 0.32, 0.78, length + 0.8, [0.95, 0.22, 0.28], [1, 3]);
+    // Slender rear & mid steel support columns
+    [-length * 0.46, 0, length * 0.46].forEach((lz) => {
       const pilCenter = Vec3.add(
         basePos,
-        Vec3.add(Vec3.scale(toFront, -depth * 0.42), Vec3.add(Vec3.scale(forward, lz), Vec3.scale(up, totalH * 0.5)))
+        Vec3.add(Vec3.scale(toFront, -depth * 0.44), Vec3.add(Vec3.scale(forward, lz), Vec3.scale(up, totalH * 0.5)))
       );
-      mb.addOrientedBox(pilCenter, right, up, forward, 0.65, totalH, 0.65, [0.58, 0.62, 0.68]);
+      mb.addOrientedBox(pilCenter, right, up, forward, 0.48, totalH, 0.48, [0.64, 0.68, 0.74]);
     });
   };
 
@@ -3426,10 +3434,12 @@ export function buildTrackInstance(gl, trackDef) {
     const kRaise0R = s0.kerbRaiseR || 0;
     const kRaise1L = s1.kerbRaiseL || 0;
     const kRaise1R = s1.kerbRaiseR || 0;
-    const k0L = Vec3.add(Vec3.sub(s0.pos, Vec3.scale(s0.right, hw0 + kw)), Vec3.scale(s0.up, kRaise0L));
-    const k0R = Vec3.add(Vec3.add(s0.pos, Vec3.scale(s0.right, hw0 + kw)), Vec3.scale(s0.up, kRaise0R));
-    const k1L = Vec3.add(Vec3.sub(s1.pos, Vec3.scale(s1.right, hw1 + kw)), Vec3.scale(s1.up, kRaise1L));
-    const k1R = Vec3.add(Vec3.add(s1.pos, Vec3.scale(s1.right, hw1 + kw)), Vec3.scale(s1.up, kRaise1R));
+    const kw0L = s0.kerbWL || kw, kw0R = s0.kerbWR || kw;
+    const kw1L = s1.kerbWL || kw, kw1R = s1.kerbWR || kw;
+    const k0L = Vec3.add(Vec3.sub(s0.pos, Vec3.scale(s0.right, hw0 + kw0L)), Vec3.scale(s0.up, kRaise0L));
+    const k0R = Vec3.add(Vec3.add(s0.pos, Vec3.scale(s0.right, hw0 + kw0R)), Vec3.scale(s0.up, kRaise0R));
+    const k1L = Vec3.add(Vec3.sub(s1.pos, Vec3.scale(s1.right, hw1 + kw1L)), Vec3.scale(s1.up, kRaise1L));
+    const k1R = Vec3.add(Vec3.add(s1.pos, Vec3.scale(s1.right, hw1 + kw1R)), Vec3.scale(s1.up, kRaise1R));
 
     const isEauRouge = trackDef.id === "spa" && i >= Math.floor(n * 0.095) && i <= Math.floor(n * 0.158);
     const kTileL = hasKerbL0 ? (isEauRouge ? [1, 0] : kerbTile) : isYas ? [2, 2] : trackDef.hasHarbor ? [0, 0] : [3, 0];
@@ -3454,14 +3464,14 @@ export function buildTrackInstance(gl, trackDef) {
     const b0R = s0.bridge ? 0.55 : (s0.barrierR ?? barrierOffset);
     const b1L = s1.bridge ? 0.55 : (s1.barrierL ?? barrierOffset);
     const b1R = s1.bridge ? 0.55 : (s1.barrierR ?? barrierOffset);
-    const skirt0L = s0.bridge ? 0.55 : Math.max(0.3, b0L - kw + 0.25);
-    const skirt0R = s0.bridge ? 0.55 : Math.max(0.3, b0R - kw + 0.25);
-    const skirt1L = s1.bridge ? 0.55 : Math.max(0.3, b1L - kw + 0.25);
-    const skirt1R = s1.bridge ? 0.55 : Math.max(0.3, b1R - kw + 0.25);
-    const g0L = Vec3.sub(s0.pos, Vec3.scale(s0.right, hw0 + kw + skirt0L));
-    const g0R = Vec3.add(s0.pos, Vec3.scale(s0.right, hw0 + kw + skirt0R));
-    const g1L = Vec3.sub(s1.pos, Vec3.scale(s1.right, hw1 + kw + skirt1L));
-    const g1R = Vec3.add(s1.pos, Vec3.scale(s1.right, hw1 + kw + skirt1R));
+    const skirt0L = s0.bridge ? 0.55 : Math.max(0.3, b0L - kw0L + 0.25);
+    const skirt0R = s0.bridge ? 0.55 : Math.max(0.3, b0R - kw0R + 0.25);
+    const skirt1L = s1.bridge ? 0.55 : Math.max(0.3, b1L - kw1L + 0.25);
+    const skirt1R = s1.bridge ? 0.55 : Math.max(0.3, b1R - kw1R + 0.25);
+    const g0L = Vec3.sub(s0.pos, Vec3.scale(s0.right, hw0 + kw0L + skirt0L));
+    const g0R = Vec3.add(s0.pos, Vec3.scale(s0.right, hw0 + kw0R + skirt0R));
+    const g1L = Vec3.sub(s1.pos, Vec3.scale(s1.right, hw1 + kw1L + skirt1L));
+    const g1R = Vec3.add(s1.pos, Vec3.scale(s1.right, hw1 + kw1R + skirt1R));
 
     if (!s0.bridge) {
       g0L[1] -= 0.04; g0R[1] -= 0.04; g1L[1] -= 0.04; g1R[1] -= 0.04;
@@ -3939,6 +3949,43 @@ export function buildTrackInstance(gl, trackDef) {
         }
         const bTile = a.s.bridge ? [2, 0] : defaultBarrierTile;
         addSolidBarrierSegment(mb, a.p, b.p, a.s.right, b.s.right, a.s.up, b.s.up, sideSign, bh, thick, bCol, bTile);
+
+        // Continuous FIA Catch Fencing (galvanized stanchions + translucent chain-link wire mesh above barriers!)
+        if (!a.s.bridge && !b.s.bridge && !a.s.tunnel && !b.s.tunnel) {
+          const isGravelSide = sideSign < 0 ? !!a.s.gravelL : !!a.s.gravelR;
+          const isMainZone = a.i < 95 || a.i > n - 85;
+          const wantFence = isStreetCircuit || isGravelSide || isMainZone || (Math.abs(a.s.curvature) > 0.0045);
+          if (wantFence) {
+            const fH = isStreetCircuit ? 2.95 : 2.35;
+            const outOff0 = Vec3.scale(a.s.right, sideSign * (thick * 0.55));
+            const outOff1 = Vec3.scale(b.s.right, sideSign * (thick * 0.55));
+            const f0B = Vec3.add(Vec3.add(a.p, outOff0), Vec3.scale(a.s.up, bh - 0.04));
+            const f1B = Vec3.add(Vec3.add(b.p, outOff1), Vec3.scale(b.s.up, bh - 0.04));
+            const f0T = Vec3.add(f0B, Vec3.scale(a.s.up, fH));
+            const f1T = Vec3.add(f1B, Vec3.scale(b.s.up, fH));
+            const fCol = (isYas || isVegas) ? [0.76, 0.80, 0.90] : [0.92, 0.94, 0.96];
+            fenceMb.addQuad(f0B, f1B, f1T, f0T, fCol, [4, 1], [0, 1, 1, 0]);
+            // Galvanized steel catch-fence post + inward overhanging safety arm every 3 barrier segments (~14m)
+            if (idx % 3 === 0) {
+              const postC = Vec3.add(f0B, Vec3.scale(a.s.up, fH * 0.5));
+              mb.addBox(postC[0], postC[1], postC[2], 0.14, fH, 0.14, [0.58, 0.62, 0.68]);
+              const armC = Vec3.add(f0T, Vec3.scale(a.s.right, -sideSign * 0.32));
+              mb.addOrientedBox(armC, a.s.right, a.s.up, a.s.tangent, 0.72, 0.10, 0.12, [0.62, 0.66, 0.72]);
+            }
+          }
+          // Glowing LED top safety-rail strips on twilight/night circuits (Yas Marina & Las Vegas)!
+          if ((isYas || isVegas) && (idx % 2 === 0)) {
+            const ledCol = isYas
+              ? (idx % 4 === 0 ? [0.16, 0.82, 1.0] : [0.85, 0.24, 0.92])
+              : (idx % 6 === 0 ? [1.0, 0.20, 0.68] : idx % 6 === 2 ? [0.18, 0.92, 1.0] : [1.0, 0.82, 0.24]);
+            const l0 = Vec3.add(a.p, Vec3.scale(a.s.up, bh + 0.04));
+            const l1 = Vec3.add(b.p, Vec3.scale(b.s.up, bh + 0.04));
+            const l0T = Vec3.add(l0, Vec3.scale(a.s.up, 0.11));
+            const l1T = Vec3.add(l1, Vec3.scale(b.s.up, 0.11));
+            unlitMb.addQuad(l0, l1, l1T, l0T, ledCol, [2, 2]);
+            unlitMb.addQuad(l1, l0, l0T, l1T, ledCol, [2, 2]);
+          }
+        }
       }
     }
   };
@@ -4220,7 +4267,22 @@ export function buildTrackInstance(gl, trackDef) {
     scatterForest(255, 22.0, "monza_park", true, clearOfPaddock);
     scatterForest(165, 26.0, "monza_park", false, clearOfPaddock);
 
-    // 5. Extra Tifosi Italian Tricolore Grandstands at Rettifilo, Roggia, Lesmo, Ascari & Parabolica
+      // 4b. Monza Iconic Overhead Pedestrian / Sponsor Bridges (Main Straight & Curva Grande — high clearance!)
+    [0.048, 0.172].forEach((bFrac, bi) => {
+      const bs = samples[Math.floor(n * bFrac)];
+      const span = bs.w + barrierOffset * 2 + 5.5;
+      const deckPos = Vec3.add(bs.pos, [0, 7.6, 0]);
+      mb.addOrientedBox(deckPos, bs.right, [0, 1, 0], bs.tangent, span, 1.85, 3.4, bi === 0 ? [0.92, 0.18, 0.22] : [0.16, 0.56, 0.28], [2, 3]);
+      mb.addOrientedBox(Vec3.add(deckPos, [0, 1.15, 0]), bs.right, [0, 1, 0], bs.tangent, span + 0.6, 0.45, 3.8, [0.92, 0.94, 0.96]);
+      [-1, 1].forEach((sd) => {
+        const pPt = Vec3.add(bs.pos, Vec3.scale(bs.right, sd * (bs.w * 0.5 + barrierOffset + 2.4)));
+        const py = getTerrainY(pPt[0], pPt[2]) - 0.6;
+        const ph = Math.max(6.0, bs.pos[1] + 7.6 - py);
+        mb.addBox(pPt[0], py + ph * 0.5, pPt[2], 2.2, ph, 2.8, [0.76, 0.78, 0.82], [3, 1]);
+      });
+    });
+
+  // 5. Extra Tifosi Italian Tricolore Grandstands at Rettifilo, Roggia, Lesmo, Ascari & Parabolica
     [
       { frac: 0.105, side: 1, col: [0.86, 0.18, 0.20] },
       { frac: 0.135, side: -1, col: [0.16, 0.58, 0.28] },
@@ -4290,6 +4352,30 @@ export function buildTrackInstance(gl, trackDef) {
         addArchedHangar(hx, hz, [0, 0, 1], [1, 0, 0], 18.5, 9.4, 28.0);
       }
     });
+
+    // 3b. Iconic BRDC Clubhouse (White Classic British Racing Pavilion with Viewing Balcony near Brooklands/Woodcote) + Corner Grandstands
+    {
+      const brdcS = samples[Math.floor(n * 0.375)];
+      const brdcPos = Vec3.add(brdcS.pos, Vec3.scale(brdcS.right, brdcS.w * 0.5 + barrierOffset + 19.0));
+      if (isClearOfTrack(brdcPos, brdcS.w * 0.5 + barrierOffset + 7.0)) {
+        const by = getTerrainY(brdcPos[0], brdcPos[2]) - 0.5;
+        mb.addOrientedBox([brdcPos[0], by + 4.4, brdcPos[2]], brdcS.right, [0, 1, 0], brdcS.tangent, 16.0, 8.8, 34.0, [0.95, 0.96, 0.98], [0, 5], [0.22, 0.28, 0.42]);
+        mb.addOrientedBox([brdcPos[0], by + 5.2, brdcPos[2]], brdcS.right, [0, 1, 0], brdcS.tangent, 18.0, 0.55, 35.5, [0.14, 0.34, 0.68]);
+        mb.addOrientedBox([brdcPos[0], by + 9.2, brdcPos[2]], brdcS.right, [0, 1, 0], brdcS.tangent, 17.5, 0.85, 35.0, [0.86, 0.16, 0.22]);
+      }
+      [
+        { frac: 0.480, side: -1, dist: 22.0, len: 36, roof: [0.14, 0.34, 0.68] }, // Copse
+        { frac: 0.575, side: -1, dist: 22.0, len: 38, roof: [0.84, 0.18, 0.24] }, // Maggotts-Becketts
+        { frac: 0.775, side: -1, dist: 24.0, len: 38, roof: [0.88, 0.90, 0.94] }, // Stowe
+        { frac: 0.915, side: -1, dist: 20.0, len: 40, roof: [0.14, 0.34, 0.68] }, // Club
+      ].forEach(({ frac, side, dist, len, roof }) => {
+        const gs = samples[Math.floor(n * frac)];
+        const gPos = Vec3.add(gs.pos, Vec3.scale(gs.right, side * (gs.w * 0.5 + barrierOffset + dist)));
+        if (isClearOfTrack(gPos, gs.w * 0.5 + barrierOffset + 6.0)) {
+          addGrandstand([gPos[0], getTerrainY(gPos[0], gPos[2]) - 0.3, gPos[2]], gs.right, [0, 1, 0], gs.tangent, 11.5, len, -side, roof);
+        }
+      });
+    }
 
     // 4. Infield Paddock Support Complex + Paved Parking Lots + Hilton Garden Inn behind International Pit Straight
     addPaddockComplex(18, 1, 34.0);
@@ -4416,6 +4502,19 @@ export function buildTrackInstance(gl, trackDef) {
       const gp = Vec3.add(gs.pos, Vec3.scale(gs.right, side * (gs.w * 0.5 + barrierOffset + 11.2)));
       if (isClearOfTrack(gp, 15.0)) {
         addGrandstand(gp, gs.right, gs.up, gs.tangent, 10.0, 16.5, -side, roof);
+      }
+    });
+
+    // 2b. Extra Red/White Belgian Mountain Grandstands overlooking La Source Hairpin & Bus Stop Chicane
+    [
+      { frac: 0.032, side: -1, dist: 21.0, len: 38, roof: [0.86, 0.16, 0.20] }, // La Source Outer Amphitheater
+      { frac: 0.068, side: -1, dist: 19.0, len: 34, roof: [0.92, 0.93, 0.96] }, // Downhill to Eau Rouge
+      { frac: 0.925, side: -1, dist: 22.0, len: 38, roof: [0.86, 0.16, 0.20] }, // Bus Stop Chicane
+    ].forEach(({ frac, side, dist, len, roof }) => {
+      const gs = samples[Math.floor(n * frac)];
+      const gPos = Vec3.add(gs.pos, Vec3.scale(gs.right, side * (gs.w * 0.5 + barrierOffset + dist)));
+      if (isClearOfTrack(gPos, gs.w * 0.5 + barrierOffset + 5.5)) {
+        addGrandstand([gPos[0], getTerrainY(gPos[0], gPos[2]) - 0.3, gPos[2]], gs.right, [0, 1, 0], gs.tangent, 11.5, len, -side, roof);
       }
     });
 
@@ -4626,6 +4725,21 @@ export function buildTrackInstance(gl, trackDef) {
     scatterForest(195, 24.0, "sakura", true, clearOfPark);
     scatterForest(125, 28.0, "mixed", false, clearOfPark);
 
+    // 4b. Suzuka Iconic Red/White Sponsor Pedestrian Bridge over Main Straight Entry
+    {
+      const bs = samples[Math.floor(n * 0.045)];
+      const span = bs.w + barrierOffset * 2 + 5.0;
+      const deckPos = Vec3.add(bs.pos, [0, 7.4, 0]);
+      mb.addOrientedBox(deckPos, bs.right, [0, 1, 0], bs.tangent, span, 1.75, 3.2, [0.92, 0.94, 0.98], [1, 3]);
+      mb.addOrientedBox(Vec3.add(deckPos, [0, 1.1, 0]), bs.right, [0, 1, 0], bs.tangent, span + 0.5, 0.42, 3.6, [0.88, 0.14, 0.22]);
+      [-1, 1].forEach((sd) => {
+        const pPt = Vec3.add(bs.pos, Vec3.scale(bs.right, sd * (bs.w * 0.5 + barrierOffset + 2.2)));
+        const py = getTerrainY(pPt[0], pPt[2]) - 0.6;
+        const ph = Math.max(6.0, bs.pos[1] + 7.4 - py);
+        mb.addBox(pPt[0], py + ph * 0.5, pPt[2], 2.1, ph, 2.6, [0.84, 0.86, 0.90], [3, 1]);
+      });
+    }
+
     // 5. Suzuka Corner Grandstands (Turn 1/2, S-Curves, Hairpin, Spoon & 130R)
     [
       { frac: 0.08, side: 1, col: [0.92, 0.94, 0.98] },
@@ -4707,6 +4821,16 @@ export function buildTrackInstance(gl, trackDef) {
       const h = 15 + (ti % 10);
       const col = ti % 32 === 0 ? [0.95, 0.89, 0.79] : [0.92, 0.74, 0.64];
       mb.addOrientedBox(Vec3.add(topPos, [0, h * 0.5, 0]), ts.right, [0, 1, 0], ts.tangent, 12.6, h, 15.0, col, ti % 32 === 0 ? [0, 5] : [1, 7], [0.76, 0.36, 0.28]);
+    }
+
+    // 4b. Monaco Seafront Tunnel Daylight-to-Sodium Portal Transition Strips (Bright entrance/exit illumination!)
+    for (let ti = 1; ti < n - 1; ti++) {
+      if (samples[ti].tunnel && (!samples[ti - 1].tunnel || !samples[ti + 1].tunnel)) {
+        const ps = samples[ti];
+        const archPos = Vec3.add(ps.pos, Vec3.scale(ps.up, 4.75));
+        mb.addOrientedBox(archPos, ps.right, ps.up, ps.tangent, ps.w + 4.4, 0.95, 2.4, [0.82, 0.84, 0.88], [3, 1]);
+        unlitMb.addOrientedBox(Vec3.add(ps.pos, Vec3.scale(ps.up, 4.35)), ps.right, ps.up, ps.tangent, ps.w + 1.2, 0.24, 1.4, [1.0, 0.94, 0.72]);
+      }
     }
 
     // 5. Rainier III Turquoise Swimming Pool (Piscine) + Swimming Pool Grandstands + La Rascasse Cafe Terrace
@@ -4908,6 +5032,16 @@ export function buildTrackInstance(gl, trackDef) {
       const tile = bIdx % 2 === 0 ? [1, 3] : [2, 3];
       mb.addOrientedBox(spanC, bs.right, [0, 1, 0], bs.tangent, bs.w + barrierOffset * 2 + 3.4, 1.75, 2.2, [0.96, 0.94, 0.88], tile);
     });
+
+    // 5b. Signature Lisboa Bend Yellow & Black Stacked Crash Barriers (u ~ 0.275..0.305 outer braking wall)
+    for (let li = Math.floor(n * 0.272); li <= Math.floor(n * 0.306); li += 4) {
+      const ls = samples[li];
+      const sideBar = ls.barrierL ?? barrierOffset;
+      const wp = Vec3.sub(ls.pos, Vec3.scale(ls.right, ls.w * 0.5 + sideBar + 0.55));
+      if (isClearOfTrack(wp, ls.w * 0.5 + 1.0)) {
+        mb.addOrientedBox(Vec3.add(wp, [0, 1.05, 0]), ls.right, ls.up, ls.tangent, 0.95, 1.9, 3.2, [1.0, 0.88, 0.22], [0, 6]);
+      }
+    }
 
     // 6. Grand Lisboa Golden Lotus Tower Silhouette outside Lisboa 90-deg Bend (u ~ 0.294)
     const lisS = samples[Math.floor(n * 0.294)];
@@ -5399,6 +5533,8 @@ export function buildTrackInstance(gl, trackDef) {
       { frac: 0.118, side: -1, dist: 24.0, len: 30, roof: rbBlue },
       { frac: 0.315, side: -1, dist: 28.0, len: 34, roof: rbYellow },
       { frac: 0.895, side: -1, dist: 22.0, len: 32, roof: timberWarm },
+      { frac: 0.425, side: -1, dist: 22.0, len: 34, roof: rbRed },
+      { frac: 0.655, side: -1, dist: 22.0, len: 34, roof: rbBlue },
     ].forEach(({ frac, side, dist, len, roof }) => {
       const gs = samples[Math.floor(n * frac)];
       const gPos = Vec3.add(gs.pos, Vec3.scale(gs.right, side * (gs.w * 0.5 + barrierOffset + dist)));
@@ -5477,6 +5613,9 @@ export function buildTrackInstance(gl, trackDef) {
       { frac: 0.165, side: -1, dist: 22.0, len: 36, roof: brGreen },  // Curva do Sol
       { frac: 0.345, side: -1, dist: 22.0, len: 34, roof: brYellow }, // Descida do Lago
       { frac: 0.685, side: -1, dist: 20.0, len: 38, roof: brGreen },  // Junção
+      { frac: 0.265, side: -1, dist: 20.0, len: 42, roof: concreteWhite }, // Reta Oposta Grandstand
+      { frac: 0.425, side: -1, dist: 19.0, len: 36, roof: brBlue },        // Ferradura Infield Stand
+      { frac: 0.545, side: -1, dist: 19.0, len: 34, roof: brYellow },      // Bico de Pato Stand
     ].forEach(({ frac, side, dist, len, roof }) => {
       const gs = samples[Math.floor(n * frac)];
       const gPos = Vec3.add(gs.pos, Vec3.scale(gs.right, side * (gs.w * 0.5 + barrierOffset + dist)));
@@ -5801,11 +5940,13 @@ export function buildTrackInstance(gl, trackDef) {
 
   const mesh = mb.build(gl);
   const tunnelLightsMesh = unlitMb.build(gl);
+  const fenceMesh = fenceMb.build(gl);
   return {
     def: trackDef,
     spline,
     mesh,
     tunnelLightsMesh,
+    fenceMesh,
     racingLineMesh,
     brakingZoneMesh,
     animatedWheel,
@@ -5818,6 +5959,7 @@ export function buildTrackInstance(gl, trackDef) {
     destroy() {
       mesh.destroy();
       tunnelLightsMesh.destroy();
+      fenceMesh.destroy();
       racingLineMesh.destroy();
       brakingZoneMesh.destroy();
       if (animatedWheel && animatedWheel.mesh) animatedWheel.mesh.destroy();

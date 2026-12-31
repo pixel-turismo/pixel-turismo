@@ -8,11 +8,11 @@ export class MeshBuilder {
     this.uvs = [];
   }
 
-  // Tile coordinates in 4x8 (256x512) power-of-two texture atlas
+  // Tile coordinates in 8x8 (2048x2048) power-of-two texture atlas
   static tileUV(tx, ty, u0 = 0, v0 = 0, u1 = 1, v1 = 1) {
-    const sx = 0.25;
+    const sx = 0.125;
     const sy = 0.125;
-    const padX = 0.006;
+    const padX = 0.003;
     const padY = 0.003;
     return [
       tx * sx + padX + u0 * (sx - 2 * padX),
@@ -282,7 +282,7 @@ export class MeshBuilder {
 }
 
 function createAtlasTexture(gl) {
-  const width = 1024;
+  const width = 2048;
   const height = 2048;
   const tile = 256;
   const cvs = document.createElement("canvas");
@@ -308,6 +308,23 @@ function createAtlasTexture(gl) {
         data[idx++] = clampB(rgb[1]);
         data[idx++] = clampB(rgb[2]);
         data[idx++] = 255;
+      }
+    }
+    ctx.putImageData(img, tx * tile, ty * tile);
+  };
+
+  // Alpha-aware RGBA tile filler (for FIA Catch Fencing translucent wire mesh!)
+  const putTileRGBA = (tx, ty, fn) => {
+    const img = ctx.createImageData(tile, tile);
+    const data = img.data;
+    let idx = 0;
+    for (let y = 0; y < tile; y++) {
+      for (let x = 0; x < tile; x++) {
+        const rgba = fn(x, y, tile);
+        data[idx++] = clampB(rgba[0]);
+        data[idx++] = clampB(rgba[1]);
+        data[idx++] = clampB(rgba[2]);
+        data[idx++] = clampB(rgba[3]);
       }
     }
     ctx.putImageData(img, tx * tile, ty * tile);
@@ -389,19 +406,33 @@ function createAtlasTexture(gl) {
     return [v, v + 5, v + 12];
   });
 
-  // (2,1) Detailed Grandstand Crowd & Stepped Seating
+  // (2,1) High-Density Grandstand Crowd & Stepped Seating (vivid F1/GT spectators + rails + shaded aisles)
   putTileRGB(2, 1, (x, y) => {
-    if (y % 32 < 6) return [52, 58, 68]; // concrete step riser
-    if (y % 32 < 9) return [196, 202, 210]; // safety rail
-    const sx = Math.floor(x / 10);
-    const sy = Math.floor(y / 16);
+    const rowY = y % 28;
+    if (rowY < 4) return [42, 48, 58]; // concrete step shadow riser
+    if (rowY < 6) return [198, 204, 214]; // aluminum safety rail
+    if (x % 128 < 7) return [64, 70, 82]; // concrete stairway aisle
+    const sx = Math.floor(x / 7);
+    const sy = Math.floor(y / 28);
     const h = hash(sx, sy);
-    const n = hash(x, y) * 14;
-    if (h < 0.22) return [226 - n, 64, 68];
-    if (h < 0.42) return [236 - n, 200 - n, 64];
-    if (h < 0.64) return [64, 138 - n, 224];
-    if (h < 0.80) return [232 - n, 236 - n, 242 - n];
-    return [46, 54, 68];
+    const h2 = hash(sx + 19, sy + 7);
+    const n = hash(x, y) * 12;
+    const isHead = rowY >= 8 && rowY <= 14 && (x % 7) >= 2 && (x % 7) <= 5;
+    if (isHead) {
+      if (h2 < 0.25) return [236 - n, 206 - n, 174 - n]; // sunlit skin / cap
+      if (h2 < 0.45) return [196 - n, 148 - n, 112 - n];
+      if (h2 < 0.65) return [224 - n, 52, 56]; // team cap
+      if (h2 < 0.82) return [242 - n, 212 - n, 64];
+      return [48, 52, 62];
+    }
+    if (rowY < 10) return [36, 42, 52]; // shaded seat gap
+    if (h < 0.19) return [226 - n, 52, 58]; // Ferrari/racing red
+    if (h < 0.36) return [240 - n, 198 - n, 52]; // Brazil/Renault yellow
+    if (h < 0.52) return [54, 134 - n, 224]; // racing blue
+    if (h < 0.66) return [234 - n, 238 - n, 244 - n]; // white shirt
+    if (h < 0.78) return [42, 166 - n, 88]; // emerald green
+    if (h < 0.89) return [238 - n, 128 - n, 46]; // papaya orange
+    return [56, 62, 74];
   });
 
   // (3,1) Concrete Pit Wall / Architectural Panels with Lit Trim
@@ -638,6 +669,40 @@ function createAtlasTexture(gl) {
     const n = hash(x, y) * 6;
     const v = 224 + rib + seam - n;
     return [v, v + 2, v + 5];
+  });
+
+  // (4,0) Interlagos Brazilian Tricolore Kerb (Green / Yellow / White with bevels & rubber scuffs!)
+  makeKerb(4, 0, (_x, y) => {
+    const band = Math.floor((y * 3) / 256) % 3;
+    return band === 0 ? [28, 156, 68] : band === 1 ? [246, 206, 36] : [244, 246, 248];
+  });
+
+  // (4,1) FIA Translucent Steel Catch Fencing (Crisp chain-link wire mesh + horizontal cables + steel posts)
+  putTileRGBA(4, 1, (x, y) => {
+    // Top overhanging steel tension rail & bottom attachment rail
+    if (y < 10 || y > 246) return [132, 140, 152, 230];
+    // Horizontal high-tensile steel catch cables
+    if (y % 52 < 4) return [92, 98, 110, 195];
+    // Vertical galvanized fence posts at tile edges & center
+    if (x < 7 || x > 248 || (x >= 124 && x <= 131)) return [142, 150, 162, 240];
+    // Fine diagonal chain-link steel wire diamond mesh (clean transparent openings!)
+    const d1 = (x + y) % 16;
+    const d2 = (x - y + 512) % 16;
+    if (d1 < 2 || d2 < 2) {
+      const glint = ((x * 3 + y) % 19) < 4 ? 26 : 0;
+      return [116 + glint, 124 + glint, 136 + glint, 142];
+    }
+    return [90, 98, 110, 14];
+  });
+
+  // (4,2) Galvanized Steel Double-Beam Armco Guardrail (Clean silver metallic rail matching reference image!)
+  putTileRGB(4, 2, (x, y) => {
+    if (x % 128 < 8) return [74, 80, 90];
+    const wave = Math.sin((y / 256) * Math.PI * 10) * 28;
+    const n = hash(x, y) * 8;
+    const v = 162 + wave - n;
+    if (y < 24 || y > 232) return [102, 108, 118];
+    return [v, v + 4, v + 10];
   });
 
   const tex = gl.createTexture();
@@ -952,7 +1017,9 @@ void main() {
     col = clamp(floor((col + d) * 31.0 + 0.5) / 31.0, 0.0, 1.0);
   }
 
-  outColor = vec4(col, uMeshAlpha < 0.999 ? uMeshAlpha : (uIsPlayerCar > 0.5 ? 1.0 : 0.0));
+  float outAlpha = uMeshAlpha < 0.999 ? (uMeshAlpha * tex.a) : (uIsPlayerCar > 0.5 ? 1.0 : 0.0);
+  if (uMeshAlpha < 0.999 && outAlpha < 0.03) discard;
+  outColor = vec4(col, outAlpha);
 }
 `;
 
@@ -1087,13 +1154,68 @@ uniform vec3 uSkyTop;
 uniform vec3 uSkyHorizon;
 uniform vec3 uGroundColor;
 uniform float uHorizonY;
+uniform float uCamYaw;
+uniform float uTime;
 out vec4 outColor;
+
+float skyHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+float skyNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(skyHash(i), skyHash(i + vec2(1.0, 0.0)), u.x),
+    mix(skyHash(i + vec2(0.0, 1.0)), skyHash(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float skyFbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.52;
+  for (int i = 0; i < 4; i++) {
+    v += a * skyNoise(p);
+    p = p * 2.08 + vec2(11.3, 5.7);
+    a *= 0.48;
+  }
+  return v;
+}
+
 void main() {
   float y = vUV.y;
   vec3 col;
   if (y >= uHorizonY) {
     float t = clamp((y - uHorizonY) / max(0.01, 1.0 - uHorizonY), 0.0, 1.0);
-    col = mix(uSkyHorizon, uSkyTop, pow(t, 0.72));
+    col = mix(uSkyHorizon, uSkyTop, pow(t, 0.68));
+    // Soft atmospheric horizon scattering band
+    float horizonGlow = exp(-t * 9.5) * 0.14;
+    col += uSkyHorizon * horizonGlow;
+
+    // Detect daytime vs twilight/night automatically from sky palette
+    float dayness = smoothstep(0.24, 0.48, uSkyTop.b + uSkyHorizon.g * 0.35);
+    if (dayness > 0.02) {
+      // World-locked drifting wispy clouds (classic GT daytime atmosphere!)
+      float invT = 1.0 / (t + 0.18);
+      vec2 cloudUV = vec2(uCamYaw * 1.15 + (vUV.x - 0.5) * 2.4 * (0.45 + 0.28 * invT), invT * 0.95);
+      cloudUV.x += uTime * 0.008;
+      float c1 = skyFbm(cloudUV * vec2(1.15, 0.85));
+      float c2 = skyFbm(cloudUV * vec2(2.35, 1.65) + vec2(3.7, -1.9));
+      float cloud = smoothstep(0.50, 0.80, c1 * 0.72 + c2 * 0.28);
+      float bandFade = smoothstep(0.03, 0.20, t) * (1.0 - smoothstep(0.66, 0.98, t));
+      vec3 cloudCol = mix(uSkyHorizon * 0.96 + vec3(0.12), vec3(0.96, 0.98, 1.0), smoothstep(0.05, 0.45, t));
+      col = mix(col, cloudCol, cloud * bandFade * 0.58 * dayness);
+    }
+    if (dayness < 0.85) {
+      // Subtle starry twilight / Vegas night sky shimmer
+      vec2 starGrid = vec2(floor((uCamYaw * 6.0 + vUV.x * 16.0) * 14.0), floor(vUV.y * 140.0));
+      float st = skyHash(starGrid);
+      float twinkle = 0.65 + 0.35 * sin(uTime * 2.2 + st * 40.0);
+      float starMask = step(0.994, st) * smoothstep(0.22, 0.62, t) * (1.0 - dayness);
+      col += vec3(0.88, 0.92, 1.0) * starMask * twinkle * 0.75;
+    }
   } else {
     float t = clamp((uHorizonY - y) / max(0.01, uHorizonY), 0.0, 1.0);
     col = mix(uSkyHorizon * 0.85, uGroundColor, pow(t, 0.4));
@@ -1344,11 +1466,14 @@ export class RetroRenderer {
     this.lastHorizonY = horizonY;
     this.lastTimeSec = timeSec || 0;
 
+    const camYaw = Math.atan2(dir[0], dir[2]);
     gl.useProgram(this.skyProg);
     gl.uniform3fv(gl.getUniformLocation(this.skyProg, "uSkyTop"), theme.skyTop);
     gl.uniform3fv(gl.getUniformLocation(this.skyProg, "uSkyHorizon"), theme.skyHorizon);
     gl.uniform3fv(gl.getUniformLocation(this.skyProg, "uGroundColor"), theme.groundColor);
     gl.uniform1f(gl.getUniformLocation(this.skyProg, "uHorizonY"), horizonY);
+    gl.uniform1f(gl.getUniformLocation(this.skyProg, "uCamYaw"), camYaw);
+    gl.uniform1f(gl.getUniformLocation(this.skyProg, "uTime"), this.lastTimeSec);
     gl.bindVertexArray(this.emptyVAO);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -1413,6 +1538,7 @@ export class RetroRenderer {
     const gl = this.gl;
     const meshAlpha = opts && typeof opts.alpha === "number" ? opts.alpha : 1.0;
     const translucent = meshAlpha < 0.999;
+    const doubleSided = !!(opts && opts.doubleSided);
     gl.uniformMatrix4fv(
       gl.getUniformLocation(this.sceneProg, "uModel"),
       false,
@@ -1422,6 +1548,7 @@ export class RetroRenderer {
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uIsCar"), opts && opts.isCar ? 1.0 : 0.0);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uIsPlayerCar"), opts && opts.isPlayerCar ? 1.0 : 0.0);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uMeshAlpha"), meshAlpha);
+    if (doubleSided) gl.disable(gl.CULL_FACE);
     if (translucent) {
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
@@ -1433,6 +1560,7 @@ export class RetroRenderer {
       gl.depthMask(true);
       gl.disable(gl.BLEND);
     }
+    if (doubleSided) gl.enable(gl.CULL_FACE);
   }
 
   drawParticles(particles) {
