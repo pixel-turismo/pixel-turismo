@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=44" />
+  <link rel="stylesheet" href="style.css?v=45" />
 </head>
 <body>
   <div id="app" class="has-global-bar" style="touch-action: manipulation;">
@@ -93,6 +93,10 @@
         <button id="btn-drawer-ui-custom" class="pt-drawer-item" type="button">
           <span class="pdi-icon">🎨</span>
           <span class="pdi-label"><b>介面與顯示自訂</b><small>CUSTOMIZE UI / HUD</small></span>
+        </button>
+        <button id="btn-drawer-guide" class="pt-drawer-item" type="button">
+          <span class="pdi-icon">📘</span>
+          <span class="pdi-label"><b>新手指引</b><small>ONBOARDING GUIDE</small></span>
         </button>
         <div class="pt-drawer-sep"></div>
         <button id="btn-settings" class="pt-drawer-item" type="button">
@@ -845,6 +849,12 @@
       <!-- Projected Floating 3D Label Above Ghost Car (Non-blocking) -->
       <div id="ghost-world-tag" class="ghost-world-tag hidden">PB GHOST</div>
 
+      <!-- First-Race One-Time Micro Tip (Auto fades after 6s) -->
+      <div id="first-race-tip" class="first-race-tip hidden" role="status" aria-live="polite">
+        <span class="frt-badge">TIP</span>
+        <span id="first-race-tip-text">過彎前記得提早煞車，跟住地上嘅藍色最佳路線行！</span>
+      </div>
+
       <canvas id="tachoCanvas" width="300" height="214"></canvas>
 
       <div id="hud-controls-tip" class="hud-tip">
@@ -1499,6 +1509,57 @@
       </div>
     </div>
 
+    <!-- INTERACTIVE ONBOARDING TUTORIAL (Spotlight SVG Cutout + Master Ken 84x84 Pixel Host) -->
+    <div id="screen-tutorial" class="tutorial-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tut-title">
+      <svg id="tut-spotlight-svg" class="tut-spotlight-svg" aria-hidden="true">
+        <defs>
+          <mask id="tut-spotlight-mask">
+            <rect x="0" y="0" width="100%" height="100%" fill="white" />
+            <g id="tut-mask-cutouts"></g>
+          </mask>
+        </defs>
+        <rect x="0" y="0" width="100%" height="100%" fill="rgba(4, 9, 20, 0.78)" mask="url(#tut-spotlight-mask)" />
+      </svg>
+      <div id="tut-rings-layer" class="tut-rings-layer" aria-hidden="true"></div>
+
+      <div id="tut-dialog" class="tut-dialog">
+        <div class="tut-head">
+          <div class="tut-head-left">
+            <span id="tut-step-badge" class="tut-step-badge">STEP 1 / 4</span>
+            <span class="tut-kicker">ONBOARDING GUIDE // 新手指引</span>
+          </div>
+          <button id="btn-tut-skip" class="tut-skip-btn" type="button">跳過指引 (SKIP)</button>
+        </div>
+
+        <div class="tut-body">
+          <div id="tut-avatar" class="tut-avatar-frame"></div>
+          <div class="tut-speech">
+            <div class="tut-speaker">MASTER KEN // 賽道嚮導</div>
+            <h3 id="tut-title" class="tut-title">歡迎來到 Pixel Turismo！</h3>
+            <p id="tut-text" class="tut-text"></p>
+            <div id="tut-extra-chips" class="tut-extra-chips hidden"></div>
+          </div>
+        </div>
+
+        <div class="tut-foot">
+          <div id="tut-dots" class="tut-dots" aria-hidden="true"></div>
+          <div class="tut-actions">
+            <button id="btn-tut-prev" class="gt-btn small" type="button">◀ 上一步</button>
+            <button id="btn-tut-next" class="gt-btn primary small" type="button">下一步 ▸</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ONBOARDING WELCOME GIFT TOAST (Non-blocking) -->
+    <div id="tut-gift-toast" class="tut-gift-toast" aria-live="polite" aria-atomic="true">
+      <span class="tgt-icon">🎁</span>
+      <div class="tgt-body">
+        <b id="tgt-title">新手見面禮 +5,000 Cr 已入帳！</b>
+        <span id="tgt-desc">先去 PT CAFÉ 或考 B 級牌，完成首場比賽可解鎖首個獎盃！</span>
+      </div>
+    </div>
+
     <!-- PLAYSTATION-STYLE TROPHY UNLOCK TOAST (Non-blocking pointer-events: none) -->
     <div id="trophy-toast" class="trophy-toast" aria-live="polite" aria-atomic="true">
       <div class="tt-icon-wrap"><span id="tt-icon">🏆</span></div>
@@ -1509,7 +1570,7 @@
       </div>
     </div>
 
-  <script type="module" src="src/main.js?v=92"></script>
+  <script type="module" src="src/main.js?v=93"></script>
   <script>
     if (
       "serviceWorker" in navigator &&

@@ -6465,3 +6465,426 @@ body.is-touch-device .controls-mini,
     white-space: nowrap;
   }
 }
+
+/* =====================================================================
+   INTERACTIVE ONBOARDING TUTORIAL & FIRST-RACE MICRO TIP
+   (PS1 / GT-98 Retro Dark Navy Aesthetic + Spotlight SVG Mask)
+   ===================================================================== */
+.tutorial-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 980;
+  pointer-events: auto;
+}
+.tutorial-overlay.hidden {
+  display: none;
+}
+
+.tut-spotlight-svg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  pointer-events: auto;
+}
+
+.tut-rings-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 981;
+}
+
+.tut-highlight-ring {
+  position: fixed;
+  border: 2px solid #ffd15c;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px rgba(9, 14, 26, 0.85),
+    0 0 18px rgba(255, 209, 92, 0.65),
+    inset 0 0 14px rgba(105, 195, 255, 0.25);
+  pointer-events: none;
+  animation: tutRingPulse 1.5s ease-in-out infinite;
+}
+
+.tut-ring-label {
+  position: absolute;
+  top: -18px;
+  left: 6px;
+  padding: 1px 6px;
+  background: #ffd15c;
+  color: #0b1220;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  border-radius: 2px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+@keyframes tutRingPulse {
+  0%, 100% { border-color: #ffd15c; box-shadow: 0 0 0 2px rgba(9, 14, 26, 0.85), 0 0 14px rgba(255, 209, 92, 0.55); }
+  50% { border-color: #7ee3ff; box-shadow: 0 0 0 2px rgba(9, 14, 26, 0.85), 0 0 24px rgba(126, 227, 255, 0.78); }
+}
+
+.tut-dialog {
+  position: fixed;
+  z-index: 985;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  background: linear-gradient(155deg, rgba(14, 24, 46, 0.98), rgba(7, 13, 27, 0.98));
+  border: 1px solid #4d6ca3;
+  border-top: 3px solid #ffd15c;
+  border-radius: 4px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(255, 209, 92, 0.16);
+  color: #eaf2ff;
+  transition: top 0.22s ease, transform 0.22s ease;
+}
+
+.tut-dialog.pos-bottom {
+  top: calc(100dvh - 18px);
+  transform: translate(-50%, -100%);
+}
+
+.tut-dialog.pos-center {
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.tut-dialog.pos-top-safe {
+  top: 74px;
+  transform: translate(-50%, 0);
+}
+
+.tut-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid rgba(93, 130, 194, 0.35);
+  padding-bottom: 7px;
+}
+
+.tut-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tut-step-badge {
+  background: #ffd15c;
+  color: #0b1220;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 2px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.tut-kicker {
+  font-size: 10px;
+  color: #93b4e6;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tut-skip-btn {
+  background: rgba(255, 92, 114, 0.14);
+  color: #ffd0d7;
+  border: 1px solid rgba(255, 92, 114, 0.55);
+  border-radius: 3px;
+  padding: 3px 9px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.tut-skip-btn:hover {
+  background: rgba(255, 92, 114, 0.32);
+  color: #ffffff;
+}
+
+.tut-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.tut-avatar-frame {
+  width: 84px;
+  height: 84px;
+  flex: 0 0 84px;
+  border: 2px solid #e8a85e;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0d172b;
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.4);
+  image-rendering: pixelated;
+}
+.tut-avatar-frame svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.tut-speech {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tut-speaker {
+  font-size: 10px;
+  font-weight: 800;
+  color: #e8a85e;
+  letter-spacing: 0.08em;
+}
+
+.tut-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.tut-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.58;
+  color: #dbe8ff;
+}
+.tut-text b {
+  color: #ffd15c;
+  font-weight: 800;
+}
+
+.tut-extra-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+.tut-extra-chips.hidden {
+  display: none;
+}
+
+.tut-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(24, 42, 77, 0.9);
+  border: 1px solid #486ca8;
+  border-radius: 3px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  color: #eaf2ff;
+}
+.tut-chip kbd {
+  background: #0b1426;
+  border: 1px solid #7ee3ff;
+  color: #7ee3ff;
+  border-radius: 2px;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 800;
+  font-family: inherit;
+}
+
+.tut-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid rgba(93, 130, 194, 0.28);
+  padding-top: 8px;
+}
+
+.tut-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tut-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: rgba(147, 180, 230, 0.28);
+  border: 1px solid rgba(147, 180, 230, 0.5);
+  transition: all 0.18s ease;
+}
+.tut-dot.active {
+  width: 22px;
+  background: #ffd15c;
+  border-color: #ffe599;
+}
+
+.tut-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tut-actions .gt-btn.small {
+  white-space: nowrap;
+}
+.tut-actions .gt-btn:disabled {
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+/* First-Race Micro HUD Tip (Non-blocking, fades out after 6s) */
+.first-race-tip {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 42;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(560px, calc(100vw - 28px));
+  padding: 6px 14px;
+  background: linear-gradient(90deg, rgba(10, 20, 40, 0.92), rgba(16, 30, 58, 0.92));
+  border: 1px solid rgba(126, 227, 255, 0.72);
+  border-left: 3px solid #ffd15c;
+  border-radius: 3px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  color: #f0f6ff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.first-race-tip.hidden {
+  display: none;
+}
+.first-race-tip.show {
+  opacity: 1;
+}
+.frt-badge {
+  background: #ffd15c;
+  color: #0b1220;
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 2px;
+  letter-spacing: 0.08em;
+  flex-shrink: 0;
+}
+
+/* Welcome Gift Toast */
+.tut-gift-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translate(-50%, 24px);
+  z-index: 990;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(460px, calc(100vw - 24px));
+  padding: 10px 14px;
+  background: linear-gradient(135deg, rgba(15, 29, 56, 0.97), rgba(10, 18, 36, 0.97));
+  border: 1px solid #ffd15c;
+  border-left: 4px solid #ffd15c;
+  border-radius: 4px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), 0 0 16px rgba(255, 209, 92, 0.28);
+  opacity: 0;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.tut-gift-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.tgt-icon {
+  font-size: 24px;
+  flex-shrink: 0;
+}
+.tgt-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: #d7e6ff;
+}
+.tgt-body b {
+  font-size: 13px;
+  color: #ffd15c;
+}
+
+/* Phone Landscape (e.g. 844x390) Responsive Optimization */
+@media (max-height: 520px) {
+  .tut-dialog {
+    width: min(560px, calc(100vw - 28px));
+    padding: 8px 12px;
+    gap: 6px;
+    max-height: calc(100dvh - 14px);
+  }
+  .tut-dialog.pos-bottom,
+  .tut-dialog.pos-top-safe,
+  .tut-dialog.pos-center {
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .tut-head {
+    padding-bottom: 5px;
+  }
+  .tut-avatar-frame {
+    width: 56px;
+    height: 56px;
+    flex: 0 0 56px;
+  }
+  .tut-title {
+    font-size: 13.5px;
+  }
+  .tut-text {
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  .tut-extra-chips {
+    gap: 4px;
+    margin-top: 3px;
+  }
+  .tut-chip {
+    font-size: 9.5px;
+    padding: 1px 5px;
+  }
+  .tut-foot {
+    padding-top: 5px;
+  }
+  .tut-ring-label {
+    display: none;
+  }
+  .first-race-tip {
+    top: 46px;
+    padding: 4px 10px;
+    font-size: 10.5px;
+    max-width: min(460px, calc(100vw - 20px));
+  }
+  .tut-gift-toast {
+    bottom: 12px;
+    padding: 7px 11px;
+  }
+}

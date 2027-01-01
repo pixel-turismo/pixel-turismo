@@ -151,9 +151,31 @@ export function computeDynamicRacePrize(laps, aiTier = "PRO", aiCount = 5, pos =
 
 const STORAGE_KEY = "pixel_turismo_save_v1";
 const LEGACY_STORAGE_KEY = "pixel_turismo_gt98_save_v1";
+const TUTORIAL_STORAGE_KEY = "pixel_turismo_tutorial_completed";
+const FIRST_RACE_TIP_KEY = "pixel_turismo_first_race_tip_shown";
+const TUTORIAL_WELCOME_GIFT_CR = 5000;
 const FIXED_DT = 1 / 120;
 const MAX_FRAME_DT = 0.05;
 const MAX_PHYSICS_STEPS = 8;
+
+function isVeteranSave(save) {
+  if (!save || typeof save !== "object") return false;
+  if ((save.stats?.racesFinished || 0) > 0) return true;
+  if (Object.keys(save.bestLaps || {}).length > 0) return true;
+  if (Object.keys(save.bestPositions || {}).length > 0) return true;
+  if (Object.keys(save.upgrades || {}).length > 0) return true;
+  if (Object.keys(save.cafeClaimed || {}).length > 0) return true;
+  if (Object.keys(save.cafeChampWon || {}).length > 0) return true;
+  if (Object.keys(save.legendTrophies || {}).length > 0) return true;
+  if (save.roadOfLegend) return true;
+  if (save.sennaDuelCleared || save.unlockedTracks?.macau) return true;
+  const starterCount = CAR_DEFS.filter((c) => c.price === 0).length;
+  if (Array.isArray(save.unlockedCars) && save.unlockedCars.length > starterCount) return true;
+  if (typeof save.credits === "number" && save.credits !== 15000) return true;
+  if (save.licenses && Object.values(save.licenses).some((r) => r && r.medal && r.medal !== "none")) return true;
+  if (save.missions && Object.values(save.missions).some((r) => r && r.medal && r.medal !== "none")) return true;
+  return false;
+}
 
 const DEFAULT_TOUCH_LAYOUT = {
   customized: false,
@@ -354,6 +376,9 @@ function defaultSave() {
       touchMode: "auto",
       touchLayout: cloneTouchLayout(null),
       keybindings: normalizeKeybindings(null),
+      tutorialCompleted: false,
+      tutorialGiftClaimed: false,
+      firstRaceTipShown: false,
       steerSensitivity: 1.0,
       camMode: 0,
       assistLineMode: "both",
@@ -471,6 +496,9 @@ export function normalizeSave(raw) {
         : "red",
       touchLayout: cloneTouchLayout(raw.settings?.touchLayout),
       keybindings: normalizeKeybindings(raw.settings?.keybindings),
+      tutorialCompleted: !!raw.settings?.tutorialCompleted,
+      tutorialGiftClaimed: !!raw.settings?.tutorialGiftClaimed,
+      firstRaceTipShown: !!raw.settings?.firstRaceTipShown,
     },
   };
 }
@@ -891,6 +919,12 @@ class PixelTurismoApp {
     this._updateTitleCaption();
     this._updateGlobalBar();
     this._handleViewportResize();
+    this._tutActive = false;
+    this._tutStepIdx = 0;
+    this._tutGiftToastTimer = null;
+    this._firstRaceTipTimer = null;
+    this._tutAutoTimer = null;
+    this._maybeAutoStartTutorial();
     setInterval(() => this._updateGlobalClock(), 15000);
 
     this.lastFrameTime = performance.now();
@@ -1226,6 +1260,9 @@ class PixelTurismoApp {
     const hud = document.getElementById("hud");
     hud.classList.add("hidden");
     hud.classList.remove("cockpit-active");
+    if (name !== "RACING") {
+      this._hideFirstRaceTip();
+    }
     const cinema = document.getElementById("finish-cinema");
     if (cinema) cinema.classList.add("hidden");
 
@@ -1767,6 +1804,38 @@ class PixelTurismoApp {
       };
     }
     this._bindUiCustomizeModal();
+
+    const btnDrawerGuide = document.getElementById("btn-drawer-guide");
+    if (btnDrawerGuide) {
+      btnDrawerGuide.onclick = () => {
+        unlockAudio();
+        this._togglePtDrawer(false);
+        this._startTutorial({ fromMenu: true });
+      };
+    }
+    document.getElementById("btn-tut-skip")?.addEventListener("click", () => {
+      unlockAudio();
+      this._finishTutorial({ skipped: true });
+    });
+    document.getElementById("btn-tut-prev")?.addEventListener("click", () => {
+      unlockAudio();
+      if (this._tutStepIdx > 0) {
+        this._tutStepIdx--;
+        this.audio?.playBeep?.(560, 0.05, "triangle");
+        this._renderTutorialStep();
+      }
+    });
+    document.getElementById("btn-tut-next")?.addEventListener("click", () => {
+      unlockAudio();
+      const steps = this._getTutorialSteps();
+      if (this._tutStepIdx < steps.length - 1) {
+        this._tutStepIdx++;
+        this.audio?.playBeep?.(680, 0.055, "triangle");
+        this._renderTutorialStep();
+      } else {
+        this._finishTutorial({ skipped: false });
+      }
+    });
 
     // World Circuits Interactive Map Pin clicks
     const mapPinsGroup = document.getElementById("wc-map-pins");
@@ -3382,6 +3451,19 @@ class PixelTurismoApp {
     window.addEventListener("keydown", (e) => {
       this.audio.ensureContext();
       if (this._handleKeybindingCapture(e)) return;
+      if (this._tutActive) {
+        if (e.code === "Escape") {
+          e.preventDefault();
+          if (!e.repeat) this._finishTutorial({ skipped: true });
+        } else if (e.code === "ArrowRight" || e.code === "Enter") {
+          e.preventDefault();
+          if (!e.repeat) document.getElementById("btn-tut-next")?.click();
+        } else if (e.code === "ArrowLeft") {
+          e.preventDefault();
+          if (!e.repeat) document.getElementById("btn-tut-prev")?.click();
+        }
+        return;
+      }
       const kb = normalizeKeybindings(this.keybindings || this.save?.settings?.keybindings);
       if (this.state === "RACING") {
         if ([kb.boost, "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Escape"].includes(e.code)) {
@@ -5910,6 +5992,7 @@ class PixelTurismoApp {
         banner.textContent = "GO!!";
         banner.classList.remove("hidden");
         this.bannerTimer = 1.1;
+        this._maybeTriggerFirstRaceTip();
       }
       return;
     }
@@ -6349,6 +6432,358 @@ class PixelTurismoApp {
         this._showNextTrophyToast();
       }, 340);
     }, 3500);
+  }
+
+  _isTouchPreferred() {
+    if (this.touchMode === "on") return true;
+    if (this.touchMode === "off") return false;
+    return Boolean(
+      this.touchDetected ||
+        (window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
+    );
+  }
+
+  _maybeAutoStartTutorial() {
+    let lsDone = false;
+    try {
+      lsDone = localStorage.getItem(TUTORIAL_STORAGE_KEY) === "1";
+    } catch (_) {}
+    if (lsDone || this.save.settings?.tutorialCompleted) return;
+
+    if (isVeteranSave(this.save)) {
+      // Veteran saves silently skip onboarding and first-race tip forever
+      this.save.settings.tutorialCompleted = true;
+      this.save.settings.firstRaceTipShown = true;
+      try {
+        localStorage.setItem(TUTORIAL_STORAGE_KEY, "1");
+        localStorage.setItem(FIRST_RACE_TIP_KEY, "1");
+      } catch (_) {}
+      writeSave(this.save);
+      return;
+    }
+
+    if (this._tutAutoTimer) clearTimeout(this._tutAutoTimer);
+    this._tutAutoTimer = setTimeout(() => {
+      this._tutAutoTimer = null;
+      if (this.state === "TITLE" && !this._tutActive) {
+        this._startTutorial({ fromMenu: false });
+      }
+    }, 450);
+  }
+
+  _getTutorialSteps() {
+    const isTouch = this._isTouchPreferred();
+    const kb = normalizeKeybindings(this.keybindings || this.save?.settings?.keybindings);
+    const kThrottle = formatKeyCode(kb.throttle);
+    const kBrake = formatKeyCode(kb.brake);
+    const kLeft = formatKeyCode(kb.steerLeft);
+    const kRight = formatKeyCode(kb.steerRight);
+    const kBoost = formatKeyCode(kb.boost);
+    const kCam = formatKeyCode(kb.camera);
+    const kReset = formatKeyCode(kb.reset);
+    const kPause = formatKeyCode(kb.pause);
+
+    const step4Desktop = {
+      title: "操作與控制提示（電腦鍵盤）",
+      text:
+        `你目前已套用嘅按鍵設定如下！亦支援 <b>PlayStation / 標準手掣 (R2/L2 線性油門煞車)</b>，隨時可到 <b>PT Menu → 控制與佈局設定</b> 自由改掣。`,
+      chips: [
+        { k: `${kThrottle}/${kLeft}/${kBrake}/${kRight}`, l: "駕駛" },
+        { k: kBoost, l: "甩尾 / MOM" },
+        { k: kCam, l: "切換視角" },
+        { k: kReset, l: "重置" },
+        { k: kPause, l: "暫停" },
+      ],
+      targets: [
+        { selector: "#screen-title .controls-mini", label: "CONTROLS", pad: 6 },
+        { selector: "#btn-pt-menu", label: "PT MENU", pad: 5 },
+      ],
+      preferredPos: "center",
+    };
+
+    const step4Touch = {
+      title: "操作與控制提示（觸控螢幕）",
+      text:
+        `偵測到你使用觸控裝置！開賽後畫面會顯示多點觸控方向鍵／油門煞車與 <b>MOM 電能加速</b>（單撳自動全油門）。想調整位置大細，可隨時入 <b>PT Menu → 控制與佈局設定</b> 自由拖曳按鍵同速度儀錶板！`,
+      chips: [
+        { k: "多點觸控", l: "同時油門 + MOM" },
+        { k: "LAYOUT", l: "拖曳按鍵 & 錶板" },
+      ],
+      targets: [{ selector: "#btn-pt-menu", label: "PT MENU", pad: 6 }],
+      preferredPos: "center",
+    };
+
+    return [
+      {
+        title: "歡迎來到 Pixel Turismo！",
+        text:
+          `歡迎加入車手生涯！喺呢度你可以<b>買車、改裝、考執照</b>，仲可以挑戰全球 <b>10 條真實賽道</b>同 <b>40 架經典傳奇名車</b>，一步步登上巔峰！`,
+        chips: [],
+        targets: [{ selector: "#screen-title .title-center-window", label: "3D SHOWCASE", pad: 6 }],
+        preferredPos: "bottom",
+      },
+      {
+        title: "揀車、積分與 PP 改裝系統",
+        text:
+          `頂部狀態列隨時顯示你嘅 <b>Cr 獎金</b>同目前座駕嘅 <b>PP 性能點數</b>。入去 <b>GARAGE 車庫</b> 即可購買新車與升級零件——記得改裝會令 <b>PP 上升</b>，部份主題錦標賽設有 PP 上限！`,
+        chips: [],
+        targets: [
+          { selector: "#btn-gt-bar-car", label: "CR & PP", pad: 5 },
+          { selector: "#btn-garage", label: "GARAGE", pad: 5 },
+        ],
+        preferredPos: "center",
+      },
+      {
+        title: "新手推薦起步路線",
+        text:
+          `第一次玩唔知由邊度開始？建議先去 <b>PT CAFÉ</b> 領取新手目標書，或者去 <b>LICENSE</b> 考 B 級牌熟習煞車同轉彎手感，之後再去 <b>WORLD CIRCUITS</b> 刷錢同挑戰 <b>Ghost 幽靈車</b>！`,
+        chips: [],
+        targets: [
+          { selector: ".venue-circuits-card", label: "WORLD CIRCUITS", pad: 5 },
+          { selector: "#btn-license-center", label: "LICENSE", pad: 5 },
+          { selector: "#btn-cafe", label: "PT CAFÉ", pad: 5 },
+        ],
+        preferredPos: "center",
+      },
+      isTouch ? step4Touch : step4Desktop,
+    ];
+  }
+
+  _startTutorial({ fromMenu = false } = {}) {
+    if (this._tutAutoTimer) {
+      clearTimeout(this._tutAutoTimer);
+      this._tutAutoTimer = null;
+    }
+    this._togglePtDrawer(false);
+    if (this.state !== "TITLE") {
+      this.state = "TITLE";
+      this._showScreen("TITLE");
+    }
+    const overlay = document.getElementById("screen-tutorial");
+    if (!overlay) return;
+
+    const avatarEl = document.getElementById("tut-avatar");
+    if (avatarEl && !avatarEl.innerHTML.trim()) {
+      avatarEl.innerHTML = MASTER_KEN_SVG;
+    }
+
+    this._tutActive = true;
+    this._tutStepIdx = 0;
+    overlay.classList.remove("hidden");
+    if (fromMenu) this.audio?.playBeep?.(660, 0.055, "triangle");
+    this._renderTutorialStep();
+    // Recalculate once after layout settles
+    requestAnimationFrame(() => {
+      if (this._tutActive) this._updateTutorialSpotlight();
+    });
+  }
+
+  _renderTutorialStep() {
+    const steps = this._getTutorialSteps();
+    const idx = Math.max(0, Math.min(steps.length - 1, this._tutStepIdx));
+    this._tutStepIdx = idx;
+    const step = steps[idx];
+    const isLast = idx === steps.length - 1;
+
+    const badgeEl = document.getElementById("tut-step-badge");
+    const titleEl = document.getElementById("tut-title");
+    const textEl = document.getElementById("tut-text");
+    const chipsEl = document.getElementById("tut-extra-chips");
+    const dotsEl = document.getElementById("tut-dots");
+    const prevBtn = document.getElementById("btn-tut-prev");
+    const nextBtn = document.getElementById("btn-tut-next");
+
+    if (badgeEl) badgeEl.textContent = `STEP ${idx + 1} / ${steps.length}`;
+    if (titleEl) titleEl.textContent = step.title;
+    if (textEl) textEl.innerHTML = step.text;
+
+    if (chipsEl) {
+      if (Array.isArray(step.chips) && step.chips.length > 0) {
+        chipsEl.innerHTML = step.chips
+          .map((c) => `<span class="tut-chip"><kbd>${escapeHtml(c.k)}</kbd>${escapeHtml(c.l)}</span>`)
+          .join("");
+        chipsEl.classList.remove("hidden");
+      } else {
+        chipsEl.innerHTML = "";
+        chipsEl.classList.add("hidden");
+      }
+    }
+
+    if (dotsEl) {
+      dotsEl.innerHTML = steps
+        .map((_, i) => `<span class="tut-dot${i === idx ? " active" : ""}"></span>`)
+        .join("");
+    }
+
+    if (prevBtn) prevBtn.disabled = idx === 0;
+    if (nextBtn) {
+      nextBtn.textContent = isLast ? "開始賽車生涯 // LET'S RACE" : "下一步 ▸";
+    }
+
+    this._updateTutorialSpotlight(step);
+  }
+
+  _updateTutorialSpotlight(stepArg = null) {
+    const cutoutsEl = document.getElementById("tut-mask-cutouts");
+    const ringsEl = document.getElementById("tut-rings-layer");
+    const dialogEl = document.getElementById("tut-dialog");
+    const svgEl = document.getElementById("tut-spotlight-svg");
+    if (!cutoutsEl || !ringsEl || !dialogEl || !svgEl) return;
+
+    const steps = this._getTutorialSteps();
+    const step = stepArg || steps[this._tutStepIdx] || steps[0];
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    svgEl.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    cutoutsEl.innerHTML = "";
+    ringsEl.innerHTML = "";
+
+    const targets = Array.isArray(step.targets) ? step.targets : [];
+    for (const t of targets) {
+      const el = document.querySelector(t.selector);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 8 || r.height < 8) continue;
+      const pad = typeof t.pad === "number" ? t.pad : 5;
+      const x = Math.max(2, r.left - pad);
+      const y = Math.max(2, r.top - pad);
+      const w = Math.min(vw - x - 2, r.width + pad * 2);
+      const h = Math.min(vh - y - 2, r.height + pad * 2);
+      if (w <= 4 || h <= 4) continue;
+
+      const maskRect = document.createElementNS(svgNS, "rect");
+      maskRect.setAttribute("x", String(Math.round(x)));
+      maskRect.setAttribute("y", String(Math.round(y)));
+      maskRect.setAttribute("width", String(Math.round(w)));
+      maskRect.setAttribute("height", String(Math.round(h)));
+      maskRect.setAttribute("rx", "6");
+      maskRect.setAttribute("ry", "6");
+      maskRect.setAttribute("fill", "black");
+      cutoutsEl.appendChild(maskRect);
+
+      const ring = document.createElement("div");
+      ring.className = "tut-highlight-ring";
+      ring.style.left = `${Math.round(x)}px`;
+      ring.style.top = `${Math.round(y)}px`;
+      ring.style.width = `${Math.round(w)}px`;
+      ring.style.height = `${Math.round(h)}px`;
+      if (t.label) {
+        const lbl = document.createElement("span");
+        lbl.className = "tut-ring-label";
+        lbl.textContent = t.label;
+        ring.appendChild(lbl);
+      }
+      ringsEl.appendChild(ring);
+    }
+
+    dialogEl.classList.remove("pos-bottom", "pos-center", "pos-top-safe");
+    if (vh <= 520) {
+      dialogEl.classList.add("pos-center");
+    } else if (step.preferredPos === "bottom") {
+      dialogEl.classList.add("pos-bottom");
+    } else if (step.preferredPos === "top-safe") {
+      dialogEl.classList.add("pos-top-safe");
+    } else {
+      dialogEl.classList.add("pos-center");
+    }
+  }
+
+  _finishTutorial({ skipped = false } = {}) {
+    this._tutActive = false;
+    document.getElementById("screen-tutorial")?.classList.add("hidden");
+
+    this.save.settings.tutorialCompleted = true;
+    try {
+      localStorage.setItem(TUTORIAL_STORAGE_KEY, "1");
+    } catch (_) {}
+
+    let grantedGift = false;
+    if (!skipped && !this.save.settings.tutorialGiftClaimed) {
+      this.save.settings.tutorialGiftClaimed = true;
+      this.save.credits = Math.max(0, Math.floor((this.save.credits || 0) + TUTORIAL_WELCOME_GIFT_CR));
+      grantedGift = true;
+    }
+
+    writeSave(this.save);
+    this._updateGlobalBar();
+    const crDisp = document.getElementById("credits-display");
+    if (crDisp) crDisp.textContent = `CR ${this.save.credits.toLocaleString()}`;
+
+    if (grantedGift) {
+      this.audio?.playTrophyChime?.("bronze");
+      this._showTutorialGiftToast(
+        `新手見面禮 +${TUTORIAL_WELCOME_GIFT_CR.toLocaleString()} Cr 已入帳！`,
+        "先去 PT CAFÉ 領取目標書，或完成首場比賽解鎖「初試啼聲」獎盃！"
+      );
+    } else {
+      this.audio?.playBeep?.(skipped ? 480 : 720, 0.06, "triangle");
+    }
+  }
+
+  _showTutorialGiftToast(title, desc) {
+    const toast = document.getElementById("tut-gift-toast");
+    if (!toast) return;
+    const tEl = document.getElementById("tgt-title");
+    const dEl = document.getElementById("tgt-desc");
+    if (tEl) tEl.textContent = title;
+    if (dEl) dEl.textContent = desc;
+    void toast.offsetWidth;
+    toast.classList.add("show");
+    if (this._tutGiftToastTimer) clearTimeout(this._tutGiftToastTimer);
+    this._tutGiftToastTimer = setTimeout(() => {
+      toast.classList.remove("show");
+      this._tutGiftToastTimer = null;
+    }, 4500);
+  }
+
+  _maybeTriggerFirstRaceTip() {
+    let alreadyShown = false;
+    try {
+      alreadyShown = localStorage.getItem(FIRST_RACE_TIP_KEY) === "1";
+    } catch (_) {}
+    if (alreadyShown || this.save.settings?.firstRaceTipShown) return;
+    if ((this.save.stats?.racesFinished || 0) > 0) {
+      this.save.settings.firstRaceTipShown = true;
+      try {
+        localStorage.setItem(FIRST_RACE_TIP_KEY, "1");
+      } catch (_) {}
+      writeSave(this.save);
+      return;
+    }
+
+    this.save.settings.firstRaceTipShown = true;
+    try {
+      localStorage.setItem(FIRST_RACE_TIP_KEY, "1");
+    } catch (_) {}
+    writeSave(this.save);
+
+    const tipEl = document.getElementById("first-race-tip");
+    if (!tipEl) return;
+    tipEl.classList.remove("hidden", "show");
+    void tipEl.offsetWidth;
+    tipEl.classList.add("show");
+    if (this._firstRaceTipTimer) clearTimeout(this._firstRaceTipTimer);
+    this._firstRaceTipTimer = setTimeout(() => {
+      tipEl.classList.remove("show");
+      this._firstRaceTipTimer = setTimeout(() => {
+        tipEl.classList.add("hidden");
+        this._firstRaceTipTimer = null;
+      }, 460);
+    }, 6000);
+  }
+
+  _hideFirstRaceTip() {
+    if (this._firstRaceTipTimer) {
+      clearTimeout(this._firstRaceTipTimer);
+      this._firstRaceTipTimer = null;
+    }
+    const tipEl = document.getElementById("first-race-tip");
+    if (tipEl) {
+      tipEl.classList.remove("show");
+      tipEl.classList.add("hidden");
+    }
   }
 
   _populateTrophies() {
@@ -8775,6 +9210,7 @@ class PixelTurismoApp {
     this._syncHudCanvasDPR(this.minimapCanvas, this.minimapCtx, 142, 142);
     this._syncHudCanvasDPR(this.tachoCanvas, this.tachoCtx, 300, 214);
     this._syncTouchVisibility();
+    if (this._tutActive) this._updateTutorialSpotlight();
     this._staticFrameDirty = true;
   }
 
