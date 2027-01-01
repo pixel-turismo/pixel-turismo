@@ -3035,12 +3035,12 @@ export const TRACK_DEFS = [
     theme: {
       skyTop: [0.09, 0.44, 0.90],
       skyHorizon: [0.68, 0.88, 0.99],
-      groundColor: [0.22, 0.48, 0.24],
+      groundColor: [0.18, 0.48, 0.20],
       fogColor: [0.74, 0.89, 0.98],
-      fogStart: 350,
-      fogEnd: 1080,
+      fogStart: 460,
+      fogEnd: 1320,
       sunDir: [0.42, 0.86, 0.29],
-      grassTint: [0.78, 0.98, 0.72],
+      grassTint: [0.74, 0.98, 0.68],
       treeStyle: "park_oak",
     },
     lakePoly: [
@@ -3498,35 +3498,37 @@ export function buildTrackInstance(gl, trackDef) {
   const kerbLMask = cleanCyclicMask(rawKerbL, 10, 8);
   const kerbRMask = cleanCyclicMask(rawKerbR, 10, 8);
 
-  // Smoothly expand outer-corner Gravel Traps & Dynamic Barriers on all 6 outdoor circuits (NOT street circuits Monaco/Macau!)
+  // Smoothly expand outer-corner Gravel Traps & Dynamic Barriers on outdoor circuits (compact narrow traps on Albert Park!)
   const rawGravelL = new Uint8Array(n);
   const rawGravelR = new Uint8Array(n);
   if (!isStreetCircuit) {
-    const gravelThresh = trackDef.id === "spa" ? 0.0046 : 0.0056;
+    const gravelThresh = isAlbertPark ? 0.0175 : trackDef.id === "spa" ? 0.0046 : 0.0056;
+    const gPre = isAlbertPark ? 5 : 10;
+    const gPost = isAlbertPark ? 6 : 12;
     for (let i = 0; i < n; i++) {
       if (samples[i].bridge || samples[i].tunnel) continue;
       const c = smoothCurv[i];
       if (c < -gravelThresh) {
         // Right corner (curv < 0) -> OUTSIDE is LEFT (-right): extend ahead for heavy braking + past exit!
-        for (let d = -10; d <= 12; d++) {
+        for (let d = -gPre; d <= gPost; d++) {
           const idx = (i + d + n) % n;
           if (!samples[idx].bridge && !samples[idx].tunnel) rawGravelL[idx] = 1;
         }
       } else if (c > gravelThresh) {
         // Left corner (curv > 0) -> OUTSIDE is RIGHT (+right)
-        for (let d = -10; d <= 12; d++) {
+        for (let d = -gPre; d <= gPost; d++) {
           const idx = (i + d + n) % n;
           if (!samples[idx].bridge && !samples[idx].tunnel) rawGravelR[idx] = 1;
         }
       }
     }
   }
-  const gravelLMask = cleanCyclicMask(rawGravelL, 9, 7);
-  const gravelRMask = cleanCyclicMask(rawGravelR, 9, 7);
+  const gravelLMask = cleanCyclicMask(rawGravelL, isAlbertPark ? 4 : 9, isAlbertPark ? 5 : 7);
+  const gravelRMask = cleanCyclicMask(rawGravelR, isAlbertPark ? 4 : 9, isAlbertPark ? 5 : 7);
 
-  // Compute smoothly tapered outer barrier offsets (widening up to +10.5m around TRUE outer gravel traps)
+  // Compute smoothly tapered outer barrier offsets (widening up to +10.5m around TRUE outer gravel traps; narrow 3.4m on Albert Park!)
   // AND strictly clamp against BOTH inner hairpin self-intersection AND non-adjacent track segments!
-  const extraGravelW = isStreetCircuit ? 0 : isYas ? 8.5 : 10.5;
+  const extraGravelW = isStreetCircuit ? 0 : isAlbertPark ? 3.4 : isYas ? 8.5 : 10.5;
   const rawBarL = new Float32Array(n);
   const rawBarR = new Float32Array(n);
   for (let i = 0; i < n; i++) {
@@ -4000,23 +4002,23 @@ export function buildTrackInstance(gl, trackDef) {
             const wave = Math.sin(xA * 0.018 + zA * 0.014) * 0.06;
             tint = [0.74 + wave * 0.5, 0.96 + wave, 0.72 + wave * 0.4];
           } else if (trackDef.id === "le_mans") {
-            // Warm French Golden-Hour Sarthe woodland floor & sunlit farmland patchwork
+            // Deep lush French Sarthe pine-forest woodland floor & mossy golden-hour meadows
             const fx = Math.floor((xA + 3000) / 180);
             const fz = Math.floor((zA + 3000) / 180);
             const pat = ((fx * 7 + fz * 11) & 5);
             const sartheTints = [
-              [0.54, 0.64, 0.34],
-              [0.64, 0.68, 0.36],
-              [0.44, 0.56, 0.32],
-              [0.68, 0.64, 0.38],
-              [0.50, 0.60, 0.34],
-              [0.58, 0.66, 0.36],
+              [0.26, 0.46, 0.20],
+              [0.32, 0.50, 0.22],
+              [0.22, 0.40, 0.18],
+              [0.36, 0.52, 0.24],
+              [0.24, 0.44, 0.19],
+              [0.30, 0.48, 0.21],
             ];
             tint = sartheTints[pat];
           } else if (trackDef.id === "albert_park") {
-            // Melbourne Albert Park manicured golf fairways & bright lakeside parkland stripes
-            const stripe = ((gx + gz) & 1) === 0 ? 1.04 : 0.96;
-            tint = xA > 60 ? [0.52 * stripe, 0.78 * stripe, 0.46 * stripe] : [0.56 * stripe, 0.80 * stripe, 0.48 * stripe];
+            // Vivid Melbourne Albert Park emerald parkland & manicured lakeside golf fairways
+            const stripe = ((gx + gz) & 1) === 0 ? 1.05 : 0.95;
+            tint = xA > 60 ? [0.36 * stripe, 0.72 * stripe, 0.34 * stripe] : [0.40 * stripe, 0.76 * stripe, 0.36 * stripe];
           } else if (trackDef.id === "yas_marina") {
             // Flat artificial Yas Island & Arabian desert ground — warm yellow-brown sand with subtle wind-swept dune banding!
             cellTile = [0, 3];
@@ -4669,12 +4671,14 @@ export function buildTrackInstance(gl, trackDef) {
 
     // Circuit-specific Flora & Urban Buildings
     const treeStep = isLeMans
-      ? 20
-      : trackDef.theme.treeStyle === "monza_park" || trackDef.theme.treeStyle === "ardennes_pine"
-        ? 8
-        : trackDef.theme.treeStyle === "airfield"
-        ? 34
-        : 12;
+      ? 7
+      : isAlbertPark
+        ? 9
+        : trackDef.theme.treeStyle === "monza_park" || trackDef.theme.treeStyle === "ardennes_pine"
+          ? 8
+          : trackDef.theme.treeStyle === "airfield"
+          ? 34
+          : 12;
 
     if (i % treeStep === 0 && i >= 60 && i <= n - 52 && !s0.tunnel && !s0.bridge) {
       // In Monaco: keep Portier/Tunnel approach (i>=565..635) & Port Hercule seafront (i>=780..1250) on LAND side (+1), never floating out in harbor sea!
@@ -6952,15 +6956,80 @@ export function buildTrackInstance(gl, trackDef) {
       }
     });
 
-    // 4. Deep Second-Row Sarthe Pine Forest Belts flanking Mulsanne, Indianapolis, Arnage & Porsche Curves (chunk-culled!)
-    for (let fi = 120; fi < n - 80; fi += 28) {
+    // 4. Dense Multi-Tier Sarthe Pine & Cypress Forest Belts flanking Dunlop Exit, Esses, Tertre Rouge, Mulsanne, Indianapolis, Arnage & Porsche Curves!
+    // Automatically chunk-culled by SpatialMeshBuilder (only ~15/96 chunks drawn per frame -> 60/120 FPS!)
+    const addLeMansCypress = (pos, seed) => {
+      const ty = getTerrainY(pos[0], pos[2]) - 0.6;
+      const sc = 0.85 + ((seed * 19) % 9) * 0.11;
+      const h = (11.5 + (seed % 5) * 2.1) * sc;
+      const w = (1.9 + ((seed * 3) % 3) * 0.45) * sc;
+      const shade = ((seed * 13) % 7) * 0.015;
+      const c1 = [0.11 + shade, 0.27 + shade * 1.4, 0.11 + shade * 0.6];
+      const c2 = [0.17 + shade, 0.34 + shade * 1.3, 0.13 + shade * 0.7];
+      // Trunk + tall slender French cypress/pine spire (minimal polys, huge visual depth!)
+      mb.addBox(pos[0], ty + 1.8 * sc, pos[2], 0.65, 3.6 * sc, 0.65, [0.30, 0.20, 0.12], [2, 2]);
+      mb.addPrism(pos[0], ty + 2.4 * sc, ty + h * 0.62, -w, pos[2] - w, w, pos[2] + w, -w * 0.52, pos[2] - w * 0.52, w * 0.52, pos[2] + w * 0.52, c1, c2, [3, 0]);
+      mb.addPrism(pos[0], ty + h * 0.52, ty + h, -w * 0.64, pos[2] - w * 0.64, w * 0.64, pos[2] + w * 0.64, -0.22, pos[2] - 0.22, 0.22, pos[2] + 0.22, c2, [c2[0] * 1.15, c2[1] * 1.12, c2[2] * 1.05], [3, 0]);
+    };
+
+    // Row 2 (close forest depth, +18..28m behind barriers) & Row 3 (mid forest depth, +34..48m)
+    for (let fi = 90; fi < n - 75; fi += 10) {
       const fs = samples[fi];
       for (const side of [-1, 1]) {
         const sideBar = side < 0 ? (fs.barrierL ?? barrierOffset) : (fs.barrierR ?? barrierOffset);
-        const dist2 = fs.w * 0.5 + sideBar + 26.0 + ((fi * 7 + (side > 0 ? 11 : 0)) % 22);
-        const tp = Vec3.add(fs.pos, Vec3.scale(fs.right, side * dist2));
-        if (isClearOfTrack(tp, 24.0)) {
-          addCircuitTree(tp, fi * 3 + (side > 0 ? 5 : 1), "ardennes_pine");
+        const dist2 = fs.w * 0.5 + sideBar + 17.5 + ((fi * 7 + (side > 0 ? 11 : 3)) % 12);
+        const tp2 = Vec3.add(fs.pos, Vec3.scale(fs.right, side * dist2));
+        if (isClearOfTrack(tp2, 21.0)) {
+          if ((fi + (side > 0 ? 1 : 0)) % 3 === 0) addLeMansCypress(tp2, fi * 5 + (side > 0 ? 7 : 2));
+          else addCircuitTree(tp2, fi * 3 + (side > 0 ? 5 : 1), "ardennes_pine");
+        }
+        // Staggered 3rd depth row every other step
+        if (fi % 20 === 0) {
+          const dist3 = fs.w * 0.5 + sideBar + 34.0 + ((fi * 13 + (side > 0 ? 9 : 1)) % 16);
+          const tp3 = Vec3.add(fs.pos, Vec3.scale(fs.right, side * dist3));
+          if (isClearOfTrack(tp3, 28.0)) {
+            addLeMansCypress(tp3, fi * 7 + (side > 0 ? 13 : 4));
+          }
+        }
+      }
+    }
+
+    // 5. Continuous Low-Poly Dark-Evergreen Forest Horizon Tree-Walls (eliminates empty flat horizon along all 13.6km woodlands!)
+    const wallStep = 18; // ~58m per canopy ridge segment (only 4 tris per segment, chunk-culled!)
+    for (const wallDist of [50.0, 92.0]) {
+      const isOuter = wallDist > 70.0;
+      for (const side of [-1, 1]) {
+        for (let wi = 105; wi < n - 90; wi += wallStep) {
+          const sA = samples[wi];
+          const sB = samples[Math.min(n - 80, wi + wallStep)];
+          const bA = side < 0 ? (sA.barrierL ?? barrierOffset) : (sA.barrierR ?? barrierOffset);
+          const bB = side < 0 ? (sB.barrierL ?? barrierOffset) : (sB.barrierR ?? barrierOffset);
+          const pA = Vec3.add(sA.pos, Vec3.scale(sA.right, side * (sA.w * 0.5 + bA + wallDist)));
+          const pB = Vec3.add(sB.pos, Vec3.scale(sB.right, side * (sB.w * 0.5 + bB + wallDist)));
+          const mid = [(pA[0] + pB[0]) * 0.5, 0, (pA[2] + pB[2]) * 0.5];
+          if (!isClearOfTrack(pA, 38.0) || !isClearOfTrack(pB, 38.0) || !isClearOfTrack(mid, 38.0)) continue;
+          const yA = getTerrainY(pA[0], pA[2]) - 1.2;
+          const yB = getTerrainY(pB[0], pB[2]) - 1.2;
+          const hA = (isOuter ? 17.5 : 12.5) + ((wi * 11 + (side > 0 ? 5 : 0)) % 7);
+          const hB = (isOuter ? 17.5 : 12.5) + (((wi + wallStep) * 11 + (side > 0 ? 5 : 0)) % 7);
+          const hM = Math.max(hA, hB) + (isOuter ? 4.5 : 3.2);
+          const yM = (yA + yB) * 0.5;
+          const colA = isOuter ? [0.10, 0.22, 0.11] : [0.14, 0.30, 0.13];
+          const colTop = isOuter ? [0.15, 0.27, 0.13] : [0.22, 0.38, 0.15];
+          const v0 = [pA[0], yA, pA[2]];
+          const v1 = [pB[0], yB, pB[2]];
+          const v2 = [pB[0], yB + hB, pB[2]];
+          const v3 = [pA[0], yA + hA, pA[2]];
+          const vPeak = [mid[0], yM + hM, mid[2]];
+          const fNorm = Vec3.scale(sA.right, -side);
+          // Track-facing forest curtain + jagged pine treetop silhouette gable
+          if (side > 0) {
+            mb.addQuad(v0, v1, v2, v3, colA, [3, 0], [0, 0, 1, 1], fNorm);
+            mb.addTri(v3, v2, vPeak, fNorm, colA, colA, colTop, [0, 0], [1, 0], [0.5, 1]);
+          } else {
+            mb.addQuad(v1, v0, v3, v2, colA, [3, 0], [0, 0, 1, 1], fNorm);
+            mb.addTri(v2, v3, vPeak, fNorm, colA, colA, colTop, [0, 0], [1, 0], [0.5, 1]);
+          }
         }
       }
     }
@@ -7060,12 +7129,51 @@ export function buildTrackInstance(gl, trackDef) {
       }
     });
 
-    // 5. Lush Albert Park Parkland & Golf Course Trees (strictly outside lake & road!)
-    for (let gi = 0; gi < 95; gi++) {
-      const gx = -460 + ((gi * 137) % 920);
-      const gz = -620 + ((gi * 193) % 1240);
-      if (isWaterAt(gx, gz) || !isClearOfTrack([gx, 0, gz], 24.0)) continue;
+    // 5. Lush Albert Park Oasis: Parkland Shrubs/Hedges, Lakeside Shade Trees & Perimeter Green Foliage (zero trees in water!)
+    for (let pi = 20; pi < n - 20; pi += 12) {
+      const ps = samples[pi];
+      for (const side of [-1, 1]) {
+        const sideBar = side < 0 ? (ps.barrierL ?? barrierOffset) : (ps.barrierR ?? barrierOffset);
+        const shrubDist = ps.w * 0.5 + sideBar + 5.2 + ((pi * 5 + (side > 0 ? 3 : 0)) % 6);
+        const sp = Vec3.add(ps.pos, Vec3.scale(ps.right, side * shrubDist));
+        if (isWaterAt(sp[0], sp[2]) || !isClearOfTrack(sp, ps.w * 0.5 + sideBar + 2.2)) continue;
+        // Low manicured emerald park hedge / bush cluster right behind the clean track barriers
+        const sy = getTerrainY(sp[0], sp[2]) - 0.2;
+        const bw = 2.6 + (pi % 3) * 0.7;
+        const bh = 1.6 + ((pi * 3) % 3) * 0.45;
+        const bl = 5.2 + (pi % 4) * 1.4;
+        const bCol = (pi + (side > 0 ? 1 : 0)) % 2 === 0 ? [0.16, 0.48, 0.20] : [0.22, 0.56, 0.24];
+        mb.addOrientedBox([sp[0], sy + bh * 0.5, sp[2]], ps.right, [0, 1, 0], ps.tangent, bw, bh, bl, bCol, [3, 0], [bCol[0] * 1.15, bCol[1] * 1.12, bCol[2] * 1.08]);
+
+        // Second-row leafy eucalyptus / park oak shade tree behind the shrubs
+        if (pi % 24 === 0) {
+          const tDist = ps.w * 0.5 + sideBar + 18.0 + ((pi * 11 + (side > 0 ? 7 : 2)) % 14);
+          const tp = Vec3.add(ps.pos, Vec3.scale(ps.right, side * tDist));
+          if (!isWaterAt(tp[0], tp[2]) && isClearOfTrack(tp, 19.0)) {
+            addCircuitTree(tp, pi * 5 + (side > 0 ? 9 : 1), "park_oak");
+          }
+        }
+      }
+    }
+    // Broad Albert Park Golf Course & Lakeside Parkland Groves (160 leafy trees, strictly outside lake & road!)
+    for (let gi = 0; gi < 160; gi++) {
+      const gx = -540 + ((gi * 137) % 1080);
+      const gz = -660 + ((gi * 193) % 1320);
+      if (isWaterAt(gx, gz) || !isClearOfTrack([gx, 0, gz], 22.0)) continue;
       addCircuitTree([gx, 0, gz], gi * 7 + 3, "park_oak");
+    }
+    // Distant Melbourne bayside & South Yarra low urban roofline silhouettes surrounding the outer park edge
+    for (let sb = 0; sb < 22; sb++) {
+      const ang = (sb / 22) * Math.PI * 2;
+      // Leave north CBD skyline sector clear
+      if (Math.sin(ang) < -0.68) continue;
+      const rx = Math.cos(ang) * 690;
+      const rz = Math.sin(ang) * 760;
+      if (!isClearOfTrack([rx, 0, rz], 75.0)) continue;
+      const ry = getTerrainY(rx, rz) - 0.8;
+      const bh = 14 + (sb % 4) * 7;
+      const col = sb % 2 === 0 ? [0.76, 0.80, 0.84] : [0.84, 0.82, 0.78];
+      mb.addBox(rx, ry + bh * 0.5, rz, 38, bh, 32, col, [0, 5]);
     }
   }
 
