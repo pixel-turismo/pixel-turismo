@@ -2268,8 +2268,8 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
       addCockpitStrut(body, [rGearX, 0.21, rearZ - 0.16], [rHubX, 0.23, rearZ], 0.028, 0.018, carbon);
       addCockpitStrut(body, [rGearX, 0.31, rearZ], [rHubX, 0.31, rearZ], 0.024, 0.024, metalCol);
 
-      // Sculpted Aero Wing Mirrors on slim stalks
-      addCockpitStrut(body, [s * 0.34, 0.54, 0.56], [s * 0.52, 0.62, 0.62], 0.018, 0.018, carbon);
+      // Sculpted Aero Wing Mirrors on slim stalks (anchored firmly into monocoque flank)
+      addCockpitStrut(body, [s * 0.24, 0.48, 0.56], [s * 0.52, 0.62, 0.62], 0.020, 0.020, carbon);
       body.addBox(s * 0.54, 0.63, 0.63, 0.13, 0.055, 0.08, mirrorCol, [2, 2], mirrorAccent);
     }
 
@@ -2332,8 +2332,9 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(0, 0.48, -1.92, 1.02, 0.055, 0.22, carbon);
     body.addBox(0, 0.72, -1.86, 0.05, 0.42, 0.18, carbon);
     body.addBox(0, 0.86, -1.86, 0.08, 0.14, 0.24, carbon);
-    // Sculpted Rear Diffuser + Center F1 Exhaust + Rain LED
+    // Sculpted Rear Diffuser + Gearbox Crash Structure + Center F1 Exhaust + Rain LED
     body.addPrism(0, 0.12, 0.26, -0.50, -1.96, 0.50, -1.58, -0.44, -1.94, 0.44, -1.62, carbon);
+    body.addPrism(0, 0.14, 0.50, -0.16, -1.88, 0.16, -1.36, -0.09, -1.84, 0.09, -1.36, carbon);
     body.addBox(0, 0.36, -1.94, 0.11, 0.11, 0.14, [0.58, 0.60, 0.65]);
     activeWing.addBox(0, 0, 0, 1.04, 0.055, 0.30, accent);
     brakeLights.addBox(0, 0.30, -1.98, 0.13, 0.14, 0.08, [1.0, 0.15, 0.15]);
@@ -2385,6 +2386,7 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     if (!isMp4) {
       body.addPrism(0, coverH - 0.14, coverH + 0.02, -0.12, -0.32, 0.12, -0.04, -0.09, -0.28, 0.09, -0.06, primary, carbon);
       body.addBox(0, coverH - 0.05, -0.04, 0.15, 0.13, 0.05, [0.04, 0.05, 0.07]);
+      body.addBox(0, coverH + 0.03, -0.15, 0.045, 0.09, 0.11, carbon);
       body.addBox(0, coverH + 0.07, -0.15, 0.28, 0.035, 0.065, accent2);
     } else {
       body.addPrism(0, 0.58, 0.74, -0.11, -0.22, 0.11, -0.06, -0.07, -0.20, 0.07, -0.08, carbon);
@@ -2428,8 +2430,10 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addPrism(rwW * 0.5, rwY - 0.46, rwY + 0.08, -0.025, -2.08, 0.025, -1.64, -0.02, -2.04, 0.02, -1.68, rwEndCol);
     body.addBox(0, rwY, -1.88, rwW, 0.06, 0.32, isBgp ? accent : isMp4 ? accent : isFw14 ? accent : primary);
     body.addBox(0, rwY - 0.26, -1.88, rwW * 0.96, 0.055, 0.20, carbon);
-    // Rear diffuser + center exhaust + rain light
+    // Rear diffuser + gearbox crash structure + central wing pylon + exhaust + rain light
     body.addPrism(0, 0.11, 0.25, -0.48, -1.94, 0.48, -1.56, -0.42, -1.92, 0.42, -1.60, carbon);
+    body.addPrism(0, 0.14, rwY - 0.24, -0.15, -1.88, 0.15, -1.36, -0.08, -1.84, 0.08, -1.36, carbon);
+    body.addBox(0, rwY - 0.14, -1.88, 0.05, 0.30, 0.16, carbon);
     body.addBox(0, 0.34, -1.92, 0.11, 0.11, 0.14, [0.58, 0.60, 0.65]);
     brakeLights.addBox(0, 0.28, -1.96, 0.13, 0.14, 0.08, [1.0, 0.15, 0.15]);
 
@@ -2470,6 +2474,7 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(0, 0.74, -0.98, 0.045, 0.34, 1.12, primary);
     body.addPrism(0, 0.68, 0.90, -0.13, -0.34, 0.13, -0.04, -0.10, -0.30, 0.10, -0.06, primary, carbon);
     body.addBox(0, 0.80, -0.04, 0.16, 0.14, 0.05, [0.04, 0.05, 0.07]);
+    body.addBox(0, 0.91, -0.16, 0.045, 0.09, 0.11, carbon);
     body.addBox(0, 0.95, -0.16, 0.34, 0.035, 0.07, accent);
     // Sculpted Driver Helmet + Visor
     body.addPrism(0, 0.52, 0.70, -0.12, 0.05, 0.12, 0.30, -0.09, 0.08, 0.09, 0.27, [0.46, 0.14, 0.62]);
@@ -2487,6 +2492,8 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(0, 0.90, -1.98, 1.12, 0.06, 0.32, accent);
     body.addBox(0, 0.62, -1.98, 1.08, 0.055, 0.22, carbon);
     body.addPrism(0, 0.11, 0.26, -0.54, -2.02, 0.54, -1.62, -0.46, -2.00, 0.46, -1.66, carbon);
+    body.addPrism(0, 0.14, 0.64, -0.16, -1.94, 0.16, -1.42, -0.08, -1.90, 0.08, -1.42, carbon);
+    body.addBox(0, 0.76, -1.98, 0.05, 0.30, 0.16, carbon);
     body.addBox(0, 0.35, -2.00, 0.12, 0.12, 0.15, [0.58, 0.60, 0.65]);
     brakeLights.addBox(0, 0.28, -2.04, 0.13, 0.14, 0.08, [1.0, 0.15, 0.15]);
 
@@ -2648,9 +2655,78 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   // === SCULPTED MULTI-SECTION BEVELED & TAPERED BODY SHELL (Zero Boxy Slabs!) ===
   const beltY = 0.26 + bodyHeight * 0.44;
   const topY = 0.26 + bodyHeight;
-  const noseMidZ = 0.55 + (hz - 0.55) * 0.60;
+  const hoodStartZ = 0.55;
+  const cowlSlopeEndZ = Math.min(hoodStartZ + 0.22, hoodStartZ + (hz - hoodStartZ) * 0.22);
+  const noseMidZ = hoodStartZ + (hz - hoodStartZ) * 0.60;
+  const noseTipEndZ = hz - 0.08;
   const noseMidY = 0.26 + noseHeight * 0.96;
   const noseTipY = 0.26 + noseHeight * 0.68;
+
+  // Exact piecewise height of the sloped front hood surface at any Z (used by all stripes, pop-ups, vents & scoops)
+  const hoodYAt = (z) => {
+    if (z <= hoodStartZ) return topY;
+    if (z <= cowlSlopeEndZ) {
+      const t = (z - hoodStartZ) / Math.max(0.01, cowlSlopeEndZ - hoodStartZ);
+      return topY + (noseMidY - topY) * t;
+    }
+    if (z <= noseMidZ) return noseMidY;
+    if (z >= noseTipEndZ) return noseTipY;
+    const t = (z - noseMidZ) / Math.max(0.01, noseTipEndZ - noseMidZ);
+    return noseMidY + (noseTipY - noseMidY) * t;
+  };
+
+  // Renders a flat or sloped patch flush against hoodYAt(z) across any Z span (zero floating, zero clipping)
+  const addHoodPatch = (cx, z0, z1, width, thick, color, lift = 0) => {
+    const a0 = Math.min(z0, z1);
+    const b1 = Math.max(z0, z1);
+    if (b1 - a0 < 0.005) return;
+    const cuts = [a0];
+    for (const bp of [hoodStartZ, cowlSlopeEndZ, noseMidZ, noseTipEndZ]) {
+      if (bp > a0 + 0.005 && bp < b1 - 0.005) cuts.push(bp);
+    }
+    cuts.push(b1);
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const za = cuts[i];
+      const zb = cuts[i + 1];
+      const ya = hoodYAt(za) + lift;
+      const yb = hoodYAt(zb) + lift;
+      const dz = zb - za;
+      const dy = yb - ya;
+      const segLen = Math.hypot(dz, dy);
+      if (segLen < 0.004) continue;
+      const fwd = [0, dy / segLen, dz / segLen];
+      const up = [0, dz / segLen, -dy / segLen];
+      // Embed bottom 25% slightly inside hood shell so there is never an edge gap or z-fighting
+      const off = thick * 0.25;
+      const center = [
+        cx,
+        (ya + yb) * 0.5 + up[1] * off,
+        (za + zb) * 0.5 + up[2] * off,
+      ];
+      body.addOrientedBox(center, [1, 0, 0], up, fwd, width, thick, segLen + 0.006, color);
+    }
+  };
+
+  // Renders a thin solid shark fin blade spanning [zRear..zFront] from yBot up to tapered [yTopRear..yTopFront]
+  const addTaperedFin = (cx, thickness, zRear, zFront, yBot, yTopRear, yTopFront, color) => {
+    const hx = thickness * 0.5;
+    const r0 = [cx - hx, yBot, zRear];
+    const r1 = [cx + hx, yBot, zRear];
+    const f0 = [cx - hx, yBot, zFront];
+    const f1 = [cx + hx, yBot, zFront];
+    const tr0 = [cx - hx, yTopRear, zRear];
+    const tr1 = [cx + hx, yTopRear, zRear];
+    const tf0 = [cx - hx, yTopFront, zFront];
+    const tf1 = [cx + hx, yTopFront, zFront];
+    const dark = [color[0] * 0.86, color[1] * 0.86, color[2] * 0.86];
+    // Left & right blade faces
+    body.addQuad(r0, f0, tf0, tr0, dark, [2, 2]);
+    body.addQuad(f1, r1, tr1, tf1, dark, [2, 2]);
+    // Top spine, rear edge & front edge
+    body.addQuad(tf0, tf1, tr1, tr0, color, [2, 2]);
+    body.addQuad(r1, r0, tr0, tr1, color, [2, 2]);
+    body.addQuad(f0, f1, tf1, tf0, color, [2, 2]);
+  };
 
   // 1. Lower rocker undercut (tapers inward at bottom like real sculpted side sills & bumper aprons)
   body.addPrism(
@@ -2663,27 +2739,35 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   body.addPrism(
     0, beltY, topY,
     -hw * 1.00, -hz + 0.02, hw * 1.00, 0.58,
-    -hw * 0.89, -hz + 0.12, hw * 0.89, 0.55,
+    -hw * 0.89, -hz + 0.12, hw * 0.89, hoodStartZ,
     primary
   );
-  // 3. 2-stage aerodynamic sloped hood & beveled nose (eliminates vertical brick front!)
+  // 3. Seamless 3-segment aerodynamic sloped hood & beveled nose (matches hoodYAt(z) 1:1!)
+  if (topY > noseMidY + 0.008) {
+    body.addPrism(
+      0, noseMidY - 0.02, topY,
+      -hw * 0.91, hoodStartZ - 0.02, hw * 0.91, cowlSlopeEndZ,
+      -hw * 0.89, hoodStartZ - 0.02, hw * 0.89, hoodStartZ + 0.01,
+      primary
+    );
+  }
   body.addPrism(
     0, 0.23, noseMidY,
-    -hw * 0.93, 0.55, hw * 0.93, noseMidZ,
-    -hw * 0.90, 0.55, hw * 0.90, noseMidZ,
+    -hw * 0.93, hoodStartZ, hw * 0.93, noseMidZ,
+    -hw * 0.90, hoodStartZ, hw * 0.90, noseMidZ,
     primary
   );
   body.addPrism(
     0, 0.22, noseTipY,
     -hw * 0.92, noseMidZ, hw * 0.92, hz,
-    -hw * 0.82, noseMidZ, hw * 0.82, hz - 0.08,
+    -hw * 0.82, noseMidZ, hw * 0.82, noseTipEndZ,
     primary
   );
-  // Smooth upper hood wedge bridging cowl to nose tip
+  // Upper sloped hood wedge bridging flat mid-nose cleanly down to nose tip (zero shelf, zero gap!)
   body.addPrism(
-    0, noseTipY - 0.04, noseMidY,
-    -hw * 0.88, 0.55, hw * 0.88, hz - 0.14,
-    -hw * 0.84, 0.55, hw * 0.84, noseMidZ + 0.08,
+    0, noseTipY, noseMidY,
+    -hw * 0.86, hoodStartZ, hw * 0.86, noseTipEndZ,
+    -hw * 0.86, hoodStartZ, hw * 0.86, noseMidZ,
     primary
   );
 
@@ -2700,6 +2784,28 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
   const isOpenTarga = !!carDef.openTarga;
   const isHotHatch = carDef.bodyStyle === "hot_hatch";
   const isFastback240 = carDef.bodyStyle === "classic_fastback";
+
+  // Helper for classic pop-up headlight pods seated snugly into sloped hood (zero air gap!)
+  const addPopUpHeadlight = (cx, popZ, podW, podD, podRise) => {
+    const zBack = popZ - podD * 0.5;
+    const zFront = popZ + podD * 0.5;
+    const yBack = hoodYAt(zBack);
+    const yFront = hoodYAt(zFront);
+    const yBot = Math.min(yBack, yFront) - 0.04;
+    const yTop = Math.max(yBack, yFront) + podRise;
+    const hwPod = podW * 0.5;
+    body.addPrism(
+      cx, yBot, yTop,
+      -hwPod, zBack, hwPod, zFront,
+      -hwPod * 0.94, zBack, hwPod * 0.94, zFront - 0.02,
+      primary
+    );
+    // Glowing lens flush on front face of the exposed upper portion above the sloped hood
+    const lensH = Math.max(0.055, (yTop - yFront) * 0.68);
+    const lensY = yFront + lensH * 0.5 + 0.008;
+    body.addBox(cx, lensY, zFront - 0.012, podW * 0.78, lensH, 0.028, [0.08, 0.09, 0.12]);
+    body.addBox(cx, lensY, zFront + 0.002, podW * 0.70, lensH * 0.76, 0.022, headlight);
+  };
 
   if (isRoadster || isOpenTarga) {
     // Open-top Roadster / Targa (MX-5 NA8C, Honda S2000 AP1, Porsche Carrera GT)
@@ -2725,11 +2831,9 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
       body.addBox(0.46, roofY0 + 0.16, -0.82, 0.05, 0.28, 0.06, [0.80, 0.82, 0.86]);
     }
     if (carDef.bodyStyle === "roadster_na") {
-      // Classic Raised Pop-Up Headlights ONLY on MX-5 NA8C
-      body.addBox(-hw * 0.62, 0.26 + noseHeight + 0.04, hz - 0.36, 0.28, 0.12, 0.24, primary);
-      body.addBox(hw * 0.62, 0.26 + noseHeight + 0.04, hz - 0.36, 0.28, 0.12, 0.24, primary);
-      body.addBox(-hw * 0.62, 0.26 + noseHeight + 0.04, hz - 0.23, 0.22, 0.09, 0.04, headlight);
-      body.addBox(hw * 0.62, 0.26 + noseHeight + 0.04, hz - 0.23, 0.22, 0.09, 0.04, headlight);
+      // Classic Raised Pop-Up Headlights ONLY on MX-5 NA8C (seated flush into sloped hood)
+      addPopUpHeadlight(-hw * 0.56, hz - 0.38, 0.25, 0.20, 0.068);
+      addPopUpHeadlight(hw * 0.56, hz - 0.38, 0.25, 0.20, 0.068);
     }
   } else {
     const cabBotW = hw * (isAE86 || isHotHatch ? 0.84 : 0.80);
@@ -2769,23 +2873,25 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(0, 0.36, hz + 0.03, bodyWidth + 0.03, 0.20, 0.18, accent);
     body.addBox(0, 0.23, hz + 0.05, bodyWidth + 0.01, 0.07, 0.14, carbon);
     body.addBox(0, 0.37, -hz - 0.03, bodyWidth + 0.03, 0.22, 0.18, accent);
-    // Classic Raised Pop-Up Headlights (跳燈)
-    body.addBox(-hw * 0.64, 0.26 + noseHeight + 0.05, hz - 0.34, 0.30, 0.12, 0.24, primary);
-    body.addBox(hw * 0.64, 0.26 + noseHeight + 0.05, hz - 0.34, 0.30, 0.12, 0.24, primary);
-    body.addBox(-hw * 0.64, 0.26 + noseHeight + 0.05, hz - 0.21, 0.24, 0.09, 0.04, headlight);
-    body.addBox(hw * 0.64, 0.26 + noseHeight + 0.05, hz - 0.21, 0.24, 0.09, 0.04, headlight);
-    // Black Rear Ducktail Lip Spoiler + Hatch Louver Strip
-    body.addBox(0, 0.26 + bodyHeight + 0.06, -hz + 0.16, bodyWidth * 0.90, 0.09, 0.22, accent);
-    body.addBox(0, 0.26 + bodyHeight - 0.02, -hz + 0.01, bodyWidth * 0.88, 0.18, 0.04, carbon);
+    // Classic Raised Pop-Up Headlights (跳燈) — seated flush into sloped hood
+    addPopUpHeadlight(-hw * 0.58, hz - 0.36, 0.27, 0.21, 0.072);
+    addPopUpHeadlight(hw * 0.58, hz - 0.36, 0.27, 0.21, 0.072);
+    // Black Rear Ducktail Lip Spoiler + Hatch Louver Strip (anchored firmly into rear deck)
+    body.addBox(0, 0.26 + bodyHeight + 0.03, -hz + 0.16, bodyWidth * 0.90, 0.09, 0.22, accent);
+    body.addBox(0, 0.26 + bodyHeight - 0.02, -hz + 0.06, bodyWidth * 0.88, 0.18, 0.08, carbon);
   }
 
   // Porsche 911 sloped fastback rear + iconic raised round headlight pods + roof strakes
   if (carDef.bodyStyle === "porsche_911") {
     body.addPrism(0, 0.55, roofY1 - 0.08, -hw * 0.72, -hz + 0.15, hw * 0.72, cabinZ0 + 0.1, -hw * 0.58, -hz + 0.4, hw * 0.58, cabinZ0 + 0.1, primary);
-    body.addBox(-hw * 0.68, 0.28 + noseHeight, hz - 0.45, 0.34, 0.14, 0.52, primary);
-    body.addBox(hw * 0.68, 0.28 + noseHeight, hz - 0.45, 0.34, 0.14, 0.52, primary);
-    body.addBox(-0.36, roofY1 + 0.04, -0.25, 0.04, 0.08, 0.9, carbon);
-    body.addBox(0.36, roofY1 + 0.04, -0.25, 0.04, 0.08, 0.9, carbon);
+    const podZ0 = hz - 0.70;
+    const podZ1 = hz - 0.18;
+    const podBot = Math.min(hoodYAt(podZ0), hoodYAt(podZ1)) - 0.03;
+    const podTop = Math.max(hoodYAt(podZ0), hoodYAt(podZ1)) + 0.055;
+    body.addPrism(-hw * 0.64, podBot, podTop, -0.15, podZ0, 0.15, podZ1, -0.12, podZ0 + 0.04, 0.12, podZ1 - 0.12, primary);
+    body.addPrism(hw * 0.64, podBot, podTop, -0.15, podZ0, 0.15, podZ1, -0.12, podZ0 + 0.04, 0.12, podZ1 - 0.12, primary);
+    body.addBox(-0.36, roofY1 + 0.03, -0.25, 0.04, 0.07, 0.9, carbon);
+    body.addBox(0.36, roofY1 + 0.03, -0.25, 0.04, 0.07, 0.9, carbon);
   }
 
   // Sculpted Side Mirrors on angled stalks + subtle door handle / side intake accents
@@ -2872,68 +2978,68 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
 
   // Per-Model Signature Body Details (NACA ducts, intakes, hood vents, fog lamps)
   if (carDef.id === "ferrari_f40") {
-    // F40 side NACA intakes & black horizontal side groove
+    // F40 side NACA intakes & flush hood extractor vent
     body.addBox(-hw - 0.008, 0.50, -0.35, 0.03, 0.12, 0.48, carbon);
     body.addBox(hw + 0.008, 0.50, -0.35, 0.03, 0.12, 0.48, carbon);
-    body.addBox(0, 0.28 + noseHeight + 0.01, 1.05, 0.34, 0.03, 0.24, carbon);
+    addHoodPatch(0, 0.93, 1.17, 0.34, 0.024, carbon);
   } else if (carDef.id === "countach_qv") {
-    // Countach iconic rear-quarter upper airbox scoops + side vents
-    body.addBox(-hw * 0.78, 0.26 + bodyHeight + 0.08, -0.78, 0.24, 0.15, 0.62, primary);
-    body.addBox(hw * 0.78, 0.26 + bodyHeight + 0.08, -0.78, 0.24, 0.15, 0.62, primary);
-    body.addBox(-hw * 0.78, 0.26 + bodyHeight + 0.08, -0.46, 0.18, 0.11, 0.05, carbon);
-    body.addBox(hw * 0.78, 0.26 + bodyHeight + 0.08, -0.46, 0.18, 0.11, 0.05, carbon);
+    // Countach iconic rear-quarter upper airbox scoops + side vents (anchored solidly into deckY)
+    body.addBox(-hw * 0.78, topY + 0.055, -0.78, 0.24, 0.15, 0.62, primary);
+    body.addBox(hw * 0.78, topY + 0.055, -0.78, 0.24, 0.15, 0.62, primary);
+    body.addBox(-hw * 0.78, topY + 0.055, -0.46, 0.18, 0.11, 0.05, carbon);
+    body.addBox(hw * 0.78, topY + 0.055, -0.46, 0.18, 0.11, 0.05, carbon);
   } else if (carDef.id === "porsche_gt3rs") {
-    // GT3 RS front hood nostrils & front fender louvers
-    body.addBox(-0.28, 0.27 + noseHeight, 1.32, 0.22, 0.04, 0.34, carbon);
-    body.addBox(0.28, 0.27 + noseHeight, 1.32, 0.22, 0.04, 0.34, carbon);
+    // GT3 RS front hood nostrils (flush with hood slope)
+    addHoodPatch(-0.28, 1.15, 1.49, 0.22, 0.028, carbon);
+    addHoodPatch(0.28, 1.15, 1.49, 0.22, 0.028, carbon);
   } else if (carDef.id === "mclaren_f1_lm") {
     // McLaren F1 LM front fender louvers & central seat headrest silhouette
-    body.addBox(-hw * 0.66, 0.27 + noseHeight, zF, 0.26, 0.03, 0.38, carbon);
-    body.addBox(hw * 0.66, 0.27 + noseHeight, zF, 0.26, 0.03, 0.38, carbon);
+    addHoodPatch(-hw * 0.64, zF - 0.19, zF + 0.19, 0.24, 0.024, carbon);
+    addHoodPatch(hw * 0.64, zF - 0.19, zF + 0.19, 0.24, 0.024, carbon);
     body.addBox(0, roofY0 + 0.22, -0.05, 0.22, 0.22, 0.14, accent);
   } else if (carDef.id === "viper_gts") {
-    // Viper GTS hood NACA scoop + twin extractor vents
-    body.addBox(0, 0.27 + noseHeight, 1.38, 0.28, 0.04, 0.36, carbon);
-    body.addBox(-0.46, 0.27 + noseHeight, 0.92, 0.22, 0.03, 0.32, carbon);
-    body.addBox(0.46, 0.27 + noseHeight, 0.92, 0.22, 0.03, 0.32, carbon);
+    // Viper GTS hood NACA scoop + twin extractor vents (flush on sloped hood!)
+    addHoodPatch(0, 1.20, 1.54, 0.26, 0.030, carbon);
+    addHoodPatch(-0.46, 0.78, 1.08, 0.20, 0.024, carbon);
+    addHoodPatch(0.46, 0.78, 1.08, 0.20, 0.024, carbon);
   } else if (carDef.id === "ford_gt40") {
-    // GT40 twin front radiator nostrils
-    body.addBox(-0.34, 0.27 + noseHeight, 1.28, 0.28, 0.04, 0.42, carbon);
-    body.addBox(0.34, 0.27 + noseHeight, 1.28, 0.28, 0.04, 0.42, carbon);
+    // GT40 twin front radiator nostrils (flush on sloped hood!)
+    addHoodPatch(-0.34, 1.08, 1.48, 0.26, 0.026, carbon);
+    addHoodPatch(0.34, 1.08, 1.48, 0.26, 0.026, carbon);
   } else if (carDef.id === "subaru_22b" || carDef.id === "evo6_tme") {
     // Rally front fog lights & hood extraction vents
     body.addBox(-hw * 0.58, 0.34, hz + 0.01, 0.20, 0.12, 0.04, [1.0, 0.92, 0.55]);
     body.addBox(hw * 0.58, 0.34, hz + 0.01, 0.20, 0.12, 0.04, [1.0, 0.92, 0.55]);
     if (carDef.id === "evo6_tme") {
-      body.addBox(0, 0.28 + noseHeight, 1.08, 0.52, 0.05, 0.34, carbon);
+      addHoodPatch(0, 0.92, 1.24, 0.50, 0.030, carbon);
     }
   } else if (carDef.id === "r34_gtr" || carDef.id === "supra_a80" || carDef.id === "nissan_silvia_s15") {
     // Exposed metallic front-mount intercooler behind bumper grille
     body.addBox(0, 0.30, hz + 0.005, bodyWidth * 0.44, 0.13, 0.04, [0.70, 0.74, 0.80]);
   } else if (carDef.id === "ferrari_f8") {
     // F8 Tributo front S-Duct hood channel & side aero intakes
-    body.addBox(0, 0.27 + noseHeight, 1.35, 0.46, 0.04, 0.38, carbon);
+    addHoodPatch(0, 1.16, 1.54, 0.44, 0.026, carbon);
     body.addBox(-hw - 0.008, 0.48, -0.25, 0.03, 0.14, 0.50, carbon);
     body.addBox(hw + 0.008, 0.48, -0.25, 0.03, 0.14, 0.50, carbon);
   } else if (carDef.id === "mazda_787b") {
-    // Iconic Renown #55 Orange/Green Group C livery blocks & white separator accent
-    body.addBox(0, 0.27 + noseHeight, 1.30, bodyWidth * 0.64, 0.04, 0.90, accent);
-    body.addBox(-hw * 0.56, 0.27 + bodyHeight, -0.65, 0.42, 0.04, 1.35, accent);
-    body.addBox(hw * 0.56, 0.27 + bodyHeight, -0.65, 0.42, 0.04, 1.35, accent);
-    body.addBox(0, 0.28 + noseHeight, 0.82, bodyWidth * 0.70, 0.04, 0.08, accent2);
+    // Iconic Renown #55 Orange/Green Group C livery stripes flush on sloped nose & engine deck
+    addHoodPatch(0, 0.86, 1.76, bodyWidth * 0.62, 0.024, accent);
+    addHoodPatch(0, 0.78, 0.87, bodyWidth * 0.68, 0.026, accent2);
+    body.addBox(-hw * 0.56, topY + 0.006, -1.46, 0.40, 0.024, 1.22, accent);
+    body.addBox(hw * 0.56, topY + 0.006, -1.46, 0.40, 0.024, 1.22, accent);
   } else if (carDef.id === "mercedes_clk_gtr") {
-    // Iconic silver Mercedes front grille bar & fender louvers
+    // Iconic silver Mercedes front grille bar & fender louvers (flush on nose)
     body.addBox(0, 0.44, hz + 0.005, 0.56, 0.12, 0.04, [0.85, 0.88, 0.92]);
-    body.addBox(-hw * 0.66, 0.27 + noseHeight, zF, 0.26, 0.03, 0.36, carbon);
-    body.addBox(hw * 0.66, 0.27 + noseHeight, zF, 0.26, 0.03, 0.36, carbon);
+    addHoodPatch(-hw * 0.64, zF - 0.18, zF + 0.18, 0.24, 0.024, carbon);
+    addHoodPatch(hw * 0.64, zF - 0.18, zF + 0.18, 0.24, 0.024, carbon);
   } else if (carDef.id === "bmw_m3_e30") {
-    // BMW twin kidney grille + hood power bulge
+    // BMW twin kidney grille + front splitter lip
     body.addBox(-0.11, 0.50, hz + 0.01, 0.14, 0.16, 0.04, [0.06, 0.07, 0.09]);
     body.addBox(0.11, 0.50, hz + 0.01, 0.14, 0.16, 0.04, [0.06, 0.07, 0.09]);
     body.addBox(0, 0.21, hz + 0.05, bodyWidth * 0.96, 0.06, 0.20, accent);
   } else if (carDef.id === "lancia_delta_hf") {
     // Delta HF hood louver vents + rally front bumper fogs
-    body.addBox(0, 0.27 + noseHeight, 1.15, 0.68, 0.04, 0.30, carbon);
+    addHoodPatch(0, 1.00, 1.30, 0.64, 0.026, carbon);
     body.addBox(-hw * 0.56, 0.35, hz + 0.01, 0.18, 0.11, 0.04, [1.0, 0.92, 0.55]);
     body.addBox(hw * 0.56, 0.35, hz + 0.01, 0.18, 0.11, 0.04, [1.0, 0.92, 0.55]);
   } else if (carDef.id === "honda_civic_ek9") {
@@ -2948,95 +3054,118 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(hw + 0.008, 0.48, -0.35, 0.03, 0.14, 0.44, carbon);
   } else if (carDef.id === "lexus_lfa") {
     // Lexus LFA hood intake slit, rear quarter radiator scoops & rear under-tail vents
-    body.addBox(0, 0.27 + noseHeight, hz - 0.38, 0.62, 0.03, 0.10, carbon);
+    addHoodPatch(0, hz - 0.44, hz - 0.34, 0.58, 0.022, carbon);
     body.addBox(-hw - 0.008, 0.56, -0.46, 0.04, 0.14, 0.38, carbon);
     body.addBox(hw + 0.008, 0.56, -0.46, 0.04, 0.14, 0.38, carbon);
     body.addBox(-0.56, 0.42, -hz - 0.008, 0.34, 0.12, 0.04, carbon);
     body.addBox(0.56, 0.42, -hz - 0.008, 0.34, 0.12, 0.04, carbon);
   } else if (carDef.id === "evo9_gsr") {
     // Evo IX CT9A signature carbon hood extractor vent + exposed front-mount intercooler
-    body.addBox(0, 0.27 + noseHeight, 1.15, 0.56, 0.04, 0.36, carbon);
+    addHoodPatch(0, 0.98, 1.32, 0.54, 0.026, carbon);
     body.addBox(0, 0.30, hz + 0.006, bodyWidth * 0.46, 0.14, 0.04, [0.72, 0.76, 0.82]);
   } else if (carDef.id === "fairlady_240z") {
     // S30 240Z recessed "sugar-scoop" headlamp buckets, chrome bumper bar & classic fender mirrors
     body.addBox(-hw * 0.64, 0.46, hz - 0.06, 0.26, 0.18, 0.18, [0.10, 0.11, 0.14]);
     body.addBox(hw * 0.64, 0.46, hz - 0.06, 0.26, 0.18, 0.18, [0.10, 0.11, 0.14]);
     body.addBox(0, 0.36, hz + 0.03, bodyWidth * 0.94, 0.06, 0.08, [0.80, 0.83, 0.88]);
-    body.addBox(-hw * 0.72, 0.28 + noseHeight + 0.08, 1.22, 0.08, 0.14, 0.10, carbon);
-    body.addBox(hw * 0.72, 0.28 + noseHeight + 0.08, 1.22, 0.08, 0.14, 0.10, carbon);
+    const fmY = hoodYAt(1.22);
+    body.addBox(-hw * 0.72, fmY + 0.05, 1.22, 0.075, 0.12, 0.085, carbon);
+    body.addBox(hw * 0.72, fmY + 0.05, 1.22, 0.075, 0.12, 0.085, carbon);
   } else if (carDef.id === "audi_sport_quattro") {
     // Audi Sport quattro Group B widebody box flares, asymmetrical hood cooling slots & black four-ring grille
     body.addBox(0, 0.50, hz + 0.01, bodyWidth * 0.76, 0.15, 0.04, [0.07, 0.08, 0.10]);
     body.addBox(0, 0.50, hz + 0.025, 0.28, 0.07, 0.02, [0.82, 0.85, 0.90]);
-    body.addBox(0.24, 0.27 + noseHeight, 1.18, 0.42, 0.04, 0.32, carbon);
+    addHoodPatch(0.24, 1.02, 1.34, 0.40, 0.026, carbon);
   } else if (carDef.id === "ferrari_enzo") {
     // Ferrari Enzo iconic F1-style raised central nose cone & twin deep front intakes!
-    body.addPrism(0, 0.30, 0.28 + noseHeight + 0.06, -0.24, 0.75, 0.24, hz + 0.10, -0.11, 0.85, 0.11, hz + 0.08, primary);
+    body.addPrism(0, 0.30, hoodYAt(1.20) + 0.04, -0.24, 0.75, 0.24, hz + 0.06, -0.11, 0.85, 0.11, hz + 0.04, primary);
     body.addBox(-0.54, 0.34, hz + 0.005, 0.44, 0.16, 0.06, [0.05, 0.06, 0.08]);
     body.addBox(0.54, 0.34, hz + 0.005, 0.44, 0.16, 0.06, [0.05, 0.06, 0.08]);
   } else if (carDef.id === "mclaren_p1") {
     // McLaren P1 sculpted carbon lower door channels & twin hood nostrils
-    body.addBox(-0.26, 0.27 + noseHeight, 1.24, 0.22, 0.04, 0.36, carbon);
-    body.addBox(0.26, 0.27 + noseHeight, 1.24, 0.22, 0.04, 0.36, carbon);
+    addHoodPatch(-0.26, 1.06, 1.42, 0.20, 0.026, carbon);
+    addHoodPatch(0.26, 1.06, 1.42, 0.20, 0.026, carbon);
     body.addBox(-hw - 0.006, 0.42, -0.15, 0.04, 0.22, 0.96, carbon);
     body.addBox(hw + 0.006, 0.42, -0.15, 0.04, 0.22, 0.96, carbon);
   }
 
-  // Mid-engine rear deck cooling louvers (F40 / Countach / F1 LM / NSX-R)
+  // Mid-engine rear deck cooling louvers (F40 / Countach / F1 LM / NSX-R / GT40 / GT-One / 787B)
   if (carDef.drivetrain === "MR") {
     for (let l = 0; l < 3; l++) {
-      body.addBox(0, 0.28 + bodyHeight, -hz + 0.65 + l * 0.28, bodyWidth * 0.52, 0.03, 0.12, carbon);
+      body.addBox(0, topY + 0.006, -hz + 0.65 + l * 0.28, bodyWidth * 0.50, 0.022, 0.12, carbon);
     }
   }
 
-  // Le Mans GT1 wheel arches & roof scoop
+  // Sleek Tapered Roof Scoop (GT1 / Hyper LM / Group C) — anchored flush into roof crown!
   if (carDef.bodyStyle === "lemans_gt1" || carDef.bodyStyle === "hyper_lm" || carDef.roofScoop) {
-    body.addBox(0, roofY1 + 0.08, cabinZ0 + 0.45, 0.28, 0.16, 0.55, accent);
+    const scoopColor = carDef.id === "toyota_gt_one" ? accent : carDef.id === "mazda_787b" ? accent : accent;
+    const scZ0 = cabinZ0 + 0.12;
+    const scZ1 = cabinZ0 + 0.62;
+    body.addPrism(
+      0, roofY1 - 0.015, roofY1 + 0.095,
+      -0.13, scZ0, 0.13, scZ1,
+      -0.08, scZ0 + 0.02, 0.08, scZ1 - 0.08,
+      scoopColor
+    );
+    // Dark recessed front air intake mouth
+    body.addBox(0, roofY1 + 0.045, scZ1 - 0.03, 0.14, 0.072, 0.04, [0.05, 0.06, 0.08]);
   }
   if (carDef.bodyStyle === "lemans_gt1") {
-    // Sculpted front & rear fender blisters + shark fin (positioned cleanly above wheel arch crown)
-    body.addBox(-hw * 0.68, 0.68, zF, 0.46, 0.16, 1.0, primary);
-    body.addBox(hw * 0.68, 0.68, zF, 0.46, 0.16, 1.0, primary);
-    body.addBox(0, roofY1 + 0.02, -1.35, 0.06, 0.36, 0.95, accent);
+    // Low-profile sculpted front wheel-arch blisters (zero boxy protruding cubes!)
+    const fArchTop = Math.max(noseMidY + 0.025, wheelRadius * 2 + 0.03);
+    for (const s of [-1, 1]) {
+      body.addPrism(
+        s * hw * 0.66, noseTipY - 0.03, fArchTop,
+        -0.21, zF - 0.44, 0.21, zF + 0.36,
+        -0.15, zF - 0.32, 0.15, zF + 0.10,
+        primary
+      );
+    }
+    // Thin, sleek, fully grounded dorsal shark fin anchored into rear deckY (-0.02), roof back & rear wing!
+    const finRearZ = -hz + 0.26;
+    const finFrontZ = cabinZ0 + 0.36;
+    const finColor = carDef.id === "mazda_787b" ? accent : accent;
+    addTaperedFin(
+      0,
+      0.026,
+      finRearZ,
+      finFrontZ,
+      topY - 0.02,
+      topY + 0.30,
+      roofY1 - 0.02,
+      finColor
+    );
   }
 
-  // Racing Stripes (Viper GTS / Ford GT40 — flush on rear deck, roof, and front hood within nose bounds)
+  // Racing Stripes (Viper GTS / Ford GT40 — 100% flush along rear deck, roof, cowl & sloped hood!)
   if (carDef.racingStripes) {
     const sc = hexToRgb(carDef.racingStripes);
-    const hoodEndZ = hz - 0.16;
+    const hoodEndZ = hz - 0.14;
+    const rearDeckZ0 = -hz + 0.10;
+    const rearDeckZ1 = cabinZ0 + 0.04;
+    const roofStripeZ0 = cabinZ0 + 0.38;
+    const roofStripeZ1 = cabinZ1 - 0.44;
     if (carDef.id === "viper_gts") {
-      const rearDeckZ0 = -hz + 0.10;
-      const rearDeckZ1 = cabinZ0 + 0.04;
-      const cowlZ0 = cabinZ1 - 0.02;
-      const cowlZ1 = 0.55;
-      const hoodLen = Math.max(0.2, hoodEndZ - cowlZ1);
-      const hoodCz = (cowlZ1 + hoodEndZ) * 0.5;
-      const roofStripeZ0 = cabinZ0 + 0.36;
-      const roofStripeZ1 = cabinZ1 - 0.43;
+      const cowlZ0 = Math.min(cabinZ1 - 0.02, hoodStartZ);
       for (const sx of [-0.2, 0.2]) {
         // Rear deck stripes
-        body.addBox(sx, 0.26 + bodyHeight + 0.006, (rearDeckZ0 + rearDeckZ1) * 0.5, 0.18, 0.024, rearDeckZ1 - rearDeckZ0, sc);
+        body.addBox(sx, topY + 0.006, (rearDeckZ0 + rearDeckZ1) * 0.5, 0.18, 0.022, rearDeckZ1 - rearDeckZ0, sc);
         // Roof stripes
-        body.addBox(sx, roofY1 + 0.006, (roofStripeZ0 + roofStripeZ1) * 0.5, 0.18, 0.024, roofStripeZ1 - roofStripeZ0, sc);
-        // Cowl & sloped front hood stripes (strictly inside hood bounds)
-        body.addBox(sx, 0.26 + bodyHeight + 0.006, (cowlZ0 + cowlZ1) * 0.5, 0.18, 0.024, cowlZ1 - cowlZ0, sc);
-        body.addBox(sx, 0.26 + noseHeight + 0.006, hoodCz, 0.18, 0.024, hoodLen, sc);
+        body.addBox(sx, roofY1 + 0.036, (roofStripeZ0 + roofStripeZ1) * 0.5, 0.18, 0.022, Math.max(0.1, roofStripeZ1 - roofStripeZ0), sc);
+        // Continuous cowl + 3-segment sloped front hood stripes (zero floating!)
+        addHoodPatch(sx, cowlZ0, hoodEndZ, 0.18, 0.022, sc, 0.005);
       }
     } else {
-      const rearDeckZ0 = -hz + 0.10;
-      const rearDeckZ1 = cabinZ0 + 0.04;
-      const roofStripeZ0 = cabinZ0 + 0.36;
-      const roofStripeZ1 = cabinZ1 - 0.43;
-      const hoodStartZ = Math.max(0.55, cabinZ1 - 0.02);
-      body.addBox(0, 0.26 + bodyHeight + 0.006, (rearDeckZ0 + rearDeckZ1) * 0.5, 0.42, 0.024, rearDeckZ1 - rearDeckZ0, sc);
-      body.addBox(0, roofY1 + 0.006, (roofStripeZ0 + roofStripeZ1) * 0.5, 0.42, 0.024, roofStripeZ1 - roofStripeZ0, sc);
-      body.addBox(0, 0.26 + noseHeight + 0.006, (hoodStartZ + hoodEndZ) * 0.5, 0.42, 0.024, hoodEndZ - hoodStartZ, sc);
+      const hoodStartStripe = Math.max(hoodStartZ, cabinZ1 - 0.02);
+      body.addBox(0, topY + 0.006, (rearDeckZ0 + rearDeckZ1) * 0.5, 0.42, 0.022, rearDeckZ1 - rearDeckZ0, sc);
+      body.addBox(0, roofY1 + 0.036, (roofStripeZ0 + roofStripeZ1) * 0.5, 0.42, 0.022, Math.max(0.1, roofStripeZ1 - roofStripeZ0), sc);
+      addHoodPatch(0, hoodStartStripe, hoodEndZ, 0.42, 0.022, sc, 0.005);
     }
   }
 
   // Rally Hood Scoop & Livery Stripe (22B / Evo VI)
   if (carDef.hoodScoop) {
-    body.addBox(0, 0.28 + noseHeight, 1.2, 0.46, 0.12, 0.42, primary);
+    addHoodPatch(0, 1.00, 1.40, 0.44, 0.095, primary);
   }
   if (carDef.stripeHex) {
     const sc = hexToRgb(carDef.stripeHex);
@@ -3044,28 +3173,32 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(hw + 0.01, 0.52, -0.02, 0.04, 0.18, 1.82, sc);
   }
 
-  // Sculpted Rear Wings / Spoilers with tapered aero foils & endplates
+  // Sculpted Rear Wings / Spoilers with tapered aero foils & endplates (all struts grounded at deckY - 0.02)
   const rearZ = -hz + 0.25;
   const deckY = 0.26 + bodyHeight;
   if (carDef.wingStyle === "gt" || carDef.wingStyle === "swan_gt3") {
     const wy = carDef.wingStyle === "swan_gt3" ? deckY + 0.42 : deckY + 0.30;
-    addCockpitStrut(body, [-0.46, deckY, rearZ + 0.06], [-0.46, wy, rearZ - 0.04], 0.05, 0.16, carbon);
-    addCockpitStrut(body, [0.46, deckY, rearZ + 0.06], [0.46, wy, rearZ - 0.04], 0.05, 0.16, carbon);
+    addCockpitStrut(body, [-0.46, deckY - 0.02, rearZ + 0.06], [-0.46, wy, rearZ - 0.04], 0.05, 0.16, carbon);
+    addCockpitStrut(body, [0.46, deckY - 0.02, rearZ + 0.06], [0.46, wy, rearZ - 0.04], 0.05, 0.16, carbon);
     body.addPrism(0, wy - 0.03, wy + 0.035, -hw * 0.92, rearZ - 0.20, hw * 0.92, rearZ + 0.12, -hw * 0.90, rearZ - 0.18, hw * 0.90, rearZ + 0.08, carbon);
     body.addPrism(-hw * 0.93, wy - 0.12, wy + 0.13, -0.025, rearZ - 0.22, 0.025, rearZ + 0.14, -0.02, rearZ - 0.18, 0.02, rearZ + 0.10, primary);
     body.addPrism(hw * 0.93, wy - 0.12, wy + 0.13, -0.025, rearZ - 0.22, 0.025, rearZ + 0.14, -0.02, rearZ - 0.18, 0.02, rearZ + 0.10, primary);
   } else if (carDef.wingStyle === "hoop" || carDef.wingStyle === "f40" || carDef.wingStyle === "rally") {
     const wy = deckY + 0.34;
-    body.addPrism(-hw * 0.80, deckY, wy, -0.06, rearZ - 0.14, 0.06, rearZ + 0.14, -0.045, rearZ - 0.12, 0.045, rearZ + 0.10, primary);
-    body.addPrism(hw * 0.80, deckY, wy, -0.06, rearZ - 0.14, 0.06, rearZ + 0.14, -0.045, rearZ - 0.12, 0.045, rearZ + 0.10, primary);
+    body.addPrism(-hw * 0.80, deckY - 0.02, wy, -0.06, rearZ - 0.14, 0.06, rearZ + 0.14, -0.045, rearZ - 0.12, 0.045, rearZ + 0.10, primary);
+    body.addPrism(hw * 0.80, deckY - 0.02, wy, -0.06, rearZ - 0.14, 0.06, rearZ + 0.14, -0.045, rearZ - 0.12, 0.045, rearZ + 0.10, primary);
     body.addPrism(0, wy - 0.03, wy + 0.04, -hw * 0.88, rearZ - 0.15, hw * 0.88, rearZ + 0.13, -hw * 0.86, rearZ - 0.13, hw * 0.86, rearZ + 0.09, primary);
   } else if (carDef.wingStyle === "gt1") {
-    body.addPrism(-0.62, deckY, deckY + 0.44, -0.04, rearZ - 0.22, 0.04, rearZ + 0.12, -0.03, rearZ - 0.18, 0.03, rearZ + 0.08, accent);
-    body.addPrism(0.62, deckY, deckY + 0.44, -0.04, rearZ - 0.22, 0.04, rearZ + 0.12, -0.03, rearZ - 0.18, 0.03, rearZ + 0.08, accent);
-    body.addPrism(0, deckY + 0.41, deckY + 0.48, -hw * 0.96, rearZ - 0.28, hw * 0.96, rearZ + 0.08, -hw * 0.94, rearZ - 0.24, hw * 0.94, rearZ + 0.04, primary);
+    // Grounded twin wing endplates + center rear foil meeting the dorsal shark fin seamlessly
+    const wy = deckY + 0.33;
+    body.addPrism(-hw * 0.90, deckY - 0.02, wy + 0.07, -0.025, rearZ - 0.20, 0.025, rearZ + 0.14, -0.02, rearZ - 0.16, 0.02, rearZ + 0.10, accent);
+    body.addPrism(hw * 0.90, deckY - 0.02, wy + 0.07, -0.025, rearZ - 0.20, 0.025, rearZ + 0.14, -0.02, rearZ - 0.16, 0.02, rearZ + 0.10, accent);
+    body.addPrism(-0.46, deckY - 0.02, wy, -0.025, rearZ - 0.14, 0.025, rearZ + 0.10, -0.02, rearZ - 0.12, 0.02, rearZ + 0.08, accent);
+    body.addPrism(0.46, deckY - 0.02, wy, -0.025, rearZ - 0.14, 0.025, rearZ + 0.10, -0.02, rearZ - 0.12, 0.02, rearZ + 0.08, accent);
+    body.addPrism(0, wy - 0.025, wy + 0.04, -hw * 0.92, rearZ - 0.22, hw * 0.92, rearZ + 0.08, -hw * 0.90, rearZ - 0.18, hw * 0.90, rearZ + 0.04, primary);
   } else if (carDef.wingStyle === "dtm") {
-    body.addPrism(-hw * 0.78, deckY, deckY + 0.28, -0.045, rearZ - 0.12, 0.045, rearZ + 0.12, -0.035, rearZ - 0.10, 0.035, rearZ + 0.08, primary);
-    body.addPrism(hw * 0.78, deckY, deckY + 0.28, -0.045, rearZ - 0.12, 0.045, rearZ + 0.12, -0.035, rearZ - 0.10, 0.035, rearZ + 0.08, primary);
+    body.addPrism(-hw * 0.78, deckY - 0.02, deckY + 0.28, -0.045, rearZ - 0.12, 0.045, rearZ + 0.12, -0.035, rearZ - 0.10, 0.035, rearZ + 0.08, primary);
+    body.addPrism(hw * 0.78, deckY - 0.02, deckY + 0.28, -0.045, rearZ - 0.12, 0.045, rearZ + 0.12, -0.035, rearZ - 0.10, 0.035, rearZ + 0.08, primary);
     body.addBox(0, deckY + 0.28, rearZ, bodyWidth * 0.88, 0.055, 0.26, primary);
     body.addBox(0, deckY + 0.31, rearZ - 0.10, bodyWidth * 0.86, 0.04, 0.06, accent);
   } else if (carDef.wingStyle === "hatch_wing" || carDef.wingStyle === "rally_hatch") {
@@ -3074,11 +3207,11 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     body.addBox(hw * 0.62, roofY1 + 0.02, cabinZ0 + 0.20, 0.06, 0.14, 0.20, primary);
     body.addPrism(0, wy - 0.03, wy + 0.04, -hw * 0.76, cabinZ0 - 0.02, hw * 0.76, cabinZ0 + 0.24, -hw * 0.74, cabinZ0, hw * 0.74, cabinZ0 + 0.20, primary);
   } else if (carDef.wingStyle === "zonda") {
-    body.addBox(-0.48, deckY + 0.14, rearZ, 0.05, 0.26, 0.20, carbon);
-    body.addBox(0.48, deckY + 0.14, rearZ, 0.05, 0.26, 0.20, carbon);
+    body.addBox(-0.48, deckY + 0.12, rearZ, 0.05, 0.28, 0.20, carbon);
+    body.addBox(0.48, deckY + 0.12, rearZ, 0.05, 0.28, 0.20, carbon);
     body.addPrism(0, deckY + 0.24, deckY + 0.30, -hw * 0.88, rearZ - 0.16, hw * 0.88, rearZ + 0.10, -hw * 0.86, rearZ - 0.14, hw * 0.86, rearZ + 0.08, primary);
   } else if (carDef.wingStyle === "lip" && !isAE86) {
-    body.addPrism(0, deckY, deckY + 0.08, -hw * 0.86, -hz + 0.04, hw * 0.86, -hz + 0.24, -hw * 0.82, -hz + 0.02, hw * 0.82, -hz + 0.14, primary);
+    body.addPrism(0, deckY - 0.01, deckY + 0.08, -hw * 0.86, -hz + 0.04, hw * 0.86, -hz + 0.24, -hw * 0.82, -hz + 0.02, hw * 0.82, -hz + 0.14, primary);
   }
 
   // Sculpted Headlights with dark recessed bezels & bright lenses
@@ -3098,30 +3231,31 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     }
   }
 
-  // Taillights (Model-Specific: GT-R/F40 quad round, GT3 RS/NSX full-width lightbar, RX-7 bezel, GT40 round, etc.)
+  // Taillights (Model-Specific, seated strictly flush into sloped rear panel Z — zero floating!)
   const tailY = 0.26 + bodyHeight * 0.65;
+  const tailPanelZ = -hz + 0.02 + Math.max(0, Math.min(1, (tailY - beltY) / Math.max(0.01, topY - beltY))) * 0.10;
   if (carDef.dualRoundTail) {
-    body.addBox(-0.54, tailY, -hz - 0.005, 0.42, 0.18, 0.03, carbon);
-    body.addBox(0.54, tailY, -hz - 0.005, 0.42, 0.18, 0.03, carbon);
+    body.addBox(-0.54, tailY, tailPanelZ + 0.01, 0.42, 0.18, 0.06, carbon);
+    body.addBox(0.54, tailY, tailPanelZ + 0.01, 0.42, 0.18, 0.06, carbon);
     [-0.64, -0.44, 0.44, 0.64].forEach((tx) => {
-      brakeLights.addBox(tx, tailY, -hz - 0.015, 0.13, 0.13, 0.05, [1.0, 0.14, 0.14]);
+      brakeLights.addBox(tx, tailY, tailPanelZ - 0.015, 0.13, 0.13, 0.05, [1.0, 0.14, 0.14]);
     });
   } else if (carDef.id === "porsche_gt3rs" || carDef.id === "nsx_r") {
     // Full-width illuminated rear lightbar
-    body.addBox(0, tailY, -hz - 0.005, bodyWidth * 0.86, 0.14, 0.03, carbon);
-    brakeLights.addBox(0, tailY, -hz - 0.015, bodyWidth * 0.82, 0.08, 0.05, [1.0, 0.12, 0.14]);
+    body.addBox(0, tailY, tailPanelZ + 0.01, bodyWidth * 0.86, 0.14, 0.06, carbon);
+    brakeLights.addBox(0, tailY, tailPanelZ - 0.015, bodyWidth * 0.82, 0.08, 0.05, [1.0, 0.12, 0.14]);
   } else if (carDef.id === "rx7_fd") {
     // Smoked rear taillight strip housing with triple-pod glow
-    body.addBox(0, tailY, -hz - 0.005, bodyWidth * 0.82, 0.15, 0.03, carbon);
-    brakeLights.addBox(-hw * 0.58, tailY, -hz - 0.015, 0.36, 0.09, 0.05, [1.0, 0.14, 0.14]);
-    brakeLights.addBox(hw * 0.58, tailY, -hz - 0.015, 0.36, 0.09, 0.05, [1.0, 0.14, 0.14]);
+    body.addBox(0, tailY, tailPanelZ + 0.01, bodyWidth * 0.82, 0.15, 0.06, carbon);
+    brakeLights.addBox(-hw * 0.58, tailY, tailPanelZ - 0.015, 0.36, 0.09, 0.05, [1.0, 0.14, 0.14]);
+    brakeLights.addBox(hw * 0.58, tailY, tailPanelZ - 0.015, 0.36, 0.09, 0.05, [1.0, 0.14, 0.14]);
   } else if (carDef.id === "ford_gt40") {
     // Classic twin round Le Mans tail lamps
-    brakeLights.addBox(-hw * 0.58, tailY, -hz - 0.015, 0.16, 0.16, 0.05, [1.0, 0.14, 0.14]);
-    brakeLights.addBox(hw * 0.58, tailY, -hz - 0.015, 0.16, 0.16, 0.05, [1.0, 0.14, 0.14]);
+    brakeLights.addBox(-hw * 0.58, tailY, tailPanelZ - 0.005, 0.16, 0.16, 0.07, [1.0, 0.14, 0.14]);
+    brakeLights.addBox(hw * 0.58, tailY, tailPanelZ - 0.005, 0.16, 0.16, 0.07, [1.0, 0.14, 0.14]);
   } else {
-    brakeLights.addBox(-hw * 0.62, tailY, -hz - 0.01, 0.34, 0.12, 0.05, [1.0, 0.14, 0.14]);
-    brakeLights.addBox(hw * 0.62, tailY, -hz - 0.01, 0.34, 0.12, 0.05, [1.0, 0.14, 0.14]);
+    brakeLights.addBox(-hw * 0.62, tailY, tailPanelZ - 0.005, 0.34, 0.12, 0.07, [1.0, 0.14, 0.14]);
+    brakeLights.addBox(hw * 0.62, tailY, tailPanelZ - 0.005, 0.34, 0.12, 0.07, [1.0, 0.14, 0.14]);
   }
 
   const wStyle = carDef.wheelStyle || "nismo6";

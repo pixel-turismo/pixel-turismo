@@ -24,7 +24,7 @@ import {
   isF1Car,
   normalizeCarUpgrades,
   pickRandomDrivers,
-} from "./cars.js?v=29";
+} from "./cars.js?v=30";
 import { CAR_STORIES } from "./carStories.js?v=2";
 import {
   CarEntity,
