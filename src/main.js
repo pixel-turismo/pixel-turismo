@@ -89,11 +89,15 @@ import {
 import {
   CAFE_MENUS,
   MASTER_KEN_SVG,
+  checkCafeChampEligibility,
+  getCafeChampRuleLabel,
   getCafeMenu,
   getCafeSummary,
   getMenuBookStatus,
+  normalizeCafeChampWon,
   normalizeCafeClaimed,
-} from "./cafe.js?v=2";
+  pickCafeChampOpponents,
+} from "./cafe.js?v=3";
 
 export const BASE_RACE_PRIZE = 22500; // 3 LAPS + AMATEUR + 5 AI baseline (20,000-25,000 Cr)
 export const DIFF_MULTIPLIERS = {
@@ -223,6 +227,7 @@ function defaultSave() {
     trophies: {},
     stats: defaultStats(),
     cafeClaimed: {},
+    cafeChampWon: {},
     legendTrophies: {},
     roadOfLegend: null,
     lastCarId: "supra_a80",
@@ -320,6 +325,7 @@ export function normalizeSave(raw) {
     trophies: normalizeTrophies(raw.trophies),
     stats: normalizeStats(raw.stats),
     cafeClaimed: normalizeCafeClaimed(raw.cafeClaimed),
+    cafeChampWon: normalizeCafeChampWon(raw.cafeChampWon),
     legendTrophies: raw.legendTrophies && typeof raw.legendTrophies === "object" ? raw.legendTrophies : {},
     roadOfLegend:
       raw.roadOfLegend &&
@@ -776,6 +782,7 @@ class PixelTurismoApp {
     this._cafeTypeFullText = "";
     this._cafeTypeTargetEl = null;
     this._cafeTypeHintEl = null;
+    this.activeCafeChamp = null;
     this._syncCafeBadges();
     this._updateTitleCaption();
     this._updateGlobalBar();
@@ -1468,6 +1475,26 @@ class PixelTurismoApp {
         this._claimCafeMenuReward(this._activeCafeMenuId);
       };
     }
+    const btnCdStartChamp = document.getElementById("btn-cd-start-champ");
+    if (btnCdStartChamp) {
+      btnCdStartChamp.onclick = () => {
+        unlockAudio();
+        this._startCafeChampionship(this._activeCafeMenuId);
+      };
+    }
+    const btnCdGotoGarage = document.getElementById("btn-cd-goto-garage");
+    if (btnCdGotoGarage) {
+      btnCdGotoGarage.onclick = () => {
+        unlockAudio();
+        this._stopCafeTypewriter();
+        const savedIdx = CAR_DEFS.findIndex((c) => c.id === this.save.lastCarId);
+        if (savedIdx >= 0) this.selectedCarIdx = savedIdx;
+        this.garageMode = "garage";
+        this.state = "GARAGE";
+        this._showScreen("GARAGE");
+        this._renderGarageSelection();
+      };
+    }
     const cdDialogue = document.getElementById("cd-dialogue-box");
     if (cdDialogue) cdDialogue.onclick = () => this._skipCafeTypewriter();
     const crDialogue = document.getElementById("cr-dialogue-box");
@@ -1680,13 +1707,24 @@ class PixelTurismoApp {
     };
 
     document.getElementById("btn-res-next-round").onclick = () => {
-      this._advanceRoadOfLegendRound();
+      if (this.raceMode === "CAFE_CHAMP" && this.activeCafeChamp) {
+        this._advanceCafeChampRound();
+      } else {
+        this._advanceRoadOfLegendRound();
+      }
     };
 
     document.getElementById("btn-res-save-exit").onclick = () => {
       this.audio.stopEngine();
-      this.state = "TITLE";
-      this._showScreen("TITLE");
+      if (this.raceMode === "CAFE_CHAMP") {
+        this.activeCafeChamp = null;
+        this.state = "CAFE";
+        this._populateCafe();
+        this._showScreen("CAFE");
+      } else {
+        this.state = "TITLE";
+        this._showScreen("TITLE");
+      }
     };
 
     document.getElementById("btn-time-trial").onclick = () => {
@@ -2468,6 +2506,8 @@ class PixelTurismoApp {
         this._startSennaDuel();
       } else if ((this.raceMode === "GP_WEEKEND" || this.raceMode === "ROAD_OF_LEGEND") && this.activeWeekend) {
         this._startWeekendSession(this.activeWeekend.phase || "FP");
+      } else if (this.raceMode === "CAFE_CHAMP" && this.activeCafeChamp) {
+        this._launchCafeChampRound();
       } else {
         this._startRace();
       }
@@ -2501,6 +2541,11 @@ class PixelTurismoApp {
         this.state = "ROAD_OF_LEGEND";
         this._populateRoadOfLegend();
         this._showScreen("ROAD_OF_LEGEND");
+      } else if (this.raceMode === "CAFE_CHAMP") {
+        this.activeCafeChamp = null;
+        this.state = "CAFE";
+        this._populateCafe();
+        this._showScreen("CAFE");
       } else {
         this.state = "TRACKS";
         this._populateTracks();
@@ -2518,6 +2563,12 @@ class PixelTurismoApp {
         this.state = "ROAD_OF_LEGEND";
         this._populateRoadOfLegend();
         this._showScreen("ROAD_OF_LEGEND");
+      } else if (this.raceMode === "CAFE_CHAMP") {
+        const mid = this.activeCafeChamp?.menuId || this._activeCafeMenuId;
+        this.activeCafeChamp = null;
+        this.state = "CAFE";
+        this._populateCafe();
+        this._openCafeDetail(mid);
       } else this._startRace();
     };
     document.getElementById("btn-skip-cinema").onclick = () => this._showResultsModal();
@@ -5965,6 +6016,8 @@ class PixelTurismoApp {
     if (overallFill) overallFill.style.width = `${pct}%`;
     const carsText = document.getElementById("cafe-cars-text");
     if (carsText) carsText.textContent = `${sum.totalCarsOwned} / ${sum.totalCars}`;
+    const champsText = document.getElementById("cafe-champs-won");
+    if (champsText) champsText.textContent = `${sum.champsWonCount} / ${sum.totalBooks}`;
     const readyCount = document.getElementById("cafe-ready-count");
     if (readyCount) readyCount.textContent = `${sum.readyCount} 本`;
     const readyPill = document.getElementById("cafe-ready-pill");
@@ -5976,6 +6029,8 @@ class PixelTurismoApp {
 
     CAFE_MENUS.forEach((menu) => {
       const st = getMenuBookStatus(menu, this.save.unlockedCars, sum.claimed);
+      const champWon = !!sum.champWon[menu.id];
+      const ruleLabel = getCafeChampRuleLabel(menu.championship);
       const badgeLabel =
         st.status === "claimed" ? "已完成 ✓" : st.status === "ready" ? "可領獎 ●" : "收集中";
       const chipsHtml = menu.cars
@@ -5992,14 +6047,18 @@ class PixelTurismoApp {
       card.innerHTML = `
         <div class="cbc-head">
           <span class="cbc-num">MENU BOOK NO.${menu.num}</span>
-          <span class="cafe-status-badge ${st.status}">${badgeLabel}</span>
+          <div class="cbc-badges">
+            <span class="cafe-pp-pill">${ruleLabel}</span>
+            <span class="cafe-champ-chip${champWon ? " won" : ""}">${champWon ? "🏆 已奪冠" : "⚔️ 待挑戰"}</span>
+            <span class="cafe-status-badge ${st.status}">${badgeLabel}</span>
+          </div>
         </div>
         <div class="cbc-title">${escapeHtml(menu.title)}</div>
         <div class="cbc-en">${escapeHtml(menu.enTitle)}</div>
         <div class="cbc-chips">${chipsHtml}</div>
         <div class="cbc-foot">
-          <span>進度 ${st.owned} / ${st.total}</span>
-          <b>獎勵 +${menu.reward.toLocaleString()} Cr</b>
+          <span>收集 ${st.owned}/${st.total} · 冠軍 +${(menu.championship?.champPrize || 0).toLocaleString()} Cr</span>
+          <b>收藏 +${menu.reward.toLocaleString()} Cr</b>
         </div>
       `;
       card.onclick = () => {
@@ -6089,6 +6148,59 @@ class PixelTurismoApp {
       }
     }
 
+    // Populate Section 2: Bound Theme & PP 3-Round Championship
+    const ch = menu.championship;
+    const champWon = !!sum.champWon[menu.id];
+    const playerCarDef =
+      CAR_DEFS.find((c) => c.id === this.save.lastCarId) ||
+      CAR_DEFS[this.selectedCarIdx] ||
+      CAR_DEFS[0];
+    const elig = checkCafeChampEligibility(menu, playerCarDef, this.save.upgrades[playerCarDef.id]);
+
+    const ppPill = document.getElementById("cd-champ-pp-pill");
+    if (ppPill) ppPill.textContent = elig.ruleLabel;
+    const cStatus = document.getElementById("cd-champ-status-pill");
+    if (cStatus) {
+      cStatus.className = `cafe-status-badge ${champWon ? "claimed" : "collecting"}`;
+      cStatus.textContent = champWon ? "🏆 已奪冠" : "⚔️ 待挑戰";
+    }
+    const cTitle = document.getElementById("cd-champ-title");
+    if (cTitle) cTitle.textContent = ch.title;
+    const cSub = document.getElementById("cd-champ-meta-sub");
+    if (cSub) {
+      const diffLabel = ch.aiTier === "GT_LEGEND" ? "GT LEGEND" : ch.aiTier;
+      cSub.textContent = `限：${ch.familyLabel} · ${diffLabel} · ${ch.laps} 圈×3 站 · 冠軍獎金 +${ch.champPrize.toLocaleString()} Cr`;
+    }
+    const cTracks = document.getElementById("cd-champ-tracks");
+    if (cTracks) {
+      cTracks.innerHTML = ch.tracks
+        .map((tid, idx) => {
+          const tDef = TRACK_DEFS.find((t) => t.id === tid);
+          return `<span class="cd-track-pill">R${idx + 1} ${escapeHtml(tDef ? tDef.zhName : tid)}</span>`;
+        })
+        .join(`<span class="cd-track-arrow">▸</span>`);
+    }
+
+    const eligBox = document.getElementById("cd-elig-box");
+    if (eligBox) eligBox.className = `cd-elig-box ${elig.eligible ? "ok" : "blocked"}`;
+    const eligCar = document.getElementById("cd-elig-car");
+    if (eligCar) eligCar.textContent = `${playerCarDef.zhName} · PP ${elig.pp.toFixed(2)} (${playerCarDef.drivetrain})`;
+    const eligMsg = document.getElementById("cd-elig-msg");
+    if (eligMsg) {
+      eligMsg.textContent = elig.eligible
+        ? `✓ 符合資格，可立即出賽 3 站主題錦標賽！`
+        : `⚠️ ${elig.reasons.join("；")}`;
+    }
+    const startBtn = document.getElementById("btn-cd-start-champ");
+    if (startBtn) {
+      startBtn.disabled = !elig.eligible;
+      startBtn.textContent = elig.eligible
+        ? champWon
+          ? "🏁 再次挑戰錦標賽"
+          : "🏁 START CHAMPIONSHIP // 展開錦標賽"
+        : "🔒 目前車輛未符合資格";
+    }
+
     this.state = "CAFE_DETAIL";
     this._showScreen("CAFE_DETAIL");
     this._startCafeTypewriter(
@@ -6135,6 +6247,160 @@ class PixelTurismoApp {
 
     // Trigger linked Café trophies (5 books / 10 books)
     this._checkTrophies();
+  }
+
+  _startCafeChampionship(menuId) {
+    const menu = getCafeMenu(menuId);
+    const ch = menu.championship;
+    const playerCarDef =
+      CAR_DEFS.find((c) => c.id === this.save.lastCarId) ||
+      CAR_DEFS[this.selectedCarIdx] ||
+      CAR_DEFS[0];
+    const elig = checkCafeChampEligibility(menu, playerCarDef, this.save.upgrades[playerCarDef.id]);
+    if (!elig.eligible) {
+      this.audio?.playBeep?.(210, 0.16);
+      return;
+    }
+
+    this._stopCafeTypewriter();
+    const opps = pickCafeChampOpponents(menu, 7);
+    const drivers = pickRandomDrivers(opps.length);
+    const roster = opps.map((o, i) => {
+      const drv = drivers[i] || { name: `Rival ${i + 1}`, flag: "" };
+      return {
+        driverId: `cafe_ai_${i}_${o.carId}`,
+        name: drv.name,
+        flag: drv.flag || "",
+        carId: o.carId,
+        colorIdx: o.colorIdx,
+        tierFrac: i / Math.max(1, opps.length - 1),
+      };
+    });
+
+    this.activeCafeChamp = {
+      menuId: menu.id,
+      roundIdx: 0,
+      totalRounds: ch.tracks.length,
+      playerCarId: playerCarDef.id,
+      playerColorIdx: this.save.lastColorIdx || 0,
+      playerPP: elig.pp,
+      aiTier: ch.aiTier,
+      laps: ch.laps,
+      roundPrizeP1: ch.roundPrizeP1,
+      champPrize: ch.champPrize,
+      roster,
+      standings: createInitialChampionshipStandings(roster, this.playerName, this.playerFlag),
+    };
+    this._launchCafeChampRound();
+  }
+
+  _advanceCafeChampRound() {
+    if (!this.activeCafeChamp) return;
+    const menu = getCafeMenu(this.activeCafeChamp.menuId);
+    const nextIdx = (this.activeCafeChamp.roundIdx || 0) + 1;
+    if (nextIdx >= menu.championship.tracks.length) {
+      this.activeCafeChamp = null;
+      this.state = "CAFE";
+      this._populateCafe();
+      this._showScreen("CAFE");
+      return;
+    }
+    this.activeCafeChamp.roundIdx = nextIdx;
+    this._launchCafeChampRound();
+  }
+
+  _launchCafeChampRound() {
+    const cc = this.activeCafeChamp;
+    if (!cc) return;
+    const menu = getCafeMenu(cc.menuId);
+    const ch = menu.championship;
+    const trackId = ch.tracks[cc.roundIdx || 0];
+    const trackDef = TRACK_DEFS.find((t) => t.id === trackId) || TRACK_DEFS[0];
+
+    this.raceMode = "CAFE_CHAMP";
+    this.lapCount = ch.laps || 3;
+    this.aiCount = cc.roster.length;
+    this.aiTier = ch.aiTier || "PRO";
+    this.aiDifficulty = (DIFF_MULTIPLIERS[this.aiTier] || DIFF_MULTIPLIERS.PRO).skill;
+    this.selectedTrackIdx = Math.max(0, TRACK_DEFS.findIndex((t) => t.id === trackDef.id));
+
+    this._activeRaceBgmId = this._resolveRaceBgmId(trackDef.id);
+    this.audio.startEngine();
+    this.activeLicenseTest = null;
+    this.licenseGeometry = null;
+    if (this.licenseGateMesh) {
+      this.licenseGateMesh.destroy();
+      this.licenseGateMesh = null;
+    }
+    if (this.missionGateMesh) {
+      this.missionGateMesh.destroy();
+      this.missionGateMesh = null;
+    }
+    this.activeMission = null;
+    this.missionGeometry = null;
+    this.missionRuntime = null;
+
+    if (this.trackInstance) {
+      if (this.trackInstance.destroy) this.trackInstance.destroy();
+      else this.trackInstance.mesh.destroy();
+    }
+    this.trackInstance = buildTrackInstance(this.renderer.gl, trackDef);
+
+    this.cars = [];
+    this.particles = [];
+    const totalGrid = 1 + cc.roster.length;
+    cc.roster.forEach((r, slot) => {
+      const oppDef = CAR_DEFS.find((c) => c.id === r.carId) || CAR_DEFS[0];
+      const ai = new CarEntity(oppDef, r.colorIdx || 0, false, slot);
+      ai.driver = { name: r.name, flag: r.flag };
+      ai.driverId = r.driverId;
+      ai.aiTier = cc.aiTier;
+      const normSlot = cc.roster.length > 1 ? (cc.roster.length - 1 - slot) / (cc.roster.length - 1) : 0.5;
+      ai.aiSkill = this.aiDifficulty + (normSlot - 0.5) * 0.026;
+      ai.placeOnGrid(this.trackInstance.spline, slot, totalGrid, trackDef);
+      this.cars.push(ai);
+    });
+
+    const playerDef = CAR_DEFS.find((c) => c.id === cc.playerCarId) || CAR_DEFS[0];
+    const playerCar = new CarEntity(playerDef, cc.playerColorIdx || 0, true, totalGrid - 1);
+    playerCar.tunedPhysics = getTunedCarStats(playerDef, this.save.upgrades[playerDef.id]).physics;
+    playerCar.placeOnGrid(this.trackInstance.spline, totalGrid - 1, totalGrid, trackDef);
+    this.cars.push(playerCar);
+
+    document.getElementById("hud-pos-total").textContent = `/${totalGrid}`;
+    this.playerCar = playerCar;
+    this.countdownTimer = 3.0;
+    this._physicsAccum = 0;
+    this.raceStarted = false;
+    this.raceTime = 0;
+    this.bannerTimer = 0;
+    this._lastLightCount = 0;
+
+    const fwd = [Math.sin(playerCar.heading), 0, Math.cos(playerCar.heading)];
+    this.camPos = Vec3.add(playerCar.pos, Vec3.add(Vec3.scale(fwd, -7.2), [0, 2.8, 0]));
+    this.camTarget = Vec3.add(playerCar.pos, [0, 1.0, 0]);
+
+    document.getElementById("tip-space").textContent = playerDef.isF12026 ? "MOM 350kW 電能加速" : "手煞車甩尾";
+    document.getElementById("tc-boost").textContent = playerDef.isF12026 ? "⚡ MOM" : "DRIFT 甩尾";
+    this.touchState = { steer: 0, steerLeft: false, steerRight: false, gas: false, brake: false, boost: false, lookBack: false };
+    this.activePointers = new Map();
+    this._steerPointerId = null;
+    this._wasLookingBack = false;
+    this._lastTowerRender = 0;
+    this._lastTowerPos = 0;
+    this._syncTouchVisibility();
+    document.getElementById("aero-pill").classList.toggle("hidden", !playerDef.isF12026);
+    document.getElementById("license-hud-goal").classList.add("hidden");
+    document.getElementById("weekend-phase-bar")?.classList.add("hidden");
+    document.getElementById("btn-skip-fp-hud")?.classList.add("hidden");
+    document.getElementById("btn-pause-skip-fp")?.classList.add("hidden");
+    document.getElementById("btn-pause-skip-quali")?.classList.add("hidden");
+    document.getElementById("hud-pos-box").classList.remove("hidden");
+    document.getElementById("start-lights").classList.remove("hidden");
+    document.getElementById("race-banner").classList.add("hidden");
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    this.state = "RACING";
+    this._showScreen("RACING");
   }
 
   _populateMissions() {
@@ -6938,6 +7204,106 @@ class PixelTurismoApp {
       `;
       document.getElementById("results-reward").textContent =
         `總獲得 +${reward.toLocaleString()} Cr ｜ 最新餘額：${this.save.credits.toLocaleString()} Cr`;
+    } else if (this.raceMode === "CAFE_CHAMP" && this.activeCafeChamp) {
+      const cc = this.activeCafeChamp;
+      const menu = getCafeMenu(cc.menuId);
+      const ch = menu.championship;
+      const posPrize = getWeekendPositionPrize(cc.roundPrizeP1, pos);
+      const lapBonus = wasNewBestLap ? 10000 : 0;
+      const cleanBonus = this.playerCar.collisionCount === 0 ? 6000 : 0;
+      const finishOrder = sorted.map((c) => ({
+        isPlayer: !!c.isPlayer,
+        driverId: c.isPlayer ? "player" : c.driverId || c.driver?.name || c.def.id,
+        name: c.isPlayer ? this.playerName : c.driver?.name || c.def.zhName,
+        flag: c.isPlayer ? this.playerFlag : c.driver?.flag || "",
+      }));
+      cc.standings = applyRoundPoints(cc.standings, finishOrder, this.playerName, this.playerFlag);
+      const sortedChamp = getSortedChampionshipStandings(cc.standings);
+      const champRank = sortedChamp.findIndex((r) => r.isPlayer) + 1;
+      const isFinalRound = (cc.roundIdx || 0) + 1 >= cc.totalRounds;
+      let champBonusPrize = 0;
+
+      if (isFinalRound) {
+        if (champRank === 1) {
+          champBonusPrize = ch.champPrize;
+          this.save.cafeChampWon = normalizeCafeChampWon(this.save.cafeChampWon);
+          this.save.cafeChampWon[menu.id] = {
+            wonAt: new Date().toISOString(),
+            carId: cc.playerCarId,
+            pp: Math.round((cc.playerPP || 0) * 100) / 100,
+          };
+          this.audio?.playTrophyChime?.("gold");
+        } else {
+          champBonusPrize = champRank === 2 ? Math.round(ch.champPrize * 0.45) : champRank === 3 ? Math.round(ch.champPrize * 0.25) : Math.round(ch.champPrize * 0.1);
+        }
+        this.activeCafeChamp = null;
+      } else {
+        btnNextRound?.classList.remove("hidden");
+        if (btnNextRound) btnNextRound.textContent = `下一站 (R${(cc.roundIdx || 0) + 2}/${cc.totalRounds}) ▸`;
+        btnSaveExit?.classList.remove("hidden");
+        if (btnSaveExit) btnSaveExit.textContent = "返回 PT CAFÉ";
+        btnResRetry?.classList.add("hidden");
+        btnResTracks?.classList.add("hidden");
+        btnResGarage?.classList.add("hidden");
+      }
+
+      if (champBox) {
+        champBox.classList.remove("hidden");
+        const cTitle = document.getElementById("results-champ-title");
+        if (cTitle) {
+          cTitle.textContent = isFinalRound
+            ? `🏆 ${ch.title} — 最終總積分榜`
+            : `☕ ${ch.title} — 第 ${(cc.roundIdx || 0) + 1}/${cc.totalRounds} 站後積分榜`;
+        }
+        const cTbody = document.getElementById("results-champ-tbody");
+        if (cTbody) {
+          cTbody.innerHTML = "";
+          sortedChamp.forEach((row) => {
+            const rank = sortedChamp.indexOf(row) + 1;
+            const tr = document.createElement("tr");
+            if (row.isPlayer) tr.className = "player-row";
+            const rPos = (idx) => (row.roundPositions[idx] ? `P${row.roundPositions[idx]}` : "—");
+            tr.innerHTML = `
+              <td><b>${rank}</b></td>
+              <td>${row.isPlayer ? "★ " : ""}${row.flag ? `${row.flag} ` : ""}${escapeHtml(row.name)}</td>
+              <td>${rPos(0)}</td>
+              <td>${rPos(1)}</td>
+              <td>${rPos(2)}</td>
+              <td><b>${row.points}</b></td>
+            `;
+            cTbody.appendChild(tr);
+          });
+        }
+      }
+
+      reward = posPrize + lapBonus + cleanBonus + champBonusPrize;
+      this.save.credits += reward;
+      writeSave(this.save);
+      this._syncCafeBadges();
+
+      finishTitle =
+        isFinalRound && champRank === 1
+          ? "🏆 CAFÉ CHAMPION!"
+          : ["🏆 1ST PLACE!", "🥈 2ND PLACE!", "🥉 3RD PLACE!"][pos - 1] || `🏁 FINISHED P${pos}`;
+      document.getElementById("results-trophy").textContent = finishTitle;
+      document.getElementById("results-track-title").textContent =
+        `${this.trackInstance.def.zhName} — ${ch.title} (R${(cc.roundIdx || 0) + 1}/${cc.totalRounds} · ${getCafeChampRuleLabel(ch)})`;
+      if (unlockBanner && isFinalRound) {
+        unlockBanner.classList.remove("hidden");
+        unlockBanner.textContent =
+          champRank === 1
+            ? `🏆 恭喜奪得《${menu.title}》主題三站總冠軍！額外頒發 +${champBonusPrize.toLocaleString()} Cr！`
+            : `🏁 錦標賽完賽（總排名 P${champRank}），頒發排名獎金 +${champBonusPrize.toLocaleString()} Cr！`;
+      }
+      const f1Pts = getF1PointsForPos(pos);
+      document.getElementById("results-breakdown").innerHTML = `
+        <div class="rb-row"><span>單站完賽獎金（第 ${pos} 名 · +${f1Pts} 積分）</span><b>+${posPrize.toLocaleString()} Cr</b></div>
+        <div class="rb-row ${lapBonus > 0 ? "bonus" : "muted"}"><span>${lapBonus > 0 ? "⚡ 打破最快圈速獎金！" : "最快圈速獎金"}</span><b>+${lapBonus.toLocaleString()} Cr</b></div>
+        <div class="rb-row ${cleanBonus > 0 ? "bonus" : "muted"}"><span>${cleanBonus > 0 ? "✨ 零碰撞潔淨完賽獎金！" : "零碰撞獎金"}</span><b>+${cleanBonus.toLocaleString()} Cr</b></div>
+        ${champBonusPrize > 0 ? `<div class="rb-row bonus"><span>👑 三站總積分第 ${champRank} 名獎金</span><b>+${champBonusPrize.toLocaleString()} Cr</b></div>` : ""}
+      `;
+      document.getElementById("results-reward").textContent =
+        `總獲得 +${reward.toLocaleString()} Cr ｜ 最新餘額：${this.save.credits.toLocaleString()} Cr`;
     } else if (this.raceMode === "SENNA_DUEL") {
       const wonDuel = pos === 1;
       const firstUnlock = wonDuel && !this.save.unlockedTracks?.macau;
@@ -7695,7 +8061,10 @@ class PixelTurismoApp {
     const tower = document.getElementById("hud-timing-tower");
     if (!tower) return;
     if (
-      (this.raceMode !== "GRAND_PRIX" && this.raceMode !== "MISSION" && this.raceMode !== "SENNA_DUEL") ||
+      (this.raceMode !== "GRAND_PRIX" &&
+        this.raceMode !== "MISSION" &&
+        this.raceMode !== "SENNA_DUEL" &&
+        this.raceMode !== "CAFE_CHAMP") ||
       standings.length <= 1
     ) {
       tower.classList.add("hidden");

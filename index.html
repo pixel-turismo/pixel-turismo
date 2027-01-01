@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=41" />
+  <link rel="stylesheet" href="style.css?v=42" />
 </head>
 <body>
   <div id="app" class="has-global-bar" style="touch-action: manipulation;">
@@ -83,7 +83,7 @@
         </button>
         <button id="btn-drawer-trophies" class="pt-drawer-item" type="button">
           <span class="pdi-icon">🏆</span>
-          <span class="pdi-label"><b>獎盃殿堂</b><small id="drawer-trophies-sub">TROPHIES · 0/30</small></span>
+          <span class="pdi-label"><b>獎盃殿堂</b><small id="drawer-trophies-sub">TROPHIES · 0/31</small></span>
         </button>
         <div class="pt-drawer-sep"></div>
         <button id="btn-drawer-touch-editor" class="pt-drawer-item" type="button">
@@ -208,7 +208,7 @@
             <span class="vc-icon-badge vc-badge-cyan sm">🏆</span>
             <div class="vc-titles">
               <div class="vc-en">TROPHIES</div>
-              <div class="vc-zh" id="title-trophies-sub">獎盃殿堂 · 0/30</div>
+              <div class="vc-zh" id="title-trophies-sub">獎盃殿堂 · 0/31</div>
             </div>
           </button>
         </div>
@@ -1222,12 +1222,12 @@
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-    <!-- TROPHIES SCREEN (PLAYSTATION-STYLE TROPHY HALL · 30 TROPHIES) -->
+    <!-- TROPHIES SCREEN (PLAYSTATION-STYLE TROPHY HALL · 31 TROPHIES) -->
     <div id="screen-trophies" class="overlay-screen">
       <div class="topbar">
         <button id="btn-trophies-back" class="gt-btn small" type="button">◀ 返回主頁</button>
         <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />TROPHIES // 獎盃殿堂</div>
-        <div id="trophies-header-pill" class="missions-progress-pill">0 / 30 · 0%</div>
+        <div id="trophies-header-pill" class="missions-progress-pill">0 / 31 · 0%</div>
       </div>
 
       <div class="trophies-layout">
@@ -1235,7 +1235,7 @@
           <div class="trophy-overall-box">
             <div class="trophy-overall-head">
               <span class="toh-label">🏆 總達成度 TOTAL COMPLETION</span>
-              <b id="trophy-overall-text" class="toh-val">0 / 30 (0%)</b>
+              <b id="trophy-overall-text" class="toh-val">0 / 31 (0%)</b>
             </div>
             <div class="trophy-progress-track">
               <div id="trophy-overall-fill" class="trophy-progress-fill" style="width: 0%"></div>
@@ -1243,7 +1243,7 @@
           </div>
           <div class="trophy-tier-counts">
             <div class="ttc-pill platinum"><span class="ttc-icon">💎</span><b id="ttc-platinum">0/1</b><small>白金</small></div>
-            <div class="ttc-pill gold"><span class="ttc-icon">🥇</span><b id="ttc-gold">0/7</b><small>金盃</small></div>
+            <div class="ttc-pill gold"><span class="ttc-icon">🥇</span><b id="ttc-gold">0/8</b><small>金盃</small></div>
             <div class="ttc-pill silver"><span class="ttc-icon">🥈</span><b id="ttc-silver">0/11</b><small>銀盃</small></div>
             <div class="ttc-pill bronze"><span class="ttc-icon">🥉</span><b id="ttc-bronze">0/11</b><small>銅盃</small></div>
           </div>
@@ -1284,6 +1284,7 @@
           </div>
           <div class="cafe-summary-stats">
             <div class="cafe-stat-pill"><span>車庫收集</span><b id="cafe-cars-text">0 / 40</b></div>
+            <div class="cafe-stat-pill"><span>主題奪冠</span><b id="cafe-champs-won">0 / 10</b></div>
             <div class="cafe-stat-pill ready" id="cafe-ready-pill"><span>可領獎勵</span><b id="cafe-ready-count">0 本</b></div>
           </div>
         </div>
@@ -1319,16 +1320,55 @@
           </div>
         </div>
 
-        <div id="cd-cars-grid" class="cafe-cars-grid"></div>
+        <div class="cd-scroll-body">
+          <!-- Section 1: Target Car Collection -->
+          <div class="cd-section">
+            <div class="cd-section-head">
+              <span class="cd-sec-title">📦 COLLECT // 目標車款收集</span>
+              <div class="cd-sec-right">
+                <span class="cd-sec-meta">進度 <b id="cd-progress-text">0 / 4</b> · 獎勵 <b id="cd-reward-val" class="gold">+65,000 Cr</b></span>
+                <button id="btn-cd-claim" class="gt-btn small cafe-claim-btn" type="button" disabled>領取獎勵 // COMPLETE</button>
+              </div>
+            </div>
+            <div id="cd-cars-grid" class="cafe-cars-grid"></div>
+          </div>
+
+          <!-- Section 2: Bound 3-Round Theme & PP Championship -->
+          <div class="cd-section champ-sec">
+            <div class="cd-section-head">
+              <span class="cd-sec-title">🏁 CHAMPIONSHIP // 主題三站錦標賽</span>
+              <div class="cd-sec-right">
+                <span id="cd-champ-pp-pill" class="cafe-pp-pill">PP ≤ 580</span>
+                <span id="cd-champ-status-pill" class="cafe-status-badge collecting">⚔️ 待挑戰</span>
+              </div>
+            </div>
+
+            <div class="cd-champ-meta">
+              <div class="cd-champ-title-row">
+                <b id="cd-champ-title">JDM 90s Showdown</b>
+                <span id="cd-champ-meta-sub" class="cd-champ-meta-sub">限：日本車系 · PRO · 冠軍獎金 +120,000 Cr</span>
+              </div>
+              <div id="cd-champ-tracks" class="cd-champ-tracks"></div>
+            </div>
+
+            <div id="cd-elig-box" class="cd-elig-box ok">
+              <div class="cd-elig-left">
+                <div class="cd-elig-label">目前出賽車輛 CURRENT CAR</div>
+                <div id="cd-elig-car" class="cd-elig-car">—</div>
+                <div id="cd-elig-msg" class="cd-elig-msg">✓ 符合參賽資格</div>
+              </div>
+              <div class="cd-elig-actions">
+                <button id="btn-cd-goto-garage" class="gt-btn small" type="button">🔧 前往車庫換車／調校</button>
+                <button id="btn-cd-start-champ" class="gt-btn primary cafe-start-champ-btn" type="button">🏁 START CHAMPIONSHIP</button>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <div class="cafe-detail-footer">
-          <div class="cd-reward-info">
-            <span>收集進度：<b id="cd-progress-text">0 / 4</b></span>
-            <span>完成獎勵：<b id="cd-reward-val" class="gold">+65,000 Cr</b></span>
-          </div>
+          <span class="cd-footer-hint">F1 積分制 (25-18-15-12-10-8-6-4-2-1) · 同級別 PP 對手配對 · 3 站總冠軍奪獎盃</span>
           <div class="cd-footer-actions">
-            <button id="btn-cd-back" class="gt-btn small" type="button">返回列表</button>
-            <button id="btn-cd-claim" class="gt-btn cafe-claim-btn" type="button" disabled>領取獎勵 // COMPLETE</button>
+            <button id="btn-cd-back" class="gt-btn small" type="button">◀ 返回列表</button>
           </div>
         </div>
       </div>
@@ -1371,7 +1411,7 @@
       </div>
     </div>
 
-  <script type="module" src="src/main.js?v=89"></script>
+  <script type="module" src="src/main.js?v=90"></script>
   <script>
     if (
       "serviceWorker" in navigator &&

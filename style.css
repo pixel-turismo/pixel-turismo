@@ -3932,6 +3932,197 @@ body {
   cursor: default;
 }
 
+.cafe-books-grid .cbc-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.cafe-pp-pill {
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: #a9e4ff;
+  background: rgba(16, 48, 84, 0.78);
+  border: 1px solid #4aa8ff;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+.cafe-champ-chip {
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: #ffd15c;
+  background: rgba(66, 48, 12, 0.72);
+  border: 1px solid #d49b2e;
+  white-space: nowrap;
+}
+.cafe-champ-chip.won {
+  color: #79ffbc;
+  background: rgba(14, 64, 42, 0.78);
+  border-color: #4be39a;
+}
+
+.cd-scroll-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 3px;
+}
+.cd-section {
+  background: rgba(12, 20, 38, 0.85);
+  border: 1px solid #304770;
+  border-radius: 5px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cd-section.champ-sec {
+  border-color: #486ca8;
+  border-left: 3px solid #4da3ff;
+  background: linear-gradient(135deg, rgba(14, 28, 56, 0.92), rgba(9, 17, 34, 0.95));
+}
+.cd-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cd-sec-title {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.7px;
+  color: #e6f1ff;
+}
+.cd-sec-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cd-sec-meta {
+  font-size: 11px;
+  color: #b7cae8;
+}
+.cd-sec-meta b.gold { color: #ffd15c; }
+
+.cd-champ-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cd-champ-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cd-champ-title-row b {
+  font-size: 13px;
+  color: #ffffff;
+}
+.cd-champ-meta-sub {
+  font-size: 11px;
+  color: #a9c4eb;
+}
+.cd-champ-tracks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cd-track-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  background: rgba(8, 15, 30, 0.88);
+  border: 1px solid #3c5d94;
+  border-radius: 4px;
+  color: #dcebff;
+}
+.cd-track-arrow {
+  color: #ffd15c;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.cd-elig-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 11px;
+  border-radius: 4px;
+  border: 1px solid #3a7f5e;
+  background: rgba(12, 38, 28, 0.65);
+  flex-wrap: wrap;
+}
+.cd-elig-box.blocked {
+  border-color: #d64e5e;
+  background: rgba(58, 16, 24, 0.68);
+}
+.cd-elig-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.cd-elig-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: #9cb5e0;
+}
+.cd-elig-car {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #ffffff;
+}
+.cd-elig-msg {
+  font-size: 11px;
+  font-weight: 700;
+  color: #69f0ae;
+}
+.cd-elig-box.blocked .cd-elig-msg {
+  color: #ff8e9b;
+}
+.cd-elig-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.cafe-start-champ-btn:disabled {
+  background: linear-gradient(180deg, #3c485e, #242d3d);
+  border-color: #556480;
+  color: #8f9eb8;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.cd-footer-hint {
+  font-size: 10.5px;
+  color: #9cb5dc;
+}
+
+@media (max-height: 520px) {
+  .cd-scroll-body { gap: 6px; }
+  .cd-section { padding: 6px 8px; gap: 5px; }
+  .cd-elig-box { padding: 6px 8px; gap: 6px; }
+  .cd-elig-car { font-size: 11px; }
+  .cd-elig-msg { font-size: 10px; }
+  .cd-footer-hint { display: none; }
+}
+
 /* Stamp Celebration Reward Modal */
 .cafe-reward-modal {
   position: relative;
