@@ -76,6 +76,16 @@ import {
   getWeekendPositionPrize,
   simulateQualifyingGrid,
 } from "./weekends.js?v=3";
+import {
+  TROPHIES,
+  TROPHY_TIERS,
+  defaultStats,
+  evaluateTrophies,
+  formatTrophyDate,
+  getTrophySummary,
+  normalizeStats,
+  normalizeTrophies,
+} from "./trophies.js?v=1";
 
 export const BASE_RACE_PRIZE = 22500; // 3 LAPS + AMATEUR + 5 AI baseline (20,000-25,000 Cr)
 export const DIFF_MULTIPLIERS = {
@@ -202,6 +212,8 @@ function defaultSave() {
     upgrades: {},
     licenses,
     missions,
+    trophies: {},
+    stats: defaultStats(),
     legendTrophies: {},
     roadOfLegend: null,
     lastCarId: "supra_a80",
@@ -296,6 +308,8 @@ export function normalizeSave(raw) {
     upgrades,
     licenses,
     missions,
+    trophies: normalizeTrophies(raw.trophies),
+    stats: normalizeStats(raw.stats),
     legendTrophies: raw.legendTrophies && typeof raw.legendTrophies === "object" ? raw.legendTrophies : {},
     roadOfLegend:
       raw.roadOfLegend &&
@@ -741,6 +755,12 @@ class PixelTurismoApp {
     this._populateTracks();
     this._populateLicenseCenter();
     this._populateMissions();
+    this._trophyFilter = "all";
+    this._trophyToastQueue = [];
+    this._trophyToastActive = false;
+    this._trophyToastTimer = null;
+    this._checkTrophies({ retroactive: true });
+    this._populateTrophies();
     this._updateTitleCaption();
     this._updateGlobalBar();
     this._handleViewportResize();
@@ -1008,6 +1028,7 @@ class PixelTurismoApp {
         if (opVal) opVal.textContent = `${this.hudOpacity}%`;
         this._applyUiCustomization();
         this._persistUiCustomization();
+        this._markStyleCustomized();
       };
     }
     const accentRow = document.getElementById("ui-cust-accent-row");
@@ -1019,6 +1040,7 @@ class PixelTurismoApp {
         this._applyUiCustomization();
         this._syncUiCustomizeModal();
         this._persistUiCustomization();
+        this._markStyleCustomized();
         this.audio?.playBeep?.(720, 0.045, "triangle");
       };
     }
@@ -1085,6 +1107,7 @@ class PixelTurismoApp {
     else if (name === "QUALI_RESULTS") document.getElementById("screen-quali-results").classList.add("active");
     else if (name === "LICENSE") document.getElementById("screen-license").classList.add("active");
     else if (name === "MISSIONS") document.getElementById("screen-missions").classList.add("active");
+    else if (name === "TROPHIES") document.getElementById("screen-trophies").classList.add("active");
     else if (name === "MISSION_BRIEFING") {
       document.getElementById("screen-missions").classList.add("active");
       document.getElementById("screen-mission-briefing").classList.add("active");
@@ -1319,12 +1342,13 @@ class PixelTurismoApp {
     if (!box) return;
     const earnedLic = Object.values(this.save.licenses || {}).filter((r) => r && r.medal !== "none").length;
     const mStats = getTotalMissionStats(this.save.missions);
+    const tSum = getTrophySummary(this.save);
     const unlockedTrackCount = TRACK_DEFS.filter((t) => isTrackUnlocked(t, this.save.licenses, this.save.unlockedTracks)).length;
     box.innerHTML = `
       <div class="save-stat-card"><label>目前積分 CREDITS</label><b>${this.save.credits.toLocaleString()} Cr</b></div>
       <div class="save-stat-card"><label>已解鎖車輛 GARAGE</label><b>${this.save.unlockedCars.length} / ${CAR_DEFS.length}</b></div>
       <div class="save-stat-card"><label>已解鎖賽道 TRACKS</label><b>${unlockedTrackCount} / ${TRACK_DEFS.length}</b></div>
-      <div class="save-stat-card"><label>執照 / 任務進度</label><b>${earnedLic}/${LICENSE_TESTS.length} · ${mStats.cleared}/${mStats.total}</b></div>
+      <div class="save-stat-card"><label>執照 / 任務 / 獎盃</label><b>${earnedLic}/${LICENSE_TESTS.length} · ${mStats.cleared}/${mStats.total} · 🏆${tSum.earned}/${tSum.total}</b></div>
     `;
   }
 
@@ -1369,6 +1393,38 @@ class PixelTurismoApp {
     if (btnDrawerGarage) btnDrawerGarage.onclick = openGarageFromBar;
     const btnGtBarCar = document.getElementById("btn-gt-bar-car");
     if (btnGtBarCar) btnGtBarCar.onclick = openGarageFromBar;
+
+    const openTrophiesScreen = () => {
+      unlockAudio();
+      this._togglePtDrawer(false);
+      this.state = "TROPHIES";
+      this._populateTrophies();
+      this._showScreen("TROPHIES");
+    };
+    const btnDrawerTrophies = document.getElementById("btn-drawer-trophies");
+    if (btnDrawerTrophies) btnDrawerTrophies.onclick = openTrophiesScreen;
+    const btnTitleTrophies = document.getElementById("btn-trophies");
+    if (btnTitleTrophies) btnTitleTrophies.onclick = openTrophiesScreen;
+    const btnTrophiesBack = document.getElementById("btn-trophies-back");
+    if (btnTrophiesBack) {
+      btnTrophiesBack.onclick = () => {
+        unlockAudio();
+        this.state = "TITLE";
+        this._showScreen("TITLE");
+      };
+    }
+    const trophyFilters = document.getElementById("trophy-filters");
+    if (trophyFilters) {
+      trophyFilters.onclick = (e) => {
+        const pill = e.target.closest("[data-trophy-filter]");
+        if (!pill) return;
+        this._trophyFilter = pill.dataset.trophyFilter || "all";
+        trophyFilters.querySelectorAll(".pill").forEach((el) => {
+          el.classList.toggle("active", el === pill);
+        });
+        this._populateTrophies();
+      };
+    }
 
     const btnDrawerTouchEditor = document.getElementById("btn-drawer-touch-editor");
     if (btnDrawerTouchEditor) {
@@ -1891,6 +1947,8 @@ class PixelTurismoApp {
         this._populateTracks();
         this._populateLicenseCenter();
         this._populateMissions();
+        this._checkTrophies({ retroactive: true });
+        this._populateTrophies();
         this._syncSennaDuelUI();
         this._syncTouchVisibility();
         this._renderSaveSummary();
@@ -2133,8 +2191,10 @@ class PixelTurismoApp {
       this.save.unlockedCars.push(car.id);
       this.save.lastCarId = car.id;
       this.save.lastColorIdx = this.selectedColorIdx;
+      this._ensureStats().carsBought += 1;
       writeSave(this.save);
       this.audio.playBeep(880, 0.25);
+      this._checkTrophies();
       this._populateGarage();
     };
 
@@ -2337,6 +2397,8 @@ class PixelTurismoApp {
       if (this.raceMode === "MISSION") {
         this.state = "MISSIONS";
         this._populateMissions();
+        this._checkTrophies({ retroactive: true });
+        this._populateTrophies();
         this._syncSennaDuelUI();
         this._showScreen("MISSIONS");
       } else if (this.raceMode === "SENNA_DUEL") {
@@ -3075,6 +3137,7 @@ class PixelTurismoApp {
           this.save.lastColorIdx = cIdx;
           writeSave(this.save);
         }
+        this._markStyleCustomized();
         this._renderGarageSelection();
       };
       swatches.appendChild(sw);
@@ -3268,6 +3331,9 @@ class PixelTurismoApp {
         upg.owned[act.partKey].push(act.targetLv);
         upg.owned[act.partKey].sort((a, b) => a - b);
       }
+      if (act.targetLv >= 2) {
+        this._ensureStats().partsBought += 1;
+      }
     }
     upg.equipped[act.partKey] = act.targetLv;
     upg[act.partKey] = act.targetLv;
@@ -3276,6 +3342,7 @@ class PixelTurismoApp {
 
     this.pendingTuneAction = null;
     this.audio.playBeep(act.action === "unequip" ? 540 : 780, 0.14);
+    if (act.action === "buy" && act.targetLv >= 2) this._checkTrophies();
     this.state = "GARAGE";
     this._populateGarage();
     this._showScreen("GARAGE");
@@ -4537,7 +4604,13 @@ class PixelTurismoApp {
     this.camMode = (this.camMode + 1) % this.camNames.length;
     document.getElementById("cam-label").textContent = this.camNames[this.camMode];
     this.save.settings.camMode = this.camMode;
+    const st = this._ensureStats();
+    const key = String(this.camMode);
+    if (!st.camModesUsed.includes(key)) {
+      st.camModesUsed.push(key);
+    }
     writeSave(this.save);
+    this._checkTrophies();
     if (document.activeElement && document.activeElement.blur) {
       document.activeElement.blur();
     }
@@ -5554,6 +5627,7 @@ class PixelTurismoApp {
     };
     this.save.credits += totalBonus;
     writeSave(this.save);
+    this._checkTrophies();
 
     const newlyPassedTier = !wasTierPassed && hasPassedTier(this.save.licenses, test.tier);
     const tierInfo = LICENSE_TIERS.find((t) => t.id === test.tier);
@@ -5577,6 +5651,167 @@ class PixelTurismoApp {
     rewardEl.innerHTML = rewardMsgs.join("<br/>");
 
     this._showScreen("LICENSE_RESULT");
+  }
+
+  _ensureStats() {
+    if (!this.save.stats || typeof this.save.stats !== "object") {
+      this.save.stats = defaultStats();
+    } else {
+      this.save.stats = normalizeStats(this.save.stats);
+    }
+    return this.save.stats;
+  }
+
+  _markStyleCustomized() {
+    const st = this._ensureStats();
+    if (!st.customizedStyle) {
+      st.customizedStyle = true;
+      writeSave(this.save);
+      this._checkTrophies();
+    }
+  }
+
+  _checkTrophies({ retroactive = false } = {}) {
+    const { trophies, newlyUnlocked } = evaluateTrophies(this.save);
+    this.save.trophies = trophies;
+    if (newlyUnlocked.length > 0) {
+      writeSave(this.save);
+      if (retroactive && newlyUnlocked.length > 2) {
+        // Avoid spamming dozens of stacked toasts when migrating an existing maxed save
+        const highest = newlyUnlocked.reduce((best, t) =>
+          TROPHY_TIERS[t.tier].order < TROPHY_TIERS[best.tier].order ? t : best
+        , newlyUnlocked[0]);
+        this._enqueueTrophyToast({
+          id: "retro_summary",
+          tier: highest.tier,
+          icon: highest.icon,
+          title: `已追溯解鎖 ${newlyUnlocked.length} 個獎盃！`,
+          desc: `含「${highest.title}」等歷史成就，可於獎盃殿堂查看。`,
+        });
+      } else {
+        newlyUnlocked.forEach((t) => this._enqueueTrophyToast(t));
+      }
+    }
+    this._syncTrophyBadges();
+    if (this.state === "TROPHIES") this._populateTrophies();
+    return newlyUnlocked;
+  }
+
+  _syncTrophyBadges() {
+    const sum = getTrophySummary(this.save);
+    const titleSub = document.getElementById("title-trophies-sub");
+    if (titleSub) titleSub.textContent = `獎盃殿堂 · ${sum.earned}/${sum.total}`;
+    const drawerSub = document.getElementById("drawer-trophies-sub");
+    if (drawerSub) drawerSub.textContent = `TROPHIES · ${sum.earned}/${sum.total}`;
+  }
+
+  _enqueueTrophyToast(trophy) {
+    if (!this._trophyToastQueue) this._trophyToastQueue = [];
+    this._trophyToastQueue.push(trophy);
+    if (!this._trophyToastActive) {
+      this._showNextTrophyToast();
+    }
+  }
+
+  _showNextTrophyToast() {
+    const toast = document.getElementById("trophy-toast");
+    if (!toast || !this._trophyToastQueue || this._trophyToastQueue.length === 0) {
+      this._trophyToastActive = false;
+      return;
+    }
+    const t = this._trophyToastQueue.shift();
+    this._trophyToastActive = true;
+    const tierMeta = TROPHY_TIERS[t.tier] || TROPHY_TIERS.bronze;
+
+    toast.className = `trophy-toast tier-${tierMeta.id}`;
+    const iconEl = document.getElementById("tt-icon");
+    const badgeEl = document.getElementById("tt-tier-badge");
+    const titleEl = document.getElementById("tt-title");
+    const descEl = document.getElementById("tt-desc");
+    if (iconEl) iconEl.textContent = t.icon || tierMeta.icon;
+    if (badgeEl) {
+      badgeEl.className = `tt-tier-badge ${tierMeta.id}`;
+      badgeEl.textContent = tierMeta.en;
+    }
+    if (titleEl) titleEl.textContent = t.title;
+    if (descEl) descEl.textContent = t.desc;
+
+    // Trigger slide-in transition & PlayStation-style dual-tone chime
+    void toast.offsetWidth;
+    toast.classList.add("show");
+    this.audio?.playTrophyChime?.(tierMeta.id);
+
+    if (this._trophyToastTimer) clearTimeout(this._trophyToastTimer);
+    this._trophyToastTimer = setTimeout(() => {
+      toast.classList.remove("show");
+      this._trophyToastTimer = setTimeout(() => {
+        this._trophyToastActive = false;
+        this._showNextTrophyToast();
+      }, 340);
+    }, 3500);
+  }
+
+  _populateTrophies() {
+    const sum = getTrophySummary(this.save);
+    this._syncTrophyBadges();
+
+    const headerPill = document.getElementById("trophies-header-pill");
+    if (headerPill) headerPill.textContent = `${sum.earned} / ${sum.total} · ${sum.pct}%`;
+    const overallText = document.getElementById("trophy-overall-text");
+    if (overallText) overallText.textContent = `${sum.earned} / ${sum.total} (${sum.pct}%)`;
+    const overallFill = document.getElementById("trophy-overall-fill");
+    if (overallFill) overallFill.style.width = `${sum.pct}%`;
+
+    ["platinum", "gold", "silver", "bronze"].forEach((tier) => {
+      const el = document.getElementById(`ttc-${tier}`);
+      if (el) el.textContent = `${sum.counts[tier]}/${sum.totals[tier]}`;
+    });
+
+    const grid = document.getElementById("trophy-grid");
+    if (!grid) return;
+    const filter = this._trophyFilter || "all";
+    const list = TROPHIES.filter((t) => {
+      const isUnlocked = !!sum.unlocked[t.id];
+      if (filter === "unlocked") return isUnlocked;
+      if (filter === "locked") return !isUnlocked;
+      if (["platinum", "gold", "silver", "bronze"].includes(filter)) return t.tier === filter;
+      return true;
+    });
+
+    grid.innerHTML = "";
+    list.forEach((t) => {
+      const rec = sum.unlocked[t.id];
+      const isUnlocked = !!rec;
+      const tierMeta = TROPHY_TIERS[t.tier] || TROPHY_TIERS.bronze;
+      const [cur, tgt] = t.progress(sum.ctx, sum.unlocked);
+      const pct = Math.max(0, Math.min(100, Math.round((cur / Math.max(1, tgt)) * 100)));
+      const unitStr = t.unit ? ` ${t.unit}` : "";
+      const dateStr = isUnlocked ? formatTrophyDate(rec.unlockedAt) : "";
+
+      const card = document.createElement("div");
+      card.className = `trophy-card tier-${tierMeta.id} ${isUnlocked ? "unlocked" : "locked"}`;
+      card.innerHTML = `
+        <div class="tc-icon-box">${isUnlocked ? t.icon : "🔒"}</div>
+        <div class="tc-content">
+          <div class="tc-head">
+            <div class="tc-title">${escapeHtml(t.title)}</div>
+            <span class="tc-tier-badge ${tierMeta.id}">${tierMeta.label}</span>
+          </div>
+          <div class="tc-desc">${escapeHtml(t.desc)}</div>
+          <div class="tc-foot">
+            ${
+              isUnlocked
+                ? `<span class="tc-date">✅ 已解鎖${dateStr ? ` · ${dateStr}` : ""}</span>`
+                : `<div class="tc-prog-row">
+                    <div class="tc-prog-bar"><div class="tc-prog-fill" style="width:${pct}%"></div></div>
+                    <span class="tc-prog-num">${cur}/${tgt}${unitStr}</span>
+                  </div>`
+            }
+          </div>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
   }
 
   _populateMissions() {
@@ -6147,6 +6382,7 @@ class PixelTurismoApp {
     };
     this.save.credits += totalBonus;
     writeSave(this.save);
+    this._checkTrophies();
 
     const ch = getMissionChapter(m.chapter);
     const chStats = getChapterStats(this.save.missions, m.chapter);
@@ -6194,6 +6430,25 @@ class PixelTurismoApp {
     const prevBestPos = this.save.bestPositions[trackId];
     if (!prevBestPos || pos < prevBestPos) {
       this.save.bestPositions[trackId] = pos;
+    }
+
+    // Record persistent race stats for PlayStation-style Trophy Hall
+    const st = this._ensureStats();
+    st.racesFinished += 1;
+    st.totalDistanceKm = Math.round((st.totalDistanceKm + Math.max(0, this.playerCar.totalDistance || 0) / 1000) * 100) / 100;
+    if (!st.tracksCompleted.includes(trackId)) st.tracksCompleted.push(trackId);
+    if ((this.playerCar.collisionCount || 0) === 0) st.cleanRaces += 1;
+    if (pos === 1) {
+      st.wins += 1;
+      if (!st.wonTracks.includes(trackId)) st.wonTracks.push(trackId);
+      const effDiff =
+        (this.raceMode === "GP_WEEKEND" || this.raceMode === "ROAD_OF_LEGEND") && this.activeWeekend
+          ? this.activeWeekend.aiTier
+          : this.raceMode === "SENNA_DUEL"
+            ? "GT_LEGEND"
+            : this.aiTier;
+      if (effDiff === "PRO" || effDiff === "GT_LEGEND") st.proOrLegendWins += 1;
+      if (this.raceMode === "GRAND_PRIX" && (this.aiCount || 0) >= 20) st.ai20Wins += 1;
     }
 
     const unlockBanner = document.getElementById("results-unlock-banner");
@@ -6457,6 +6712,7 @@ class PixelTurismoApp {
 
     const tbody = document.getElementById("results-tbody");
     tbody.innerHTML = "";
+    this._checkTrophies();
     const pFlagPrefix = this.playerFlag ? `${this.playerFlag} ` : "";
     const pNameSafe = escapeHtml(this.playerName || "YOU");
     sorted.forEach((car, i) => {
@@ -7097,6 +7353,11 @@ class PixelTurismoApp {
       if (p.momActive) {
         pill.textContent = "⚡ MOM 350kW OVERRIDE BOOST!";
         pill.classList.add("mom");
+        if (Math.abs(p.speed || 0) * 3.6 >= 350 && !this.save.stats?.mom350Achieved) {
+          this._ensureStats().mom350Achieved = true;
+          writeSave(this.save);
+          this._checkTrophies();
+        }
       } else {
         pill.textContent = p.aeroMode === "X" ? "ACTIVE AERO: X-MODE (LOW DRAG)" : "ACTIVE AERO: Z-MODE (DOWNFORCE)";
         pill.classList.remove("mom");

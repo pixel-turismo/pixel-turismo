@@ -1094,6 +1094,46 @@ export class RetroAudio {
     osc.stop(t + dur);
   }
 
+  // PlayStation-inspired crisp dual-tone trophy unlock chime ("ding-ding!")
+  playTrophyChime(tier = "bronze") {
+    const ctx = this.ensureContext();
+    if (!ctx || this.muted || this.sfxMuted) return;
+    const dest = this.sfxMasterGain || this.masterCompressor || this.masterGain || ctx.destination;
+    const t = ctx.currentTime;
+    const notes =
+      tier === "platinum"
+        ? [1046.5, 1318.5, 1568.0, 2093.0]
+        : tier === "gold"
+          ? [987.77, 1318.5, 1975.5]
+          : tier === "silver"
+            ? [932.33, 1396.9]
+            : [880.0, 1318.5];
+    notes.forEach((freq, idx) => {
+      const start = t + idx * 0.085;
+      const dur = idx === notes.length - 1 ? 0.62 : 0.24;
+      const osc = ctx.createOscillator();
+      const overtone = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      overtone.type = "triangle";
+      overtone.frequency.setValueAtTime(freq * 2, start);
+      const og = ctx.createGain();
+      og.gain.setValueAtTime(0.18, start);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(0.16, start + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(g);
+      overtone.connect(og);
+      og.connect(g);
+      g.connect(dest);
+      osc.start(start);
+      overtone.start(start);
+      osc.stop(start + dur + 0.02);
+      overtone.stop(start + dur + 0.02);
+    });
+  }
+
   // === ORIGINAL MAIN MENU BGM (100% PRESERVED: exact chords, waveforms, 1500ms timing & envelopes) ===
   startMenuBGM() {
     this.playBGM("menu_original", { inRace: false });

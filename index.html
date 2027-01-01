@@ -76,6 +76,10 @@
           <span class="pdi-icon">🚗</span>
           <span class="pdi-label"><b>名車車庫</b><small>GARAGE · 40 CARS</small></span>
         </button>
+        <button id="btn-drawer-trophies" class="pt-drawer-item" type="button">
+          <span class="pdi-icon">🏆</span>
+          <span class="pdi-label"><b>獎盃殿堂</b><small id="drawer-trophies-sub">TROPHIES · 0/28</small></span>
+        </button>
         <div class="pt-drawer-sep"></div>
         <button id="btn-drawer-touch-editor" class="pt-drawer-item" type="button">
           <span class="pdi-icon">🎮</span>
@@ -183,6 +187,14 @@
             <div class="vc-titles">
               <div class="vc-en">MISSIONS</div>
               <div class="vc-zh">44 關任務 · VS SENNA</div>
+            </div>
+          </button>
+
+          <button id="btn-trophies" class="venue-card venue-fac-card side-tile" type="button">
+            <span class="vc-icon-badge vc-badge-cyan sm">🏆</span>
+            <div class="vc-titles">
+              <div class="vc-en">TROPHIES</div>
+              <div class="vc-zh" id="title-trophies-sub">獎盃殿堂 · 0/28</div>
             </div>
           </button>
         </div>
@@ -1196,7 +1208,58 @@
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-  <script type="module" src="src/main.js?v=86"></script>
+    <!-- TROPHIES SCREEN (PLAYSTATION-STYLE TROPHY HALL · 28 TROPHIES) -->
+    <div id="screen-trophies" class="overlay-screen">
+      <div class="topbar">
+        <button id="btn-trophies-back" class="gt-btn small" type="button">◀ 返回主頁</button>
+        <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />TROPHIES // 獎盃殿堂</div>
+        <div id="trophies-header-pill" class="missions-progress-pill">0 / 28 · 0%</div>
+      </div>
+
+      <div class="trophies-layout">
+        <div class="trophy-summary-bar">
+          <div class="trophy-overall-box">
+            <div class="trophy-overall-head">
+              <span class="toh-label">🏆 總達成度 TOTAL COMPLETION</span>
+              <b id="trophy-overall-text" class="toh-val">0 / 28 (0%)</b>
+            </div>
+            <div class="trophy-progress-track">
+              <div id="trophy-overall-fill" class="trophy-progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="trophy-tier-counts">
+            <div class="ttc-pill platinum"><span class="ttc-icon">💎</span><b id="ttc-platinum">0/1</b><small>白金</small></div>
+            <div class="ttc-pill gold"><span class="ttc-icon">🥇</span><b id="ttc-gold">0/6</b><small>金盃</small></div>
+            <div class="ttc-pill silver"><span class="ttc-icon">🥈</span><b id="ttc-silver">0/10</b><small>銀盃</small></div>
+            <div class="ttc-pill bronze"><span class="ttc-icon">🥉</span><b id="ttc-bronze">0/11</b><small>銅盃</small></div>
+          </div>
+        </div>
+
+        <div id="trophy-filters" class="trophy-filters">
+          <button type="button" class="pill active" data-trophy-filter="all">全部 ALL</button>
+          <button type="button" class="pill" data-trophy-filter="unlocked">已解鎖</button>
+          <button type="button" class="pill" data-trophy-filter="locked">未解鎖</button>
+          <button type="button" class="pill" data-trophy-filter="platinum">💎 白金</button>
+          <button type="button" class="pill" data-trophy-filter="gold">🥇 金盃</button>
+          <button type="button" class="pill" data-trophy-filter="silver">🥈 銀盃</button>
+          <button type="button" class="pill" data-trophy-filter="bronze">🥉 銅盃</button>
+        </div>
+
+        <div id="trophy-grid" class="trophy-grid"></div>
+      </div>
+    </div>
+
+    <!-- PLAYSTATION-STYLE TROPHY UNLOCK TOAST (Non-blocking pointer-events: none) -->
+    <div id="trophy-toast" class="trophy-toast" aria-live="polite" aria-atomic="true">
+      <div class="tt-icon-wrap"><span id="tt-icon">🏆</span></div>
+      <div class="tt-body">
+        <div class="tt-kicker"><span id="tt-tier-badge" class="tt-tier-badge bronze">BRONZE</span><span>獎盃已解鎖 // TROPHY UNLOCKED</span></div>
+        <div id="tt-title" class="tt-title">初試啼聲</div>
+        <div id="tt-desc" class="tt-desc">完成人生中首場比賽。</div>
+      </div>
+    </div>
+
+  <script type="module" src="src/main.js?v=87"></script>
   <script>
     if (
       "serviceWorker" in navigator &&
