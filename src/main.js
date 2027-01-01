@@ -159,15 +159,16 @@ const DEFAULT_TOUCH_LAYOUT = {
   customized: false,
   steerStyle: "pad", // "pad" | "buttons"
   items: {
-    steerPad: { x: 0.14, y: 0.74, scale: 1.0, opacity: 0.9 },
-    steerLeft: { x: 0.09, y: 0.78, scale: 1.0, opacity: 0.9 },
-    steerRight: { x: 0.22, y: 0.78, scale: 1.0, opacity: 0.9 },
-    gas: { x: 0.89, y: 0.78, scale: 1.0, opacity: 0.9 },
-    brake: { x: 0.75, y: 0.78, scale: 1.0, opacity: 0.9 },
-    boost: { x: 0.82, y: 0.57, scale: 1.0, opacity: 0.9 },
-    lookback: { x: 0.13, y: 0.50, scale: 1.0, opacity: 0.85 },
-    cam: { x: 0.68, y: 0.08, scale: 1.0, opacity: 0.92 },
-    pause: { x: 0.91, y: 0.08, scale: 1.0, opacity: 0.92 },
+    steerPad: { x: 0.14, y: 0.74, scale: 1.0, opacity: 0.9, visible: true },
+    steerLeft: { x: 0.09, y: 0.78, scale: 1.0, opacity: 0.9, visible: true },
+    steerRight: { x: 0.22, y: 0.78, scale: 1.0, opacity: 0.9, visible: true },
+    gas: { x: 0.89, y: 0.78, scale: 1.0, opacity: 0.9, visible: true },
+    brake: { x: 0.75, y: 0.78, scale: 1.0, opacity: 0.9, visible: true },
+    boost: { x: 0.82, y: 0.57, scale: 1.0, opacity: 0.9, visible: true },
+    lookback: { x: 0.13, y: 0.50, scale: 1.0, opacity: 0.85, visible: true },
+    cam: { x: 0.68, y: 0.08, scale: 1.0, opacity: 0.92, visible: true },
+    pause: { x: 0.91, y: 0.08, scale: 1.0, opacity: 0.92, visible: true },
+    speedometer: { x: 0.87, y: 0.82, scale: 1.0, opacity: 1.0, visible: true },
   },
 };
 
@@ -181,7 +182,81 @@ const TOUCH_CONTROL_META = {
   lookback: { label: "倒後鏡 LOOK", domId: "tc-lookback", html: "◄ 倒後鏡" },
   cam: { label: "視角 CAM", domId: "btn-cam", html: "📷 [V] CAM" },
   pause: { label: "暫停 PAUSE", domId: "btn-pause", html: "⏸ PAUSE" },
+  speedometer: {
+    label: "SPEEDOMETER // 速度儀錶板",
+    domId: "tachoCanvas",
+    maxScale: 1.4,
+    html: `<div class="te-tacho-preview"><div class="ttp-dial"><span>000</span><small>KM/H</small></div><div class="ttp-bars"><i></i><i></i><i></i></div></div>`,
+  },
 };
+
+const DEFAULT_KEYBINDINGS = {
+  throttle: "KeyW",
+  brake: "KeyS",
+  steerLeft: "KeyA",
+  steerRight: "KeyD",
+  boost: "Space",
+  camera: "KeyV",
+  lookBack: "KeyQ",
+  reset: "KeyR",
+  pause: "Escape",
+};
+
+const KEYBINDING_META = [
+  { key: "throttle", label: "油門 (Throttle)" },
+  { key: "brake", label: "煞車／倒車 (Brake)" },
+  { key: "steerLeft", label: "左轉 (Steer Left)" },
+  { key: "steerRight", label: "右轉 (Steer Right)" },
+  { key: "boost", label: "甩尾 / MOM 電能加速" },
+  { key: "camera", label: "切換視角 (Camera)" },
+  { key: "lookBack", label: "倒後鏡 (Rear Mirror)" },
+  { key: "reset", label: "重置車輛 (Reset)" },
+  { key: "pause", label: "暫停選單 (Pause)" },
+];
+
+function normalizeKeybindings(raw) {
+  const out = { ...DEFAULT_KEYBINDINGS };
+  if (!raw || typeof raw !== "object") return out;
+  for (const k of Object.keys(DEFAULT_KEYBINDINGS)) {
+    if (typeof raw[k] === "string" && raw[k].length > 0 && raw[k].length <= 24) {
+      out[k] = raw[k];
+    }
+  }
+  return out;
+}
+
+function formatKeyCode(code) {
+  if (!code) return "—";
+  if (code.startsWith("Key")) return code.slice(3);
+  if (code.startsWith("Digit")) return code.slice(5);
+  const map = {
+    Space: "SPACE",
+    Escape: "ESC",
+    ArrowUp: "↑",
+    ArrowDown: "↓",
+    ArrowLeft: "←",
+    ArrowRight: "→",
+    ShiftLeft: "L-SHIFT",
+    ShiftRight: "R-SHIFT",
+    ControlLeft: "L-CTRL",
+    ControlRight: "R-CTRL",
+    AltLeft: "L-ALT",
+    AltRight: "R-ALT",
+    Enter: "ENTER",
+    Tab: "TAB",
+    Backquote: "`",
+    Minus: "-",
+    Equal: "=",
+    BracketLeft: "[",
+    BracketRight: "]",
+    Semicolon: ";",
+    Quote: "'",
+    Comma: ",",
+    Period: ".",
+    Slash: "/",
+  };
+  return map[code] || code.toUpperCase();
+}
 
 function cloneTouchLayout(src = null) {
   const out = {
@@ -193,11 +268,13 @@ function cloneTouchLayout(src = null) {
     const raw = src && src.items && src.items[key];
     const clamp = (v, lo, hi, fallback) =>
       typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fallback;
+    const maxS = TOUCH_CONTROL_META[key]?.maxScale || 1.8;
     out.items[key] = {
       x: clamp(raw?.x, 0.05, 0.95, def.x),
       y: clamp(raw?.y, 0.06, 0.94, def.y),
-      scale: clamp(raw?.scale, 0.6, 1.8, def.scale),
-      opacity: clamp(raw?.opacity, 0.35, 1.0, def.opacity),
+      scale: clamp(raw?.scale, 0.6, maxS, def.scale),
+      opacity: clamp(raw?.opacity, 0.2, 1.0, def.opacity),
+      visible: raw && typeof raw.visible === "boolean" ? raw.visible : def.visible !== false,
     };
   }
   return out;
@@ -276,6 +353,7 @@ function defaultSave() {
       raceBgmMode: "auto",
       touchMode: "auto",
       touchLayout: cloneTouchLayout(null),
+      keybindings: normalizeKeybindings(null),
       steerSensitivity: 1.0,
       camMode: 0,
       assistLineMode: "both",
@@ -392,6 +470,7 @@ export function normalizeSave(raw) {
         ? raw.settings.accentTheme
         : "red",
       touchLayout: cloneTouchLayout(raw.settings?.touchLayout),
+      keybindings: normalizeKeybindings(raw.settings?.keybindings),
     },
   };
 }
@@ -870,7 +949,10 @@ class PixelTurismoApp {
     this._staticFrameDirty = true;
     this.touchMode = s.touchMode || "auto";
     this.touchLayout = cloneTouchLayout(s.touchLayout);
+    this.keybindings = normalizeKeybindings(s.keybindings);
+    this._kbListeningAction = null;
     this._applyTouchLayout();
+    this._syncControlsTip();
     this.steerSensitivity = typeof s.steerSensitivity === "number" ? s.steerSensitivity : 1.0;
     this.camMode = (s.camMode || 0) % this.camNames.length;
     this.assistLineMode = s.assistLineMode || "both";
@@ -2901,9 +2983,28 @@ class PixelTurismoApp {
     for (const [key, meta] of Object.entries(TOUCH_CONTROL_META)) {
       const el = document.getElementById(meta.domId);
       if (!el) continue;
+      if (key === "speedometer") {
+        const sp = layout.items.speedometer;
+        el.classList.toggle("tacho-hidden", sp && sp.visible === false);
+        if (layout.customized && sp) {
+          el.classList.add("tacho-custom-placed");
+          el.style.left = `${(sp.x * 100).toFixed(2)}%`;
+          el.style.top = `${(sp.y * 100).toFixed(2)}%`;
+          el.style.setProperty("--tacho-scale", String(sp.scale));
+          el.style.setProperty("--tacho-opacity", String(sp.opacity));
+        } else {
+          el.classList.remove("tacho-custom-placed");
+          el.style.left = "";
+          el.style.top = "";
+          el.style.removeProperty("--tacho-scale");
+          el.style.removeProperty("--tacho-opacity");
+        }
+        continue;
+      }
       if (layout.customized && layout.items[key]) {
         const it = layout.items[key];
         el.classList.add("tc-custom-placed");
+        el.classList.toggle("hidden", it.visible === false);
         el.style.left = `${(it.x * 100).toFixed(2)}%`;
         el.style.top = `${(it.y * 100).toFixed(2)}%`;
         el.style.setProperty("--tc-scale", String(it.scale));
@@ -2918,17 +3019,113 @@ class PixelTurismoApp {
     }
   }
 
-  _openTouchEditor(returnTo = "SETTINGS") {
+  _switchControlsTab(tab) {
+    this._kbListeningAction = null;
+    const isKeys = tab === "keys";
+    document.getElementById("btn-ctrl-tab-keys")?.classList.toggle("active", isKeys);
+    document.getElementById("btn-ctrl-tab-layout")?.classList.toggle("active", !isKeys);
+    document.getElementById("ctrl-panel-keys")?.classList.toggle("hidden", !isKeys);
+    document.getElementById("ctrl-panel-layout")?.classList.toggle("hidden", isKeys);
+    if (isKeys) {
+      this._renderKeybindings();
+    } else {
+      this._renderTouchEditorItems();
+      this._syncTouchEditorToolbar();
+    }
+  }
+
+  _syncControlsTip() {
+    const kb = normalizeKeybindings(this.keybindings || this.save?.settings?.keybindings);
+    const tip = document.getElementById("hud-controls-tip");
+    if (tip) {
+      const boostTxt = this.playerCar?.def?.isF12026 ? "MOM 350kW 電能加速" : "手煞車甩尾";
+      tip.innerHTML = `${formatKeyCode(kb.throttle)} 油門 · ${formatKeyCode(kb.brake)} 煞車 · ${formatKeyCode(kb.steerLeft)}/${formatKeyCode(kb.steerRight)} 轉向 · ${formatKeyCode(kb.boost)} <span id="tip-space">${boostTxt}</span> · ${formatKeyCode(kb.camera)} 視角 · ${formatKeyCode(kb.lookBack)} 倒後鏡 · ${formatKeyCode(kb.reset)} 重置 · ${formatKeyCode(kb.pause)} 暫停`;
+    }
+    const camBtn = document.getElementById("btn-cam");
+    const camLbl = document.getElementById("cam-label");
+    if (camBtn && camLbl) {
+      const curName = camLbl.textContent || "CHASE";
+      camBtn.innerHTML = `📷 [${formatKeyCode(kb.camera)}] <span id="cam-label">${curName}</span>`;
+    }
+  }
+
+  _renderKeybindings() {
+    const grid = document.getElementById("kb-grid");
+    if (!grid) return;
+    const kb = normalizeKeybindings(this.keybindings || this.save?.settings?.keybindings);
+    grid.innerHTML = "";
+    KEYBINDING_META.forEach((meta) => {
+      const isListening = this._kbListeningAction === meta.key;
+      const card = document.createElement("div");
+      card.className = "kb-card" + (isListening ? " listening" : "");
+      card.innerHTML = `
+        <div class="kb-action-label">${meta.label}</div>
+        <div class="kb-key-cap">${isListening ? "請按下任意鍵..." : formatKeyCode(kb[meta.key])}</div>
+      `;
+      card.onclick = () => {
+        this._kbListeningAction = isListening ? null : meta.key;
+        const msg = document.getElementById("kb-status-msg");
+        if (msg) {
+          msg.textContent = this._kbListeningAction
+            ? `正在綁定「${meta.label}」，請按下新按鍵（按該方塊可取消）`
+            : "點擊任意按鍵方塊後按下新按鍵即可改綁";
+        }
+        this._renderKeybindings();
+      };
+      grid.appendChild(card);
+    });
+  }
+
+  _handleKeybindingCapture(e) {
+    if (!this._kbListeningAction) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    const action = this._kbListeningAction;
+    const newCode = e.code;
+    this._kbListeningAction = null;
+    if (!newCode) {
+      this._renderKeybindings();
+      return true;
+    }
+    const kb = normalizeKeybindings(this.keybindings);
+    const prevCode = kb[action];
+    let swapMsg = "";
+    for (const other of KEYBINDING_META) {
+      if (other.key !== action && kb[other.key] === newCode) {
+        kb[other.key] = prevCode;
+        swapMsg = `（已與「${other.label}」自動交換）`;
+        break;
+      }
+    }
+    kb[action] = newCode;
+    this.keybindings = kb;
+    this.save.settings.keybindings = { ...kb };
+    writeSave(this.save);
+    this._syncControlsTip();
+    const meta = KEYBINDING_META.find((m) => m.key === action);
+    const msg = document.getElementById("kb-status-msg");
+    if (msg) msg.textContent = `✅ 已將「${meta?.label || action}」綁定為 ${formatKeyCode(newCode)} ${swapMsg}`;
+    this.audio?.playBeep?.(760, 0.08, "triangle");
+    this._renderKeybindings();
+    return true;
+  }
+
+  _openTouchEditor(returnTo = "SETTINGS", initialTab = null) {
     this._clearAllActivePointers();
     this._touchEditorReturn = returnTo;
     this._touchEditorDraft = cloneTouchLayout(this.touchLayout || this.save?.settings?.touchLayout);
-    this._touchEditorSelected = "gas";
+    this._touchEditorSelected = "speedometer";
     document.getElementById("screen-touch-editor")?.classList.remove("hidden");
-    this._renderTouchEditorItems();
-    this._syncTouchEditorToolbar();
+    const isCoarse = Boolean(
+      this.touchDetected ||
+      (window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
+    );
+    const tab = initialTab || (isCoarse ? "layout" : "keys");
+    this._switchControlsTab(tab);
   }
 
   _closeTouchEditor() {
+    this._kbListeningAction = null;
     this._touchEditorDraft = null;
     document.getElementById("screen-touch-editor")?.classList.add("hidden");
   }
@@ -2940,8 +3137,8 @@ class PixelTurismoApp {
     layer.innerHTML = "";
     const keys =
       draft.steerStyle === "buttons"
-        ? ["steerLeft", "steerRight", "gas", "brake", "boost", "lookback", "cam", "pause"]
-        : ["steerPad", "gas", "brake", "boost", "lookback", "cam", "pause"];
+        ? ["steerLeft", "steerRight", "gas", "brake", "boost", "lookback", "cam", "pause", "speedometer"]
+        : ["steerPad", "gas", "brake", "boost", "lookback", "cam", "pause", "speedometer"];
     if (!keys.includes(this._touchEditorSelected)) {
       this._touchEditorSelected = keys[0];
     }
@@ -2950,13 +3147,16 @@ class PixelTurismoApp {
       const meta = TOUCH_CONTROL_META[key];
       const item = draft.items[key];
       const node = document.createElement("div");
-      node.className = "te-node" + (key === this._touchEditorSelected ? " selected" : "");
+      node.className =
+        "te-node" +
+        (key === this._touchEditorSelected ? " selected" : "") +
+        (item.visible === false ? " is-hidden-item" : "");
       node.dataset.control = key;
       node.innerHTML = meta.html;
       node.style.left = `${(item.x * 100).toFixed(2)}%`;
       node.style.top = `${(item.y * 100).toFixed(2)}%`;
       node.style.setProperty("--te-scale", String(item.scale));
-      node.style.setProperty("--te-opacity", String(item.opacity));
+      node.style.setProperty("--te-opacity", String(item.visible === false ? 0.22 : item.opacity));
 
       let dragId = null;
       let startX = 0;
@@ -3010,26 +3210,69 @@ class PixelTurismoApp {
     const meta = TOUCH_CONTROL_META[key];
     const nameEl = document.getElementById("te-selected-name");
     if (nameEl && meta) nameEl.textContent = meta.label;
+    const maxScale = meta?.maxScale || 1.8;
     const scaleSlider = document.getElementById("te-scale-slider");
     const scaleVal = document.getElementById("te-scale-val");
-    if (scaleSlider && item) scaleSlider.value = String(item.scale);
-    if (scaleVal && item) scaleVal.textContent = `${item.scale.toFixed(2)}×`;
+    if (scaleSlider && item) {
+      scaleSlider.max = String(maxScale);
+      scaleSlider.value = String(Math.min(maxScale, item.scale));
+    }
+    if (scaleVal && item) scaleVal.textContent = `${Math.min(maxScale, item.scale).toFixed(2)}×`;
     const opSlider = document.getElementById("te-opacity-slider");
     const opVal = document.getElementById("te-opacity-val");
     if (opSlider && item) opSlider.value = String(item.opacity);
     if (opVal && item) opVal.textContent = `${Math.round(item.opacity * 100)}%`;
-    document.querySelectorAll(".te-style-btn").forEach((b) => {
+    const visBtn = document.getElementById("btn-te-vis-toggle");
+    if (visBtn && item) {
+      const vis = item.visible !== false;
+      visBtn.classList.toggle("active", vis);
+      visBtn.textContent = vis ? "👁 顯示" : "🙈 隱藏";
+    }
+    document.querySelectorAll(".te-style-btn[data-steer-style]").forEach((b) => {
       b.classList.toggle("active", b.dataset.steerStyle === draft.steerStyle);
     });
   }
 
   _bindTouchEditorUI() {
+    document.getElementById("btn-ctrl-tab-keys")?.addEventListener("click", () => this._switchControlsTab("keys"));
+    document.getElementById("btn-ctrl-tab-layout")?.addEventListener("click", () => this._switchControlsTab("layout"));
+    document.getElementById("btn-ctrl-close-top")?.addEventListener("click", () => this._closeTouchEditor());
+    document.getElementById("btn-kb-done")?.addEventListener("click", () => this._closeTouchEditor());
+    document.getElementById("btn-kb-reset")?.addEventListener("click", () => {
+      this._kbListeningAction = null;
+      this.keybindings = normalizeKeybindings(null);
+      this.save.settings.keybindings = { ...this.keybindings };
+      writeSave(this.save);
+      this._syncControlsTip();
+      const msg = document.getElementById("kb-status-msg");
+      if (msg) msg.textContent = "↺ 已還原預設鍵盤按鍵";
+      this._renderKeybindings();
+      this.audio?.playBeep?.(540, 0.07, "triangle");
+    });
+    const visBtn = document.getElementById("btn-te-vis-toggle");
+    if (visBtn) {
+      visBtn.onclick = () => {
+        const draft = this._touchEditorDraft;
+        if (!draft) return;
+        const item = draft.items[this._touchEditorSelected];
+        if (!item) return;
+        item.visible = item.visible === false;
+        draft.customized = true;
+        const node = document.querySelector(`.te-node[data-control="${this._touchEditorSelected}"]`);
+        if (node) {
+          node.classList.toggle("is-hidden-item", item.visible === false);
+          node.style.setProperty("--te-opacity", String(item.visible === false ? 0.22 : item.opacity));
+        }
+        this._syncTouchEditorToolbar();
+      };
+    }
     const scaleSlider = document.getElementById("te-scale-slider");
     if (scaleSlider) {
       scaleSlider.oninput = () => {
         const draft = this._touchEditorDraft;
         if (!draft) return;
-        const val = Math.max(0.6, Math.min(1.8, Number(scaleSlider.value) || 1.0));
+        const maxScale = TOUCH_CONTROL_META[this._touchEditorSelected]?.maxScale || 1.8;
+        const val = Math.max(0.6, Math.min(maxScale, Number(scaleSlider.value) || 1.0));
         draft.items[this._touchEditorSelected].scale = val;
         draft.customized = true;
         const node = document.querySelector(`.te-node[data-control="${this._touchEditorSelected}"]`);
@@ -3043,7 +3286,7 @@ class PixelTurismoApp {
       opSlider.oninput = () => {
         const draft = this._touchEditorDraft;
         if (!draft) return;
-        const val = Math.max(0.35, Math.min(1.0, Number(opSlider.value) || 0.9));
+        const val = Math.max(0.2, Math.min(1.0, Number(opSlider.value) || 0.9));
         draft.items[this._touchEditorSelected].opacity = val;
         draft.customized = true;
         const node = document.querySelector(`.te-node[data-control="${this._touchEditorSelected}"]`);
@@ -3052,7 +3295,7 @@ class PixelTurismoApp {
         if (opVal) opVal.textContent = `${Math.round(val * 100)}%`;
       };
     }
-    document.querySelectorAll(".te-style-btn").forEach((btn) => {
+    document.querySelectorAll(".te-style-btn[data-steer-style]").forEach((btn) => {
       btn.onclick = () => {
         if (!this._touchEditorDraft) return;
         this._touchEditorDraft.steerStyle = btn.dataset.steerStyle === "buttons" ? "buttons" : "pad";
@@ -3138,13 +3381,15 @@ class PixelTurismoApp {
     }
     window.addEventListener("keydown", (e) => {
       this.audio.ensureContext();
+      if (this._handleKeybindingCapture(e)) return;
+      const kb = normalizeKeybindings(this.keybindings || this.save?.settings?.keybindings);
       if (this.state === "RACING") {
-        if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Escape"].includes(e.code)) {
+        if ([kb.boost, "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Escape"].includes(e.code)) {
           e.preventDefault();
         }
-        if (e.code === "KeyV" || e.code === "KeyC") {
+        if (e.code === kb.camera || (kb.camera === "KeyV" && e.code === "KeyC")) {
           if (!e.repeat) this._cycleCamera();
-        } else if (e.code === "KeyR") {
+        } else if (e.code === kb.reset) {
           if (this.raceMode === "MISSION" && this.activeMission) {
             if (!e.repeat) this._startMission(this.activeMission.id);
           } else if (this.raceMode === "LICENSE" && this.activeLicenseTest) {
@@ -3154,11 +3399,11 @@ class PixelTurismoApp {
           } else {
             this._resetPlayerToTrack();
           }
-        } else if (e.code === "Escape" || e.code === "KeyP") {
+        } else if (e.code === kb.pause || (kb.pause === "Escape" && e.code === "KeyP")) {
           if (!e.repeat) this._pauseRace();
         }
       } else if (this.state === "PAUSED") {
-        if (e.code === "Escape" || e.code === "KeyP") {
+        if (e.code === kb.pause || e.code === "Escape" || e.code === "KeyP") {
           e.preventDefault();
           if (!e.repeat) this._resumeRace();
         }
@@ -5300,20 +5545,26 @@ class PixelTurismoApp {
 
   _readPlayerInput() {
     const gp = this.gamepadState;
+    const kb = normalizeKeybindings(this.keybindings || this.save?.settings?.keybindings);
+    const boundCodes = new Set(Object.values(kb));
     const isF12026 = !!this.playerCar?.def?.isF12026;
     const touchMomAutoGas = isF12026 && !!this.touchState.boost;
+    const arrowThrottle = !boundCodes.has("ArrowUp") && this.keys["ArrowUp"];
+    const arrowBrake = !boundCodes.has("ArrowDown") && this.keys["ArrowDown"];
+    const arrowLeft = !boundCodes.has("ArrowLeft") && this.keys["ArrowLeft"];
+    const arrowRight = !boundCodes.has("ArrowRight") && this.keys["ArrowRight"];
     const keyOrTouchThrottle =
-      this.keys["KeyW"] || this.keys["ArrowUp"] || this.touchState.gas || touchMomAutoGas ? 1 : 0;
-    const keyOrTouchBrake = this.keys["KeyS"] || this.keys["ArrowDown"] || this.touchState.brake ? 1 : 0;
+      this.keys[kb.throttle] || arrowThrottle || this.touchState.gas || touchMomAutoGas ? 1 : 0;
+    const keyOrTouchBrake = this.keys[kb.brake] || arrowBrake || this.touchState.brake ? 1 : 0;
     const throttle = Math.max(keyOrTouchThrottle, gp.throttle || 0);
     const brake = Math.max(keyOrTouchBrake, gp.brake || 0);
     let steer = (this.touchState.steer || 0) + (gp.steer || 0);
     if (this.touchState.steerLeft) steer += 1;
     if (this.touchState.steerRight) steer -= 1;
-    if (this.keys["KeyA"] || this.keys["ArrowLeft"]) steer += 1;
-    if (this.keys["KeyD"] || this.keys["ArrowRight"]) steer -= 1;
+    if (this.keys[kb.steerLeft] || arrowLeft) steer += 1;
+    if (this.keys[kb.steerRight] || arrowRight) steer -= 1;
     steer = Math.max(-1, Math.min(1, steer * this.steerSensitivity));
-    const space = !!(this.keys["Space"] || this.touchState.boost || gp.handbrakeOrBoost);
+    const space = !!(this.keys[kb.boost] || this.touchState.boost || gp.handbrakeOrBoost);
     const gasEl = document.getElementById("tc-gas");
     if (gasEl) gasEl.classList.toggle("auto-gas-active", touchMomAutoGas && !this.touchState.gas);
     return {
@@ -7887,10 +8138,11 @@ class PixelTurismoApp {
     const pPose = this._getInterpolatedCarPose(p, renderAlpha);
     const fwd = [Math.sin(pPose.heading), 0, Math.cos(pPose.heading)];
     const sSample = this.trackInstance.spline.sampleAtS(pPose.trackS);
+    const kbLook = normalizeKeybindings(this.keybindings || this.save?.settings?.keybindings).lookBack;
     const lookingBack =
       !isFinishCinema &&
       this.state === "RACING" &&
-      !!(this.keys["KeyQ"] || this.touchState.lookBack || this.gamepadState?.lookBack);
+      !!(this.keys[kbLook] || this.touchState.lookBack || this.gamepadState?.lookBack);
     const hoodMount = this._getHoodCamMount(p.def);
     const inCockpitPOV = this.camMode === 3 && !isFinishCinema && !lookingBack;
     const playerCarIdx = CAR_DEFS.indexOf(p.def);

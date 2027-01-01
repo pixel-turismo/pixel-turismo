@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=43" />
+  <link rel="stylesheet" href="style.css?v=44" />
 </head>
 <body>
   <div id="app" class="has-global-bar" style="touch-action: manipulation;">
@@ -88,7 +88,7 @@
         <div class="pt-drawer-sep"></div>
         <button id="btn-drawer-touch-editor" class="pt-drawer-item" type="button">
           <span class="pdi-icon">🎮</span>
-          <span class="pdi-label"><b>自訂觸控按鍵佈局</b><small>EDIT TOUCH CONTROLS</small></span>
+          <span class="pdi-label"><b>控制與佈局設定</b><small>CONTROLS &amp; LAYOUT</small></span>
         </button>
         <button id="btn-drawer-ui-custom" class="pt-drawer-item" type="button">
           <span class="pdi-icon">🎨</span>
@@ -1137,37 +1137,70 @@
         </div>
       </div>
     </div>
-    <!-- CUSTOM TOUCH CONTROLS LAYOUT EDITOR -->
-    <div id="screen-touch-editor" class="touch-editor-overlay hidden" role="dialog" aria-modal="true" aria-label="自訂觸控按鍵佈局">
-      <div class="te-canvas-stage" id="te-stage">
-        <div class="te-header-hint">🛠 直接拖曳按鍵移動位置 · 點選後於下方調整大小與透明度</div>
-        <div id="te-items-layer" class="te-items-layer"></div>
+    <!-- UNIFIED CONTROLS & LAYOUT EDITOR (KEYBINDINGS + TOUCH & SPEEDOMETER LAYOUT) -->
+    <div id="screen-touch-editor" class="touch-editor-overlay hidden" role="dialog" aria-modal="true" aria-label="控制與佈局設定">
+      <div class="controls-editor-tabs" role="tablist">
+        <button type="button" id="btn-ctrl-tab-keys" class="ctrl-tab-btn" data-ctrl-tab="keys">⌨ 鍵盤按鍵綁定 KEYBINDINGS</button>
+        <button type="button" id="btn-ctrl-tab-layout" class="ctrl-tab-btn active" data-ctrl-tab="layout">📱 觸控與儀錶板佈局 LAYOUT</button>
+        <button type="button" id="btn-ctrl-close-top" class="pt-drawer-close" aria-label="關閉">✕</button>
       </div>
 
-      <div class="te-toolbar">
-        <div class="te-toolbar-top">
-          <span class="te-sel-label">選中：<b id="te-selected-name">油門 GAS</b></span>
-          <div class="te-style-toggle" role="group" aria-label="轉向模式">
-            <button type="button" class="te-style-btn active" data-steer-style="pad">搖桿模式</button>
-            <button type="button" class="te-style-btn" data-steer-style="buttons">左右鍵模式</button>
+      <!-- TAB 1: TOUCH & SPEEDOMETER DRAG-AND-DROP LAYOUT -->
+      <div id="ctrl-panel-layout" class="ctrl-panel-layout">
+        <div class="te-canvas-stage" id="te-stage">
+          <div class="te-header-hint">🛠 直接拖曳按鍵或「速度儀錶板」移動位置 · 點選後於下方調整大小、透明度與顯示</div>
+          <div id="te-items-layer" class="te-items-layer"></div>
+        </div>
+
+        <div class="te-toolbar">
+          <div class="te-toolbar-top">
+            <span class="te-sel-label">選中：<b id="te-selected-name">油門 GAS</b></span>
+            <div class="te-top-controls">
+              <button type="button" id="btn-te-vis-toggle" class="te-style-btn active" title="顯示或隱藏選中元件">👁 顯示</button>
+              <div class="te-style-toggle" role="group" aria-label="轉向模式">
+                <button type="button" class="te-style-btn active" data-steer-style="pad">搖桿模式</button>
+                <button type="button" class="te-style-btn" data-steer-style="buttons">左右鍵模式</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="te-sliders-row">
+            <label class="te-slider-item">
+              <span>大小 <b id="te-scale-val">1.00×</b></span>
+              <input type="range" id="te-scale-slider" min="0.6" max="1.8" step="0.05" value="1.0" />
+            </label>
+            <label class="te-slider-item">
+              <span>透明度 <b id="te-opacity-val">90%</b></span>
+              <input type="range" id="te-opacity-slider" min="0.2" max="1.0" step="0.05" value="0.9" />
+            </label>
+          </div>
+
+          <div class="te-actions-row">
+            <button type="button" id="btn-te-reset" class="gt-btn small">↺ 還原預設佈局</button>
+            <button type="button" id="btn-te-cancel" class="gt-btn small">✕ 取消</button>
+            <button type="button" id="btn-te-save" class="gt-btn small primary">💾 儲存佈局</button>
           </div>
         </div>
+      </div>
 
-        <div class="te-sliders-row">
-          <label class="te-slider-item">
-            <span>大小 <b id="te-scale-val">1.00×</b></span>
-            <input type="range" id="te-scale-slider" min="0.6" max="1.8" step="0.05" value="1.0" />
-          </label>
-          <label class="te-slider-item">
-            <span>透明度 <b id="te-opacity-val">90%</b></span>
-            <input type="range" id="te-opacity-slider" min="0.35" max="1.0" step="0.05" value="0.9" />
-          </label>
-        </div>
-
-        <div class="te-actions-row">
-          <button type="button" id="btn-te-reset" class="gt-btn small">↺ 還原預設佈局</button>
-          <button type="button" id="btn-te-cancel" class="gt-btn small">✕ 取消</button>
-          <button type="button" id="btn-te-save" class="gt-btn small primary">💾 儲存佈局</button>
+      <!-- TAB 2: DESKTOP KEYBOARD KEYBINDINGS -->
+      <div id="ctrl-panel-keys" class="ctrl-panel-keys hidden">
+        <div class="kb-panel-box">
+          <div class="kb-head">
+            <div>
+              <div class="cd-book-num">DESKTOP CONTROLS // KEYBINDINGS</div>
+              <h2 class="cd-book-title">⌨ 自訂鍵盤按鍵設定</h2>
+            </div>
+            <span id="kb-status-msg" class="kb-status-msg">點擊任意按鍵方塊後按下新按鍵即可改綁</span>
+          </div>
+          <div id="kb-grid" class="kb-grid"></div>
+          <div class="kb-footer">
+            <span class="cd-footer-hint">方向鍵 ↑↓←→ 會作為備用控制（除非已改綁其他功能）· 衝突時自動交換</span>
+            <div class="cd-footer-actions">
+              <button type="button" id="btn-kb-reset" class="gt-btn small">↺ 還原預設按鍵</button>
+              <button type="button" id="btn-kb-done" class="gt-btn small primary">✓ 完成並儲存</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1476,7 +1509,7 @@
       </div>
     </div>
 
-  <script type="module" src="src/main.js?v=91"></script>
+  <script type="module" src="src/main.js?v=92"></script>
   <script>
     if (
       "serviceWorker" in navigator &&
