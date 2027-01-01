@@ -5,7 +5,7 @@
  * - Offline: serves cached assets seamlessly so the full game loads & races without internet.
  */
 
-const CACHE_NAME = "pixel-turismo-v39";
+const CACHE_NAME = "pixel-turismo-v40";
 
 const PRECACHE_ASSETS = [
   "./",
@@ -24,6 +24,7 @@ const PRECACHE_ASSETS = [
   "./src/cars.js",
   "./src/dualsense.js",
   "./src/idleGuard.js",
+  "./src/leaderboard.js",
   "./src/licenses.js",
   "./src/main.js",
   "./src/math.js",

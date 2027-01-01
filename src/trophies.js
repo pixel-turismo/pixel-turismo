@@ -37,6 +37,7 @@ export function defaultStats() {
     partsBought: 0,
     totalDistanceKm: 0,
     mom350Achieved: false,
+    ghostsBeaten: 0,
     customizedStyle: false,
     camModesUsed: [],
     tracksCompleted: [],
@@ -60,6 +61,7 @@ export function normalizeStats(raw) {
     partsBought: Math.floor(num(raw.partsBought)),
     totalDistanceKm: Math.round(num(raw.totalDistanceKm) * 100) / 100,
     mom350Achieved: !!raw.mom350Achieved,
+    ghostsBeaten: Math.floor(num(raw.ghostsBeaten)),
     customizedStyle: !!raw.customizedStyle,
     camModesUsed: strArr(raw.camModesUsed, 12),
     tracksCompleted: strArr(raw.tracksCompleted, 32),
@@ -371,6 +373,14 @@ export const TROPHIES = [
     desc: "於 PT CAFÉ 完成並領取 5 本收藏手冊。",
     progress: (ctx) => [Math.min(5, ctx.cafeBooksCompleted), 5],
   },
+  {
+    id: "beat_ghost",
+    tier: "silver",
+    icon: "👻",
+    title: "超越自我",
+    desc: "於 TIME TRIAL 單圈計時賽中擊敗 Ghost 幽靈車一次。",
+    progress: (ctx) => [Math.min(1, ctx.stats.ghostsBeaten), 1],
+  },
 
   // === GOLD (6) ===
   {
@@ -444,7 +454,7 @@ export const TROPHIES = [
     tier: "platinum",
     icon: "💎",
     title: "Pixel Turismo 傳奇",
-    desc: "解鎖其他全部 30 個獎盃，成為真正的傳奇車手。",
+    desc: "解鎖其他全部 31 個獎盃，成為真正的傳奇車手。",
     isPlatinum: true,
     progress: (_ctx, unlockedMap) => {
       const others = TROPHIES.filter((t) => !t.isPlatinum);

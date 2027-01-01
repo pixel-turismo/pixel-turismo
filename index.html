@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Pixel Turismo" />
   <meta name="application-name" content="Pixel Turismo" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="style.css?v=42" />
+  <link rel="stylesheet" href="style.css?v=43" />
 </head>
 <body>
   <div id="app" class="has-global-bar" style="touch-action: manipulation;">
@@ -83,7 +83,7 @@
         </button>
         <button id="btn-drawer-trophies" class="pt-drawer-item" type="button">
           <span class="pdi-icon">🏆</span>
-          <span class="pdi-label"><b>獎盃殿堂</b><small id="drawer-trophies-sub">TROPHIES · 0/31</small></span>
+          <span class="pdi-label"><b>獎盃殿堂</b><small id="drawer-trophies-sub">TROPHIES · 0/32</small></span>
         </button>
         <div class="pt-drawer-sep"></div>
         <button id="btn-drawer-touch-editor" class="pt-drawer-item" type="button">
@@ -208,7 +208,7 @@
             <span class="vc-icon-badge vc-badge-cyan sm">🏆</span>
             <div class="vc-titles">
               <div class="vc-en">TROPHIES</div>
-              <div class="vc-zh" id="title-trophies-sub">獎盃殿堂 · 0/31</div>
+              <div class="vc-zh" id="title-trophies-sub">獎盃殿堂 · 0/32</div>
             </div>
           </button>
         </div>
@@ -456,6 +456,7 @@
             🏆 預計冠軍獎金：<b id="prize-preview-val">31,500</b> cr <small id="prize-preview-mult">(基礎 22,500 × 1.40×)</small>
           </div>
           <div id="tt-unlimited-pill" class="tt-pill hidden">⏱ TIME TRIAL // 無限圈數自由計時（紀錄自動保存）</div>
+          <button id="btn-open-leaderboard" class="gt-btn small tt-lb-btn" type="button">🏆 圈速榜 / Ghost</button>
           <button id="btn-launch-race" class="gt-btn primary">START RACE // 立即開賽 🏁</button>
         </div>
       </div>
@@ -823,6 +824,7 @@
 
       <div class="hud-top-right">
         <div class="hud-actions-row">
+          <button id="btn-ghost-hud" class="hud-btn hud-ghost-btn hidden" title="開關幽靈車 GHOST">👻 GHOST: ON</button>
           <button id="btn-skip-fp-hud" class="hud-btn hud-skip-fp hidden" title="跳過練習賽進入排位賽">⏭ 跳過練習</button>
           <button id="btn-cam" class="hud-btn">📷 [V] <span id="cam-label">CHASE</span></button>
           <button id="btn-reset-hud" class="hud-btn" title="重置回賽道">↺</button>
@@ -834,10 +836,14 @@
           <div class="timing-box">
             <div>TIME <b id="hud-lap-time">00:00.000</b></div>
             <div>BEST <b id="hud-best-time">--:--.---</b></div>
+            <div id="hud-ghost-delta-row" class="ghost-delta-row hidden">GHOST <b id="hud-ghost-delta">+0.00s</b></div>
           </div>
           <canvas id="minimapCanvas" width="142" height="142"></canvas>
         </div>
       </div>
+
+      <!-- Projected Floating 3D Label Above Ghost Car (Non-blocking) -->
+      <div id="ghost-world-tag" class="ghost-world-tag hidden">PB GHOST</div>
 
       <canvas id="tachoCanvas" width="300" height="214"></canvas>
 
@@ -918,6 +924,8 @@
 
         <button id="btn-resume" class="gt-btn primary full">▶ 繼續比賽 RESUME</button>
         <button id="btn-edit-touch-pause" class="gt-btn full" type="button">🛠 自訂觸控按鍵佈局 / EDIT TOUCH</button>
+        <button id="btn-pause-ghost" class="gt-btn full hidden" type="button">👻 GHOST 幽靈車：ON</button>
+        <button id="btn-pause-tt-lb" class="gt-btn full hidden" type="button">🏆 圈速排行榜 & Ghost 挑戰碼</button>
         <button id="btn-pause-skip-fp" class="gt-btn full weekend-action-btn hidden">⏭ 跳過練習賽 → 進入排位賽</button>
         <button id="btn-pause-skip-quali" class="gt-btn full weekend-action-btn hidden">⏭ 結束排位賽 → 查看起跑順位 (P20)</button>
         <button id="btn-restart" class="gt-btn full">↻ 重新開始 RESTART</button>
@@ -1222,12 +1230,12 @@
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-    <!-- TROPHIES SCREEN (PLAYSTATION-STYLE TROPHY HALL · 31 TROPHIES) -->
+    <!-- TROPHIES SCREEN (PLAYSTATION-STYLE TROPHY HALL · 32 TROPHIES) -->
     <div id="screen-trophies" class="overlay-screen">
       <div class="topbar">
         <button id="btn-trophies-back" class="gt-btn small" type="button">◀ 返回主頁</button>
         <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />TROPHIES // 獎盃殿堂</div>
-        <div id="trophies-header-pill" class="missions-progress-pill">0 / 31 · 0%</div>
+        <div id="trophies-header-pill" class="missions-progress-pill">0 / 32 · 0%</div>
       </div>
 
       <div class="trophies-layout">
@@ -1235,7 +1243,7 @@
           <div class="trophy-overall-box">
             <div class="trophy-overall-head">
               <span class="toh-label">🏆 總達成度 TOTAL COMPLETION</span>
-              <b id="trophy-overall-text" class="toh-val">0 / 31 (0%)</b>
+              <b id="trophy-overall-text" class="toh-val">0 / 32 (0%)</b>
             </div>
             <div class="trophy-progress-track">
               <div id="trophy-overall-fill" class="trophy-progress-fill" style="width: 0%"></div>
@@ -1244,7 +1252,7 @@
           <div class="trophy-tier-counts">
             <div class="ttc-pill platinum"><span class="ttc-icon">💎</span><b id="ttc-platinum">0/1</b><small>白金</small></div>
             <div class="ttc-pill gold"><span class="ttc-icon">🥇</span><b id="ttc-gold">0/8</b><small>金盃</small></div>
-            <div class="ttc-pill silver"><span class="ttc-icon">🥈</span><b id="ttc-silver">0/11</b><small>銀盃</small></div>
+            <div class="ttc-pill silver"><span class="ttc-icon">🥈</span><b id="ttc-silver">0/12</b><small>銀盃</small></div>
             <div class="ttc-pill bronze"><span class="ttc-icon">🥉</span><b id="ttc-bronze">0/11</b><small>銅盃</small></div>
           </div>
         </div>
@@ -1401,6 +1409,63 @@
       </div>
     </div>
 
+    <!-- TIME TRIAL LEADERBOARD & GHOST CHALLENGE CODE MODAL -->
+    <div id="screen-leaderboard" class="overlay-screen modal-backdrop">
+      <div class="modal-box wide lb-modal-box">
+        <div class="lb-head">
+          <div>
+            <div class="cd-book-num">TIME TRIAL // GLOBAL &amp; LOCAL RANKINGS</div>
+            <h2 class="cd-book-title">🏆 圈速排行榜 &amp; Ghost 挑戰碼</h2>
+          </div>
+          <div class="lb-head-right">
+            <span id="lb-mode-badge" class="cafe-status-badge collecting">本機 + 全球基準榜</span>
+            <button id="btn-lb-close" class="pt-drawer-close" type="button" aria-label="關閉">✕</button>
+          </div>
+        </div>
+
+        <div class="lb-controls-row">
+          <div class="lb-track-wrap">
+            <label for="lb-track-select">賽道 CIRCUIT</label>
+            <select id="lb-track-select" class="lb-select"></select>
+          </div>
+          <div class="lb-name-wrap">
+            <label for="lb-player-name">玩家暱稱</label>
+            <input id="lb-player-name" class="lb-input" type="text" maxlength="16" placeholder="YOU" />
+            <button id="btn-lb-save-name" class="gt-btn small" type="button">儲存</button>
+          </div>
+          <div id="lb-active-ghost-pill" class="lb-active-ghost-pill">👻 挑戰中：PB GHOST</div>
+        </div>
+
+        <div class="lb-table-wrap">
+          <table class="results-table lb-table">
+            <thead>
+              <tr><th>POS</th><th>玩家 DRIVER</th><th>車款 CAR</th><th>PP</th><th>圈速 TIME</th><th>差距 GAP</th><th>操作</th></tr>
+            </thead>
+            <tbody id="lb-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="lb-share-box">
+          <div class="lb-share-row">
+            <button id="btn-lb-copy-ghost" class="gt-btn primary small" type="button">📋 複製我的 PB Ghost 挑戰碼</button>
+            <button id="btn-lb-clear-custom-ghost" class="gt-btn small" type="button">↺ 切回自己 PB Ghost</button>
+            <span id="lb-status-msg" class="lb-status-msg"></span>
+          </div>
+          <div class="lb-import-row">
+            <input id="lb-ghost-code-input" class="lb-input flex1" type="text" placeholder="貼上朋友嘅 PTG1:... Ghost 挑戰碼" />
+            <button id="btn-lb-import-ghost" class="gt-btn small" type="button">📥 匯入並挑戰 Ghost</button>
+          </div>
+        </div>
+
+        <div class="cafe-detail-footer">
+          <span class="cd-footer-hint">雲端排行榜支援 Supabase / Firestore REST（未設定金鑰時自動使用本機 Top 5 + 全球基準榜）</span>
+          <div class="cd-footer-actions">
+            <button id="btn-lb-done" class="gt-btn small" type="button">關閉</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- PLAYSTATION-STYLE TROPHY UNLOCK TOAST (Non-blocking pointer-events: none) -->
     <div id="trophy-toast" class="trophy-toast" aria-live="polite" aria-atomic="true">
       <div class="tt-icon-wrap"><span id="tt-icon">🏆</span></div>
@@ -1411,7 +1476,7 @@
       </div>
     </div>
 
-  <script type="module" src="src/main.js?v=90"></script>
+  <script type="module" src="src/main.js?v=91"></script>
   <script>
     if (
       "serviceWorker" in navigator &&

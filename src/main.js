@@ -85,7 +85,21 @@ import {
   getTrophySummary,
   normalizeStats,
   normalizeTrophies,
-} from "./trophies.js?v=2";
+} from "./trophies.js?v=3";
+import {
+  GHOST_SAMPLE_DT,
+  computeGhostDelta,
+  decodeGhostCode,
+  encodeGhostCode,
+  fetchCloudLeaderboard,
+  getBestLocalGhost,
+  getMergedLeaderboard,
+  isCloudConfigured,
+  makeGhostSample,
+  recordLocalTimeTrialLap,
+  sampleGhostPose,
+  submitLapToCloud,
+} from "./leaderboard.js?v=1";
 import {
   CAFE_MENUS,
   MASTER_KEN_SVG,
@@ -265,6 +279,7 @@ function defaultSave() {
       steerSensitivity: 1.0,
       camMode: 0,
       assistLineMode: "both",
+      ghostEnabled: true,
       towerDisplay: "driver",
       playerName: "YOU",
       playerFlag: "🇭🇰",
@@ -361,6 +376,7 @@ export function normalizeSave(raw) {
           ? Math.max(-1, Math.min(1, raw.settings.audioBalance))
           : 0,
       raceBgmEnabled: raw.settings?.raceBgmEnabled !== false,
+      ghostEnabled: raw.settings?.ghostEnabled !== false,
       raceBgmMode: ["auto", "random", "race_eurorock", "race_jfusion", "race_senna", "menu_original"].includes(
         raw.settings?.raceBgmMode
       )
@@ -783,6 +799,15 @@ class PixelTurismoApp {
     this._cafeTypeTargetEl = null;
     this._cafeTypeHintEl = null;
     this.activeCafeChamp = null;
+    this.ghostEnabled = this.save.settings.ghostEnabled !== false;
+    this._ghostRecordSamples = [];
+    this._ghostRecordTimer = 0;
+    this._ghostLapDist = 0;
+    this._activeGhost = null;
+    this._customChallengeGhosts = {};
+    this._lbCloudCache = {};
+    this._lbReturnState = "TRACKS";
+    this._lbSelectedTrackId = TRACK_DEFS[0].id;
     this._syncCafeBadges();
     this._updateTitleCaption();
     this._updateGlobalBar();
@@ -1138,6 +1163,10 @@ class PixelTurismoApp {
     } else if (name === "CAFE_REWARD") {
       document.getElementById("screen-cafe").classList.add("active");
       document.getElementById("screen-cafe-reward").classList.add("active");
+    } else if (name === "LEADERBOARD") {
+      const bgId = this._lbReturnState === "PAUSE" ? "screen-pause" : "screen-tracks";
+      document.getElementById(bgId)?.classList.add("active");
+      document.getElementById("screen-leaderboard")?.classList.add("active");
     }
     else if (name === "MISSION_BRIEFING") {
       document.getElementById("screen-missions").classList.add("active");
@@ -1509,6 +1538,114 @@ class PixelTurismoApp {
         this._showScreen("CAFE");
       };
     }
+
+    // Time Trial Ghost Toggle & Leaderboard Modal Controls
+    const btnGhostHud = document.getElementById("btn-ghost-hud");
+    if (btnGhostHud) btnGhostHud.onclick = () => this._toggleGhost();
+    const btnPauseGhost = document.getElementById("btn-pause-ghost");
+    if (btnPauseGhost) btnPauseGhost.onclick = () => this._toggleGhost();
+    const btnPauseTtLb = document.getElementById("btn-pause-tt-lb");
+    if (btnPauseTtLb) {
+      btnPauseTtLb.onclick = () => {
+        unlockAudio();
+        this._openLeaderboard(this.trackInstance?.def?.id || TRACK_DEFS[this.selectedTrackIdx]?.id, "PAUSE");
+      };
+    }
+    const btnOpenLb = document.getElementById("btn-open-leaderboard");
+    if (btnOpenLb) {
+      btnOpenLb.onclick = () => {
+        unlockAudio();
+        this._openLeaderboard(TRACK_DEFS[this.selectedTrackIdx]?.id || TRACK_DEFS[0].id, "TRACKS");
+      };
+    }
+    const closeLb = () => {
+      const dest = this._lbReturnState === "PAUSE" ? "PAUSE" : "TRACKS";
+      this.state = dest;
+      this._showScreen(dest);
+    };
+    document.getElementById("btn-lb-close")?.addEventListener("click", closeLb);
+    document.getElementById("btn-lb-done")?.addEventListener("click", closeLb);
+    document.getElementById("lb-track-select")?.addEventListener("change", (e) => {
+      this._lbSelectedTrackId = e.target.value;
+      this._populateLeaderboard(this._lbSelectedTrackId);
+    });
+    document.getElementById("btn-lb-save-name")?.addEventListener("click", () => {
+      const inp = document.getElementById("lb-player-name");
+      const name = sanitizePlayerName(inp?.value || "YOU");
+      this.playerName = name;
+      this.save.settings.playerName = name;
+      if (inp) inp.value = name;
+      writeSave(this.save);
+      const msg = document.getElementById("lb-status-msg");
+      if (msg) {
+        msg.style.color = "#69f0ae";
+        msg.textContent = `✅ 暱稱已更新為「${name}」`;
+      }
+    });
+    document.getElementById("btn-lb-copy-ghost")?.addEventListener("click", async () => {
+      const msg = document.getElementById("lb-status-msg");
+      const ghost = getBestLocalGhost(this._lbSelectedTrackId);
+      if (!ghost) {
+        if (msg) {
+          msg.style.color = "#ff8a96";
+          msg.textContent = "⚠️ 此賽道尚未有 PB Ghost，請先跑完一圈 TIME TRIAL！";
+        }
+        return;
+      }
+      try {
+        const code = encodeGhostCode(ghost);
+        let copied = false;
+        try {
+          await navigator.clipboard.writeText(code);
+          copied = true;
+        } catch (_) {}
+        const inputEl = document.getElementById("lb-ghost-code-input");
+        if (inputEl) inputEl.value = code;
+        if (msg) {
+          msg.style.color = "#69f0ae";
+          msg.textContent = copied ? "✅ Ghost 挑戰碼已複製！可傳給朋友貼上挑戰。" : "✅ 已生成挑戰碼於下方輸入框，請手動複製！";
+        }
+      } catch (err) {
+        if (msg) {
+          msg.style.color = "#ff8a96";
+          msg.textContent = `❌ ${err.message}`;
+        }
+      }
+    });
+    document.getElementById("btn-lb-clear-custom-ghost")?.addEventListener("click", () => {
+      delete this._customChallengeGhosts[this._lbSelectedTrackId];
+      if (this.raceMode === "TIME_TRIAL" && this.trackInstance?.def?.id === this._lbSelectedTrackId) {
+        this._activeGhost = getBestLocalGhost(this._lbSelectedTrackId);
+      }
+      const msg = document.getElementById("lb-status-msg");
+      if (msg) {
+        msg.style.color = "#69f0ae";
+        msg.textContent = "↺ 已切回本機 PB Ghost";
+      }
+      this._populateLeaderboard(this._lbSelectedTrackId);
+    });
+    document.getElementById("btn-lb-import-ghost")?.addEventListener("click", () => {
+      const inp = document.getElementById("lb-ghost-code-input");
+      const msg = document.getElementById("lb-status-msg");
+      try {
+        const g = decodeGhostCode(inp?.value || "");
+        this._customChallengeGhosts[g.trackId] = g;
+        this._lbSelectedTrackId = g.trackId;
+        if (this.raceMode === "TIME_TRIAL" && this.trackInstance?.def?.id === g.trackId) {
+          this._activeGhost = g;
+        }
+        if (msg) {
+          msg.style.color = "#69f0ae";
+          msg.textContent = `✅ 已載入 ${g.playerName} 嘅 Ghost (${formatTime(g.lapTimeMs / 1000)})！`;
+        }
+        this._populateLeaderboard(g.trackId);
+      } catch (err) {
+        if (msg) {
+          msg.style.color = "#ff8a96";
+          msg.textContent = `❌ ${err.message}`;
+        }
+      }
+    });
     const btnTrophiesBack = document.getElementById("btn-trophies-back");
     if (btnTrophiesBack) {
       btnTrophiesBack.onclick = () => {
@@ -3966,7 +4103,22 @@ class PixelTurismoApp {
     document.getElementById("btn-skip-fp-hud")?.classList.add("hidden");
     document.getElementById("btn-pause-skip-fp")?.classList.add("hidden");
     document.getElementById("btn-pause-skip-quali")?.classList.add("hidden");
-    document.getElementById("hud-pos-box").classList.toggle("hidden", this.raceMode === "TIME_TRIAL");
+    const isTT = this.raceMode === "TIME_TRIAL";
+    if (isTT) {
+      this._ghostRecordSamples = [];
+      this._ghostRecordTimer = 0;
+      this._ghostLapDist = 0;
+      this._activeGhost = this._customChallengeGhosts[trackDef.id] || getBestLocalGhost(trackDef.id);
+    } else {
+      this._activeGhost = null;
+    }
+    this._syncGhostToggleUI();
+    document.getElementById("btn-ghost-hud")?.classList.toggle("hidden", !isTT);
+    document.getElementById("btn-pause-ghost")?.classList.toggle("hidden", !isTT);
+    document.getElementById("btn-pause-tt-lb")?.classList.toggle("hidden", !isTT);
+    document.getElementById("hud-ghost-delta-row")?.classList.add("hidden");
+    document.getElementById("ghost-world-tag")?.classList.add("hidden");
+    document.getElementById("hud-pos-box").classList.toggle("hidden", isTT);
     document.getElementById("start-lights").classList.remove("hidden");
     document.getElementById("race-banner").classList.add("hidden");
 
@@ -5360,11 +5512,13 @@ class PixelTurismoApp {
     }
   }
 
-  _drawCarModel(carDef, meshes, carMat, steerAngle, wheelSpin, braking, activeWingOpen, wheelBaseMat = null, isPlayerCar = false) {
-    const bodyOpts = { isCar: true, isPlayerCar };
-    const partOpts = { isCar: false, isPlayerCar };
+  _drawCarModel(carDef, meshes, carMat, steerAngle, wheelSpin, braking, activeWingOpen, wheelBaseMat = null, isPlayerCar = false, ghostOpts = null) {
+    const bodyOpts = ghostOpts ? { isCar: false, isPlayerCar: false, alpha: ghostOpts.alpha, ghost: true } : { isCar: true, isPlayerCar };
+    const partOpts = ghostOpts ? { isCar: false, isPlayerCar: false, alpha: ghostOpts.alpha, ghost: true } : { isCar: false, isPlayerCar };
     this.renderer.drawMesh(meshes.body, carMat, false, bodyOpts);
-    this.renderer.drawMesh(meshes.brakeLights, carMat, braking, partOpts);
+    if (!ghostOpts) {
+      this.renderer.drawMesh(meshes.brakeLights, carMat, braking, partOpts);
+    }
 
     if (meshes.activeWing) {
       const wingT = Mat4.translation(0, 0.96, -1.92);
@@ -5530,13 +5684,78 @@ class PixelTurismoApp {
       const prevLap = car.lap;
       stepCarPhysics(car, input, this.trackInstance, dt, this.raceTime, this.particles, this.cars);
 
+      // Lightweight 10Hz Ghost recording during active Time Trial laps
+      if (car.isPlayer && this.raceMode === "TIME_TRIAL" && this.raceStarted) {
+        this._ghostLapDist += Math.max(0, Math.abs(car.speed || 0) * dt);
+        this._ghostRecordTimer += dt;
+        if (this._ghostRecordTimer >= GHOST_SAMPLE_DT || this._ghostRecordSamples.length === 0) {
+          this._ghostRecordTimer = 0;
+          if (this._ghostRecordSamples.length < 3600) {
+            this._ghostRecordSamples.push(
+              makeGhostSample(car.currentLapTime || 0, car.pos, car.heading, this._ghostLapDist)
+            );
+          }
+        }
+      }
+
       if (car.isPlayer && car.lap > prevLap) {
         if (this.raceMode === "LICENSE" || this.raceMode === "MISSION") {
           // Handled cleanly in _updateLicenseRun() / _updateMissionRun()
         } else if (this.raceMode === "TIME_TRIAL") {
-          // Save best lap immediately in unlimited Time Trial!
+          // Save best lap, record local Top-5 + PB Ghost, trigger optional cloud upload!
           const trackId = this.trackInstance.def.id;
+          const completedLapSec = car.lapTimes?.[car.lapTimes.length - 1] ?? car.bestLapTime;
+          const completedLapMs = Math.round((isFinite(completedLapSec) ? completedLapSec : 0) * 1000);
           const pBest = car.bestLapTime;
+          const isValidLap = isFinite(completedLapSec) && completedLapSec >= 10 && this._ghostRecordSamples.length >= 10;
+
+          if (isValidLap) {
+            const ghostObj = {
+              trackId,
+              carId: car.def.id,
+              playerName: this.playerName || "YOU",
+              playerFlag: this.playerFlag || "",
+              lapTimeMs: completedLapMs,
+              createdAt: new Date().toISOString(),
+              samples: this._ghostRecordSamples.slice(),
+            };
+            const prevGhostMs = this._activeGhost?.lapTimeMs || Infinity;
+            const beatActiveGhost = this._activeGhost && completedLapMs < prevGhostMs;
+            const tuned = getTunedCarStats(car.def, this.save.upgrades[car.def.id]);
+            const ppVal = calcCarPP(car.def, this.save.upgrades[car.def.id], tuned);
+            const recRes = recordLocalTimeTrialLap({
+              trackId,
+              playerName: this.playerName,
+              playerFlag: this.playerFlag,
+              carId: car.def.id,
+              carName: car.def.zhName,
+              pp: ppVal,
+              lapTimeMs: completedLapMs,
+              ghost: ghostObj,
+            });
+            // Fire-and-forget pluggable cloud upload (no-ops cleanly if unconfigured)
+            submitLapToCloud(recRes.entry).catch(() => {});
+
+            if (beatActiveGhost) {
+              this._ensureStats().ghostsBeaten += 1;
+            }
+            if (recRes.isNewPB && !this._customChallengeGhosts[trackId]) {
+              this._activeGhost = ghostObj;
+            }
+            const banner = document.getElementById("race-banner");
+            banner.textContent = recRes.isNewPB
+              ? `⚡ NEW PB! ${formatTime(completedLapSec)} · GHOST SAVED`
+              : beatActiveGhost
+                ? `👻 BEAT GHOST! ${formatTime(completedLapSec)}`
+                : `LAP ${car.lap - 1}: ${formatTime(completedLapSec)}`;
+            banner.classList.remove("hidden");
+            this.bannerTimer = 2.1;
+          }
+          // Reset recorder cleanly for the next lap
+          this._ghostRecordSamples = [];
+          this._ghostRecordTimer = 0;
+          this._ghostLapDist = 0;
+
           if (isFinite(pBest)) {
             const prev = this.save.bestLaps[trackId] || { time: Infinity, car: "", byCar: {} };
             const byCar = { ...(prev.byCar || {}) };
@@ -5547,11 +5766,8 @@ class PixelTurismoApp {
               this.save.bestLaps[trackId] = { ...prev, byCar };
             }
             writeSave(this.save);
+            this._checkTrophies();
           }
-          const banner = document.getElementById("race-banner");
-          banner.textContent = `LAP ${car.lap} · BEST ${formatTime(car.bestLapTime)}`;
-          banner.classList.remove("hidden");
-          this.bannerTimer = 1.8;
           this.audio.playBeep(660, 0.18);
         } else if (car.lap <= this.lapCount) {
           const banner = document.getElementById("race-banner");
@@ -5944,6 +6160,109 @@ class PixelTurismoApp {
         </div>
       `;
       grid.appendChild(card);
+    });
+  }
+
+  _syncGhostToggleUI() {
+    const label = this.ghostEnabled ? "ON" : "OFF";
+    const hudBtn = document.getElementById("btn-ghost-hud");
+    if (hudBtn) {
+      hudBtn.textContent = `👻 GHOST: ${label}`;
+      hudBtn.classList.toggle("off", !this.ghostEnabled);
+    }
+    const pauseBtn = document.getElementById("btn-pause-ghost");
+    if (pauseBtn) {
+      pauseBtn.textContent = `👻 GHOST 幽靈車：${label}`;
+    }
+  }
+
+  _toggleGhost() {
+    this.ghostEnabled = !this.ghostEnabled;
+    this.save.settings.ghostEnabled = this.ghostEnabled;
+    writeSave(this.save);
+    this._syncGhostToggleUI();
+    this.audio?.playBeep?.(this.ghostEnabled ? 760 : 420, 0.08);
+  }
+
+  async _openLeaderboard(trackId, returnState = "TRACKS") {
+    this._lbReturnState = returnState;
+    this._lbSelectedTrackId = trackId || TRACK_DEFS[this.selectedTrackIdx]?.id || TRACK_DEFS[0].id;
+    const sel = document.getElementById("lb-track-select");
+    if (sel) {
+      sel.innerHTML = TRACK_DEFS.map(
+        (t) => `<option value="${t.id}"${t.id === this._lbSelectedTrackId ? " selected" : ""}>${t.zhName} (${t.country})</option>`
+      ).join("");
+    }
+    const nameInp = document.getElementById("lb-player-name");
+    if (nameInp) nameInp.value = this.playerName || "YOU";
+    const modeBadge = document.getElementById("lb-mode-badge");
+    if (modeBadge) {
+      const live = isCloudConfigured();
+      modeBadge.className = `cafe-status-badge ${live ? "claimed" : "collecting"}`;
+      modeBadge.textContent = live ? "☁ 雲端 LIVE 排行榜" : "本機 + 全球基準榜";
+    }
+    const msg = document.getElementById("lb-status-msg");
+    if (msg) msg.textContent = "";
+    this._populateLeaderboard(this._lbSelectedTrackId);
+    this.state = "LEADERBOARD";
+    this._showScreen("LEADERBOARD");
+    if (isCloudConfigured()) {
+      const cloud = await fetchCloudLeaderboard(this._lbSelectedTrackId);
+      if (cloud.length > 0) {
+        this._lbCloudCache[this._lbSelectedTrackId] = cloud;
+        if (this.state === "LEADERBOARD" && this._lbSelectedTrackId === trackId) {
+          this._populateLeaderboard(this._lbSelectedTrackId);
+        }
+      }
+    }
+  }
+
+  _populateLeaderboard(trackId) {
+    const cloud = this._lbCloudCache[trackId] || [];
+    const rows = getMergedLeaderboard(trackId, cloud);
+    const activeGhost = this._customChallengeGhosts[trackId] || getBestLocalGhost(trackId);
+    const pill = document.getElementById("lb-active-ghost-pill");
+    if (pill) {
+      pill.textContent = activeGhost
+        ? `👻 挑戰中：${activeGhost.source === "code" ? activeGhost.playerName : "PB GHOST"} (${formatTime(activeGhost.lapTimeMs / 1000)})`
+        : "👻 目前無 Ghost（完成 1 圈自動錄製）";
+    }
+    const tbody = document.getElementById("lb-tbody");
+    if (!tbody) return;
+    tbody.innerHTML = "";
+    const topMs = rows.length > 0 ? rows[0].lapTimeMs : 0;
+    rows.slice(0, 15).forEach((row, idx) => {
+      const tr = document.createElement("tr");
+      if (row.source === "local") tr.className = "local-row";
+      const gapStr = idx === 0 ? "LEADER" : `+${((row.lapTimeMs - topMs) / 1000).toFixed(3)}s`;
+      const srcLabel = row.source === "local" ? "本機" : row.source === "cloud" ? "LIVE" : "基準";
+      const hasGhost = !!(row.ghost && Array.isArray(row.ghost.samples) && row.ghost.samples.length >= 2);
+      tr.innerHTML = `
+        <td><b>${idx + 1}</b></td>
+        <td>${row.playerFlag ? `${row.playerFlag} ` : ""}${escapeHtml(row.playerName)}<span class="lb-src-tag ${row.source}">${srcLabel}</span></td>
+        <td>${escapeHtml(row.carName || row.carId)}</td>
+        <td>${row.pp ? row.pp.toFixed(1) : "—"}</td>
+        <td><b>${formatTime(row.lapTimeMs / 1000)}</b></td>
+        <td>${gapStr}</td>
+        <td>${hasGhost ? `<button type="button" class="gt-btn small" data-set-ghost="${idx}">設為 Ghost</button>` : "—"}</td>
+      `;
+      const btn = tr.querySelector("[data-set-ghost]");
+      if (btn && hasGhost) {
+        btn.onclick = () => {
+          const g = { ...row.ghost, playerName: row.playerName, lapTimeMs: row.lapTimeMs, source: "local" };
+          this._customChallengeGhosts[trackId] = g;
+          if (this.raceMode === "TIME_TRIAL" && this.trackInstance?.def?.id === trackId) {
+            this._activeGhost = g;
+          }
+          const m = document.getElementById("lb-status-msg");
+          if (m) {
+            m.style.color = "#69f0ae";
+            m.textContent = `👻 已設定挑戰 ${row.playerName} (${formatTime(row.lapTimeMs / 1000)})`;
+          }
+          this._populateLeaderboard(trackId);
+        };
+      }
+      tbody.appendChild(tr);
     });
   }
 
@@ -7846,6 +8165,47 @@ class PixelTurismoApp {
       }
     }
 
+    // Render translucent cyan-blue Time Trial Ghost Car (zero collision, depthWrite: false)
+    const ghostTagEl = document.getElementById("ghost-world-tag");
+    let showGhostTag = false;
+    if (
+      this.raceMode === "TIME_TRIAL" &&
+      this.ghostEnabled &&
+      this._activeGhost &&
+      this.raceStarted &&
+      this.state === "RACING"
+    ) {
+      const gPose = sampleGhostPose(this._activeGhost, this.playerCar.currentLapTime || 0);
+      if (gPose) {
+        const gCarDef = CAR_DEFS.find((c) => c.id === this._activeGhost.carId) || this.playerCar.def;
+        const gMeshes = this._getCarMeshes(gCarDef, 0);
+        const gMat = Mat4.multiply(
+          Mat4.translation(gPose.pos[0], gPose.pos[1], gPose.pos[2]),
+          Mat4.rotateY(gPose.yaw)
+        );
+        const gSpin = (gPose.dist || 0) * 3.1;
+        this._drawCarModel(gCarDef, gMeshes, gMat, 0, gSpin, false, 0, gMat, false, { alpha: 0.42, ghost: true });
+        if (ghostTagEl && !isFinishCinema) {
+          const proj = Mat4.projectToUV(
+            [gPose.pos[0], gPose.pos[1] + 1.55, gPose.pos[2]],
+            this.renderer.proj,
+            this.renderer.view
+          );
+          if (proj.inFront && proj.u >= 0.04 && proj.u <= 0.96 && proj.v >= 0.06 && proj.v <= 0.94) {
+            ghostTagEl.style.left = `${(proj.u * 100).toFixed(2)}%`;
+            ghostTagEl.style.top = `${((1 - proj.v) * 100).toFixed(2)}%`;
+            const label =
+              this._activeGhost.source === "code"
+                ? this._activeGhost.playerName || "CHALLENGER"
+                : "PB GHOST";
+            ghostTagEl.textContent = `👻 ${label}`;
+            showGhostTag = true;
+          }
+        }
+      }
+    }
+    if (ghostTagEl) ghostTagEl.classList.toggle("hidden", !showGhostTag);
+
     // Translucent FIA Catch Fencing pass (drawn double-sided after opaque scene & cars for clean wire transparency!)
     if (this.trackInstance.fenceMesh && this.trackInstance.fenceMesh.vertexCount > 0) {
       this.renderer.drawMesh(this.trackInstance.fenceMesh, Mat4.identity(), false, {
@@ -8029,6 +8389,25 @@ class PixelTurismoApp {
     document.getElementById("hud-lap").textContent = lapText;
     document.getElementById("hud-lap-time").textContent = formatTime(lapTimeDisp);
     document.getElementById("hud-best-time").textContent = formatTime(bestTimeDisp);
+
+    // Live Time Trial Ghost Delta Time (-0.24s green ahead / +0.31s red behind)
+    const gRow = document.getElementById("hud-ghost-delta-row");
+    const gVal = document.getElementById("hud-ghost-delta");
+    if (gRow && gVal) {
+      if (this.raceMode === "TIME_TRIAL" && this.ghostEnabled && this._activeGhost && this.raceStarted) {
+        const delta = computeGhostDelta(this._activeGhost, p.currentLapTime || 0, this._ghostLapDist);
+        if (delta !== null && Number.isFinite(delta)) {
+          const sign = delta <= 0 ? "-" : "+";
+          gVal.textContent = `${sign}${Math.abs(delta).toFixed(2)}s`;
+          gVal.className = delta <= 0 ? "ahead" : "behind";
+          gRow.classList.remove("hidden");
+        } else {
+          gRow.classList.add("hidden");
+        }
+      } else {
+        gRow.classList.add("hidden");
+      }
+    }
 
     if (this.raceMode === "SENNA_DUEL") {
       this._updateSennaDuelHUD(pos);

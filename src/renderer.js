@@ -831,6 +831,7 @@ uniform float uFxEnvRefl;
 uniform float uFxWaterRefl;
 uniform float uFxShadows;
 uniform float uMeshAlpha;
+uniform float uGhostTint;
 
 out vec4 outColor;
 
@@ -1015,6 +1016,12 @@ void main() {
   if (uDither > 0.5) {
     float d = (bayer4(gl_FragCoord.xy) - 0.5) / 28.0;
     col = clamp(floor((col + d) * 31.0 + 0.5) / 31.0, 0.0, 1.0);
+  }
+
+  if (uGhostTint > 0.5) {
+    float gRim = pow(1.0 - max(dot(Nb, V), 0.0), 1.65);
+    vec3 ghostGlow = mix(vec3(0.08, 0.72, 1.0), vec3(0.62, 0.98, 1.0), gRim * 0.85 + 0.15);
+    col = mix(col, ghostGlow, 0.78) + vec3(0.02, 0.22, 0.34) * gRim;
   }
 
   float outAlpha = uMeshAlpha < 0.999 ? (uMeshAlpha * tex.a) : (uIsPlayerCar > 0.5 ? 1.0 : 0.0);
@@ -1566,6 +1573,7 @@ export class RetroRenderer {
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uIsCar"), opts && opts.isCar ? 1.0 : 0.0);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uIsPlayerCar"), opts && opts.isPlayerCar ? 1.0 : 0.0);
     gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uMeshAlpha"), meshAlpha);
+    gl.uniform1f(gl.getUniformLocation(this.sceneProg, "uGhostTint"), opts && opts.ghost ? 1.0 : 0.0);
     if (doubleSided) gl.disable(gl.CULL_FACE);
     if (translucent) {
       gl.enable(gl.BLEND);

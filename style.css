@@ -4195,6 +4195,177 @@ body {
   .cafe-stamp { font-size: 14px; padding: 3px 10px; }
 }
 
+/* ===== TIME TRIAL GHOST, DELTA & LEADERBOARD MODAL (PS1 / GT-98 RETRO) ===== */
+.hud-ghost-btn {
+  border-color: #3ec8ff;
+  color: #a9ebff;
+}
+.hud-ghost-btn.off {
+  opacity: 0.6;
+  border-color: #4f6382;
+  color: #9cb0cc;
+}
+.ghost-delta-row {
+  margin-top: 2px;
+  font-size: 11px;
+  letter-spacing: 0.4px;
+}
+.ghost-delta-row b {
+  font-variant-numeric: tabular-nums;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+.ghost-delta-row b.ahead {
+  color: #69f0ae;
+  background: rgba(14, 72, 46, 0.72);
+}
+.ghost-delta-row b.behind {
+  color: #ff6b78;
+  background: rgba(78, 18, 28, 0.72);
+}
+.ghost-world-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -100%);
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  color: #d6f8ff;
+  background: rgba(6, 36, 56, 0.82);
+  border: 1px solid #44d6ff;
+  border-radius: 3px;
+  box-shadow: 0 0 10px rgba(68, 214, 255, 0.42);
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 6;
+}
+.tt-lb-btn {
+  border-color: #44d6ff;
+  color: #c2f2ff;
+  white-space: nowrap;
+}
+.lb-modal-box {
+  max-width: 960px;
+  width: min(960px, 95vw);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px 16px;
+  border-radius: 6px;
+  background: rgba(9, 15, 30, 0.97);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.lb-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.lb-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lb-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  background: rgba(12, 22, 42, 0.9);
+  border: 1px solid #304973;
+  border-radius: 5px;
+  padding: 8px 10px;
+  flex-shrink: 0;
+}
+.lb-track-wrap, .lb-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lb-track-wrap label, .lb-name-wrap label {
+  font-size: 10px;
+  font-weight: 800;
+  color: #9cb5de;
+  white-space: nowrap;
+}
+.lb-select, .lb-input {
+  background: #0b1426;
+  border: 1px solid #3f5d91;
+  color: #eef5ff;
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 4px;
+}
+.lb-input.flex1 {
+  flex: 1;
+  min-width: 140px;
+}
+.lb-active-ghost-pill {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #7eeeff;
+  background: rgba(12, 54, 78, 0.7);
+  border: 1px solid #3dc4f0;
+  border-radius: 999px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+.lb-table-wrap {
+  flex: 1;
+  min-height: 120px;
+  max-height: 44dvh;
+  overflow-y: auto;
+  border: 1px solid #2e446b;
+  border-radius: 4px;
+}
+.lb-table tr.local-row td {
+  background: rgba(20, 48, 86, 0.55);
+}
+.lb-src-tag {
+  font-size: 8.5px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 2px;
+  margin-left: 4px;
+  border: 1px solid currentColor;
+}
+.lb-src-tag.local { color: #69f0ae; }
+.lb-src-tag.cloud { color: #7ee8ff; }
+.lb-src-tag.global_mock { color: #9ab0d4; }
+.lb-share-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(11, 20, 38, 0.92);
+  border: 1px solid #344e7a;
+  border-radius: 5px;
+  padding: 8px 10px;
+  flex-shrink: 0;
+}
+.lb-share-row, .lb-import-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lb-status-msg {
+  font-size: 11px;
+  font-weight: 700;
+  color: #69f0ae;
+}
+@media (max-height: 520px) {
+  .lb-modal-box { padding: 8px 10px; gap: 5px; max-height: 95dvh; }
+  .lb-controls-row { padding: 5px 8px; gap: 6px; }
+  .lb-table-wrap { max-height: 36dvh; min-height: 80px; }
+  .lb-share-box { padding: 6px 8px; gap: 4px; }
+}
+
 /* ===== PLAYSTATION-STYLE TROPHIES HALL & UNLOCK TOAST (PS1 / GT-98 RETRO) ===== */
 .vc-badge-cyan {
   background: linear-gradient(135deg, rgba(20, 82, 118, 0.9), rgba(10, 38, 66, 0.95));
