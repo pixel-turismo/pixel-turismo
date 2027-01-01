@@ -76,9 +76,14 @@
           <span class="pdi-icon">🚗</span>
           <span class="pdi-label"><b>名車車庫</b><small>GARAGE · 40 CARS</small></span>
         </button>
+        <button id="btn-drawer-cafe" class="pt-drawer-item" type="button">
+          <span class="pdi-icon">☕</span>
+          <span class="pdi-label"><b>PT CAFÉ 收藏手冊</b><small id="drawer-cafe-sub">MENU BOOKS · 0/10</small></span>
+          <span id="drawer-cafe-dot" class="notify-red-dot hidden" aria-label="可領獎"></span>
+        </button>
         <button id="btn-drawer-trophies" class="pt-drawer-item" type="button">
           <span class="pdi-icon">🏆</span>
-          <span class="pdi-label"><b>獎盃殿堂</b><small id="drawer-trophies-sub">TROPHIES · 0/28</small></span>
+          <span class="pdi-label"><b>獎盃殿堂</b><small id="drawer-trophies-sub">TROPHIES · 0/30</small></span>
         </button>
         <div class="pt-drawer-sep"></div>
         <button id="btn-drawer-touch-editor" class="pt-drawer-item" type="button">
@@ -190,11 +195,20 @@
             </div>
           </button>
 
+          <button id="btn-cafe" class="venue-card venue-fac-card side-tile" type="button">
+            <span class="vc-icon-badge vc-badge-coffee sm">☕</span>
+            <div class="vc-titles">
+              <div class="vc-en">PT CAFÉ</div>
+              <div class="vc-zh" id="title-cafe-sub">收藏手冊 · 0/10</div>
+            </div>
+            <span id="title-cafe-dot" class="notify-red-dot hidden" aria-label="可領獎"></span>
+          </button>
+
           <button id="btn-trophies" class="venue-card venue-fac-card side-tile" type="button">
             <span class="vc-icon-badge vc-badge-cyan sm">🏆</span>
             <div class="vc-titles">
               <div class="vc-en">TROPHIES</div>
-              <div class="vc-zh" id="title-trophies-sub">獎盃殿堂 · 0/28</div>
+              <div class="vc-zh" id="title-trophies-sub">獎盃殿堂 · 0/30</div>
             </div>
           </button>
         </div>
@@ -1208,12 +1222,12 @@
     <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">FPS --</div>
   </div>
 
-    <!-- TROPHIES SCREEN (PLAYSTATION-STYLE TROPHY HALL · 28 TROPHIES) -->
+    <!-- TROPHIES SCREEN (PLAYSTATION-STYLE TROPHY HALL · 30 TROPHIES) -->
     <div id="screen-trophies" class="overlay-screen">
       <div class="topbar">
         <button id="btn-trophies-back" class="gt-btn small" type="button">◀ 返回主頁</button>
         <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />TROPHIES // 獎盃殿堂</div>
-        <div id="trophies-header-pill" class="missions-progress-pill">0 / 28 · 0%</div>
+        <div id="trophies-header-pill" class="missions-progress-pill">0 / 30 · 0%</div>
       </div>
 
       <div class="trophies-layout">
@@ -1221,7 +1235,7 @@
           <div class="trophy-overall-box">
             <div class="trophy-overall-head">
               <span class="toh-label">🏆 總達成度 TOTAL COMPLETION</span>
-              <b id="trophy-overall-text" class="toh-val">0 / 28 (0%)</b>
+              <b id="trophy-overall-text" class="toh-val">0 / 30 (0%)</b>
             </div>
             <div class="trophy-progress-track">
               <div id="trophy-overall-fill" class="trophy-progress-fill" style="width: 0%"></div>
@@ -1229,8 +1243,8 @@
           </div>
           <div class="trophy-tier-counts">
             <div class="ttc-pill platinum"><span class="ttc-icon">💎</span><b id="ttc-platinum">0/1</b><small>白金</small></div>
-            <div class="ttc-pill gold"><span class="ttc-icon">🥇</span><b id="ttc-gold">0/6</b><small>金盃</small></div>
-            <div class="ttc-pill silver"><span class="ttc-icon">🥈</span><b id="ttc-silver">0/10</b><small>銀盃</small></div>
+            <div class="ttc-pill gold"><span class="ttc-icon">🥇</span><b id="ttc-gold">0/7</b><small>金盃</small></div>
+            <div class="ttc-pill silver"><span class="ttc-icon">🥈</span><b id="ttc-silver">0/11</b><small>銀盃</small></div>
             <div class="ttc-pill bronze"><span class="ttc-icon">🥉</span><b id="ttc-bronze">0/11</b><small>銅盃</small></div>
           </div>
         </div>
@@ -1249,6 +1263,104 @@
       </div>
     </div>
 
+    <!-- PT CAFÉ // MENU BOOKS OVERVIEW SCREEN (10 BOOKS COVERING ALL 40 CARS) -->
+    <div id="screen-cafe" class="overlay-screen">
+      <div class="topbar">
+        <button id="btn-cafe-back" class="gt-btn small" type="button">◀ 返回主頁</button>
+        <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />PT CAFÉ // 收藏手冊 (Menu Books)</div>
+        <div id="cafe-header-pill" class="missions-progress-pill">0 / 10 本 · 0/40 車</div>
+      </div>
+
+      <div class="cafe-layout">
+        <div class="cafe-summary-bar">
+          <div class="cafe-overall-box">
+            <div class="trophy-overall-head">
+              <span class="toh-label">☕ 收藏手冊總進度 MENU BOOK COMPLETION</span>
+              <b id="cafe-overall-text" class="toh-val">0 / 10 本 (0%)</b>
+            </div>
+            <div class="trophy-progress-track">
+              <div id="cafe-overall-fill" class="trophy-progress-fill cafe-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="cafe-summary-stats">
+            <div class="cafe-stat-pill"><span>車庫收集</span><b id="cafe-cars-text">0 / 40</b></div>
+            <div class="cafe-stat-pill ready" id="cafe-ready-pill"><span>可領獎勵</span><b id="cafe-ready-count">0 本</b></div>
+          </div>
+        </div>
+
+        <div id="cafe-books-grid" class="cafe-books-grid"></div>
+      </div>
+    </div>
+
+    <!-- PT CAFÉ SINGLE MENU BOOK DETAIL MODAL (MASTER KEN + TYPEWRITER + TARGET CARS) -->
+    <div id="screen-cafe-detail" class="overlay-screen modal-backdrop">
+      <div class="modal-box wide cafe-detail-modal">
+        <div class="cafe-detail-head">
+          <div>
+            <div id="cd-book-num" class="cd-book-num">MENU BOOK NO.1</div>
+            <h2 id="cd-book-title" class="cd-book-title">東瀛 90 年代 JDM 傳奇</h2>
+            <div id="cd-book-en" class="cd-book-en">GOLDEN ERA JDM LEGENDS</div>
+          </div>
+          <div class="cd-head-right">
+            <span id="cd-status-badge" class="cafe-status-badge collecting">收集中</span>
+            <button id="btn-cd-close" class="pt-drawer-close" type="button" aria-label="關閉">✕</button>
+          </div>
+        </div>
+
+        <!-- Master Ken Pixel-Art Host & Typewriter Dialogue Box -->
+        <div id="cd-dialogue-box" class="cafe-host-box" role="button" tabindex="0" title="點擊跳過打字動畫並顯示全文">
+          <div class="cafe-avatar-frame" id="cd-avatar"></div>
+          <div class="cafe-speech">
+            <div class="cafe-speech-head">
+              <span class="csh-name">MASTER KEN // 咖啡廳主理人</span>
+              <span id="cd-skip-hint" class="csh-hint">點擊顯示全文 ▸</span>
+            </div>
+            <p id="cd-dialogue-text" class="cafe-dialogue-text"></p>
+          </div>
+        </div>
+
+        <div id="cd-cars-grid" class="cafe-cars-grid"></div>
+
+        <div class="cafe-detail-footer">
+          <div class="cd-reward-info">
+            <span>收集進度：<b id="cd-progress-text">0 / 4</b></span>
+            <span>完成獎勵：<b id="cd-reward-val" class="gold">+65,000 Cr</b></span>
+          </div>
+          <div class="cd-footer-actions">
+            <button id="btn-cd-back" class="gt-btn small" type="button">返回列表</button>
+            <button id="btn-cd-claim" class="gt-btn cafe-claim-btn" type="button" disabled>領取獎勵 // COMPLETE</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PT CAFÉ REWARD STAMP CELEBRATION MODAL -->
+    <div id="screen-cafe-reward" class="overlay-screen modal-backdrop">
+      <div class="modal-box cafe-reward-modal">
+        <div id="cr-stamp" class="cafe-stamp">COMPLETED!</div>
+        <div id="cr-book-label" class="cd-book-num">MENU BOOK NO.1</div>
+        <h2 id="cr-book-title" class="cd-book-title">東瀛 90 年代 JDM 傳奇</h2>
+
+        <div id="cr-dialogue-box" class="cafe-host-box compact" role="button" tabindex="0" title="點擊跳過打字動畫並顯示全文">
+          <div class="cafe-avatar-frame sm" id="cr-avatar"></div>
+          <div class="cafe-speech">
+            <div class="cafe-speech-head">
+              <span class="csh-name">MASTER KEN // 結算短評</span>
+              <span id="cr-skip-hint" class="csh-hint">點擊顯示全文 ▸</span>
+            </div>
+            <p id="cr-dialogue-text" class="cafe-dialogue-text"></p>
+          </div>
+        </div>
+
+        <div id="cr-payout-box" class="cafe-payout-box">+65,000 Cr</div>
+        <div id="cr-balance-text" class="cafe-balance-text">最新餘額：0 Cr</div>
+
+        <div class="modal-actions" style="justify-content:center;">
+          <button id="btn-cr-ok" class="gt-btn primary" type="button">☕ 繼續瀏覽收藏手冊 ▸</button>
+        </div>
+      </div>
+    </div>
+
     <!-- PLAYSTATION-STYLE TROPHY UNLOCK TOAST (Non-blocking pointer-events: none) -->
     <div id="trophy-toast" class="trophy-toast" aria-live="polite" aria-atomic="true">
       <div class="tt-icon-wrap"><span id="tt-icon">🏆</span></div>
@@ -1259,7 +1371,7 @@
       </div>
     </div>
 
-  <script type="module" src="src/main.js?v=87"></script>
+  <script type="module" src="src/main.js?v=88"></script>
   <script>
     if (
       "serviceWorker" in navigator &&

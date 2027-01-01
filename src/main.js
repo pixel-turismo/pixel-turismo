@@ -85,7 +85,15 @@ import {
   getTrophySummary,
   normalizeStats,
   normalizeTrophies,
-} from "./trophies.js?v=1";
+} from "./trophies.js?v=2";
+import {
+  CAFE_MENUS,
+  MASTER_KEN_SVG,
+  getCafeMenu,
+  getCafeSummary,
+  getMenuBookStatus,
+  normalizeCafeClaimed,
+} from "./cafe.js?v=1";
 
 export const BASE_RACE_PRIZE = 22500; // 3 LAPS + AMATEUR + 5 AI baseline (20,000-25,000 Cr)
 export const DIFF_MULTIPLIERS = {
@@ -214,6 +222,7 @@ function defaultSave() {
     missions,
     trophies: {},
     stats: defaultStats(),
+    cafeClaimed: {},
     legendTrophies: {},
     roadOfLegend: null,
     lastCarId: "supra_a80",
@@ -310,6 +319,7 @@ export function normalizeSave(raw) {
     missions,
     trophies: normalizeTrophies(raw.trophies),
     stats: normalizeStats(raw.stats),
+    cafeClaimed: normalizeCafeClaimed(raw.cafeClaimed),
     legendTrophies: raw.legendTrophies && typeof raw.legendTrophies === "object" ? raw.legendTrophies : {},
     roadOfLegend:
       raw.roadOfLegend &&
@@ -761,6 +771,12 @@ class PixelTurismoApp {
     this._trophyToastTimer = null;
     this._checkTrophies({ retroactive: true });
     this._populateTrophies();
+    this._activeCafeMenuId = CAFE_MENUS[0].id;
+    this._cafeTypeTimer = null;
+    this._cafeTypeFullText = "";
+    this._cafeTypeTargetEl = null;
+    this._cafeTypeHintEl = null;
+    this._syncCafeBadges();
     this._updateTitleCaption();
     this._updateGlobalBar();
     this._handleViewportResize();
@@ -1108,6 +1124,14 @@ class PixelTurismoApp {
     else if (name === "LICENSE") document.getElementById("screen-license").classList.add("active");
     else if (name === "MISSIONS") document.getElementById("screen-missions").classList.add("active");
     else if (name === "TROPHIES") document.getElementById("screen-trophies").classList.add("active");
+    else if (name === "CAFE") document.getElementById("screen-cafe").classList.add("active");
+    else if (name === "CAFE_DETAIL") {
+      document.getElementById("screen-cafe").classList.add("active");
+      document.getElementById("screen-cafe-detail").classList.add("active");
+    } else if (name === "CAFE_REWARD") {
+      document.getElementById("screen-cafe").classList.add("active");
+      document.getElementById("screen-cafe-reward").classList.add("active");
+    }
     else if (name === "MISSION_BRIEFING") {
       document.getElementById("screen-missions").classList.add("active");
       document.getElementById("screen-mission-briefing").classList.add("active");
@@ -1405,6 +1429,59 @@ class PixelTurismoApp {
     if (btnDrawerTrophies) btnDrawerTrophies.onclick = openTrophiesScreen;
     const btnTitleTrophies = document.getElementById("btn-trophies");
     if (btnTitleTrophies) btnTitleTrophies.onclick = openTrophiesScreen;
+
+    const openCafeScreen = () => {
+      unlockAudio();
+      this._togglePtDrawer(false);
+      this._stopCafeTypewriter();
+      this.state = "CAFE";
+      this._populateCafe();
+      this._showScreen("CAFE");
+    };
+    const btnDrawerCafe = document.getElementById("btn-drawer-cafe");
+    if (btnDrawerCafe) btnDrawerCafe.onclick = openCafeScreen;
+    const btnTitleCafe = document.getElementById("btn-cafe");
+    if (btnTitleCafe) btnTitleCafe.onclick = openCafeScreen;
+    const btnCafeBack = document.getElementById("btn-cafe-back");
+    if (btnCafeBack) {
+      btnCafeBack.onclick = () => {
+        unlockAudio();
+        this._stopCafeTypewriter();
+        this.state = "TITLE";
+        this._showScreen("TITLE");
+      };
+    }
+    const closeCafeDetail = () => {
+      this._stopCafeTypewriter();
+      this.state = "CAFE";
+      this._populateCafe();
+      this._showScreen("CAFE");
+    };
+    const btnCdClose = document.getElementById("btn-cd-close");
+    if (btnCdClose) btnCdClose.onclick = closeCafeDetail;
+    const btnCdBack = document.getElementById("btn-cd-back");
+    if (btnCdBack) btnCdBack.onclick = closeCafeDetail;
+    const btnCdClaim = document.getElementById("btn-cd-claim");
+    if (btnCdClaim) {
+      btnCdClaim.onclick = () => {
+        unlockAudio();
+        this._claimCafeMenuReward(this._activeCafeMenuId);
+      };
+    }
+    const cdDialogue = document.getElementById("cd-dialogue-box");
+    if (cdDialogue) cdDialogue.onclick = () => this._skipCafeTypewriter();
+    const crDialogue = document.getElementById("cr-dialogue-box");
+    if (crDialogue) crDialogue.onclick = () => this._skipCafeTypewriter();
+    const btnCrOk = document.getElementById("btn-cr-ok");
+    if (btnCrOk) {
+      btnCrOk.onclick = () => {
+        unlockAudio();
+        this._stopCafeTypewriter();
+        this.state = "CAFE";
+        this._populateCafe();
+        this._showScreen("CAFE");
+      };
+    }
     const btnTrophiesBack = document.getElementById("btn-trophies-back");
     if (btnTrophiesBack) {
       btnTrophiesBack.onclick = () => {
@@ -1949,6 +2026,8 @@ class PixelTurismoApp {
         this._populateMissions();
         this._checkTrophies({ retroactive: true });
         this._populateTrophies();
+        this._syncCafeBadges();
+        if (this.state === "CAFE") this._populateCafe();
         this._syncSennaDuelUI();
         this._syncTouchVisibility();
         this._renderSaveSummary();
@@ -2195,6 +2274,7 @@ class PixelTurismoApp {
       writeSave(this.save);
       this.audio.playBeep(880, 0.25);
       this._checkTrophies();
+      this._syncCafeBadges();
       this._populateGarage();
     };
 
@@ -2399,6 +2479,8 @@ class PixelTurismoApp {
         this._populateMissions();
         this._checkTrophies({ retroactive: true });
         this._populateTrophies();
+        this._syncCafeBadges();
+        if (this.state === "CAFE") this._populateCafe();
         this._syncSennaDuelUI();
         this._showScreen("MISSIONS");
       } else if (this.raceMode === "SENNA_DUEL") {
@@ -5812,6 +5894,247 @@ class PixelTurismoApp {
       `;
       grid.appendChild(card);
     });
+  }
+
+  _stopCafeTypewriter() {
+    if (this._cafeTypeTimer) {
+      clearInterval(this._cafeTypeTimer);
+      this._cafeTypeTimer = null;
+    }
+    if (this._cafeTypeTargetEl) this._cafeTypeTargetEl.classList.remove("typing");
+  }
+
+  _startCafeTypewriter(textEl, hintEl, fullText, stepMs = 26) {
+    this._stopCafeTypewriter();
+    if (!textEl) return;
+    this._cafeTypeFullText = String(fullText || "");
+    this._cafeTypeTargetEl = textEl;
+    this._cafeTypeHintEl = hintEl;
+    let idx = 0;
+    textEl.textContent = "";
+    textEl.classList.add("typing");
+    if (hintEl) hintEl.textContent = "點擊顯示全文 ▸";
+    this._cafeTypeTimer = setInterval(() => {
+      idx += 2;
+      if (idx >= this._cafeTypeFullText.length) {
+        this._skipCafeTypewriter();
+      } else {
+        textEl.textContent = this._cafeTypeFullText.slice(0, idx);
+      }
+    }, stepMs);
+  }
+
+  _skipCafeTypewriter() {
+    if (!this._cafeTypeTargetEl) return;
+    this._stopCafeTypewriter();
+    this._cafeTypeTargetEl.textContent = this._cafeTypeFullText;
+    if (this._cafeTypeHintEl) this._cafeTypeHintEl.textContent = "MASTER KEN";
+  }
+
+  _syncCafeBadges() {
+    const sum = getCafeSummary(this.save);
+    const hasReady = sum.readyCount > 0;
+    const titleSub = document.getElementById("title-cafe-sub");
+    if (titleSub) {
+      titleSub.textContent = hasReady
+        ? `可領獎 ${sum.readyCount} 本 · ${sum.completedCount}/${sum.totalBooks}`
+        : `收藏手冊 · ${sum.completedCount}/${sum.totalBooks}`;
+    }
+    const titleDot = document.getElementById("title-cafe-dot");
+    if (titleDot) titleDot.classList.toggle("hidden", !hasReady);
+    const drawerSub = document.getElementById("drawer-cafe-sub");
+    if (drawerSub) {
+      drawerSub.textContent = hasReady
+        ? `可領獎 ${sum.readyCount} 本 · ${sum.completedCount}/${sum.totalBooks}`
+        : `MENU BOOKS · ${sum.completedCount}/${sum.totalBooks}`;
+    }
+    const drawerDot = document.getElementById("drawer-cafe-dot");
+    if (drawerDot) drawerDot.classList.toggle("hidden", !hasReady);
+  }
+
+  _populateCafe() {
+    const sum = getCafeSummary(this.save);
+    this._syncCafeBadges();
+    const pct = sum.totalBooks > 0 ? Math.round((sum.completedCount / sum.totalBooks) * 100) : 0;
+
+    const headerPill = document.getElementById("cafe-header-pill");
+    if (headerPill) headerPill.textContent = `${sum.completedCount} / ${sum.totalBooks} 本 · ${sum.totalCarsOwned}/${sum.totalCars} 車`;
+    const overallText = document.getElementById("cafe-overall-text");
+    if (overallText) overallText.textContent = `${sum.completedCount} / ${sum.totalBooks} 本 (${pct}%)`;
+    const overallFill = document.getElementById("cafe-overall-fill");
+    if (overallFill) overallFill.style.width = `${pct}%`;
+    const carsText = document.getElementById("cafe-cars-text");
+    if (carsText) carsText.textContent = `${sum.totalCarsOwned} / ${sum.totalCars}`;
+    const readyCount = document.getElementById("cafe-ready-count");
+    if (readyCount) readyCount.textContent = `${sum.readyCount} 本`;
+    const readyPill = document.getElementById("cafe-ready-pill");
+    if (readyPill) readyPill.classList.toggle("has-ready", sum.readyCount > 0);
+
+    const grid = document.getElementById("cafe-books-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+
+    CAFE_MENUS.forEach((menu) => {
+      const st = getMenuBookStatus(menu, this.save.unlockedCars, sum.claimed);
+      const badgeLabel =
+        st.status === "claimed" ? "已完成 ✓" : st.status === "ready" ? "可領獎 ●" : "收集中";
+      const chipsHtml = menu.cars
+        .map((cid) => {
+          const cDef = CAR_DEFS.find((c) => c.id === cid);
+          const owned = this.save.unlockedCars.includes(cid);
+          return `<span class="cbc-chip${owned ? " owned" : ""}">${owned ? "✓ " : ""}${escapeHtml(cDef ? cDef.name.split(" (")[0] : cid)}</span>`;
+        })
+        .join("");
+
+      const card = document.createElement("div");
+      card.className = `cafe-book-card ${st.status}`;
+      card.style.setProperty("--book-accent", menu.accent);
+      card.innerHTML = `
+        <div class="cbc-head">
+          <span class="cbc-num">MENU BOOK NO.${menu.num}</span>
+          <span class="cafe-status-badge ${st.status}">${badgeLabel}</span>
+        </div>
+        <div class="cbc-title">${escapeHtml(menu.title)}</div>
+        <div class="cbc-en">${escapeHtml(menu.enTitle)}</div>
+        <div class="cbc-chips">${chipsHtml}</div>
+        <div class="cbc-foot">
+          <span>進度 ${st.owned} / ${st.total}</span>
+          <b>獎勵 +${menu.reward.toLocaleString()} Cr</b>
+        </div>
+      `;
+      card.onclick = () => {
+        this.audio?.ensureContext?.();
+        this._openCafeDetail(menu.id);
+      };
+      grid.appendChild(card);
+    });
+  }
+
+  _openCafeDetail(menuId) {
+    const menu = getCafeMenu(menuId);
+    this._activeCafeMenuId = menu.id;
+    const sum = getCafeSummary(this.save);
+    const st = getMenuBookStatus(menu, this.save.unlockedCars, sum.claimed);
+
+    document.getElementById("cd-book-num").textContent = `MENU BOOK NO.${menu.num}`;
+    document.getElementById("cd-book-title").textContent = menu.title;
+    document.getElementById("cd-book-en").textContent = menu.enTitle;
+
+    const badge = document.getElementById("cd-status-badge");
+    if (badge) {
+      badge.className = `cafe-status-badge ${st.status}`;
+      badge.textContent = st.status === "claimed" ? "已完成 ✓" : st.status === "ready" ? "可領獎 ●" : "收集中";
+    }
+
+    const avatarEl = document.getElementById("cd-avatar");
+    if (avatarEl) avatarEl.innerHTML = MASTER_KEN_SVG;
+
+    const carsGrid = document.getElementById("cd-cars-grid");
+    if (carsGrid) {
+      carsGrid.innerHTML = "";
+      menu.cars.forEach((cid) => {
+        const carDef = CAR_DEFS.find((c) => c.id === cid);
+        if (!carDef) return;
+        const owned = this.save.unlockedCars.includes(cid);
+        const swatchHex = carDef.colors?.[0]?.hex || "#6c84a8";
+        const card = document.createElement("div");
+        card.className = `cafe-car-card ${owned ? "owned" : "missing"}`;
+        card.innerHTML = `
+          <div class="ccc-top">
+            <span class="ccc-swatch" style="background:${swatchHex}"></span>
+            <span class="ccc-own-tag ${owned ? "yes" : "no"}">${owned ? "已擁有" : "未擁有"}</span>
+          </div>
+          <div class="ccc-name">${escapeHtml(carDef.zhName)}</div>
+          <div class="ccc-spec">${carDef.drivetrain} · ${carDef.actualHP} PS · ${carDef.year}</div>
+          ${
+            owned
+              ? `<button type="button" class="gt-btn small ccc-buy-btn" data-cafe-car="${cid}">於車庫檢視 ▸</button>`
+              : `<button type="button" class="gt-btn primary small ccc-buy-btn" data-cafe-car="${cid}">前往車庫購買 (${carDef.price.toLocaleString()} Cr) ▸</button>`
+          }
+        `;
+        const goBtn = card.querySelector("[data-cafe-car]");
+        if (goBtn) {
+          goBtn.onclick = () => {
+            this._stopCafeTypewriter();
+            const idx = CAR_DEFS.findIndex((c) => c.id === cid);
+            if (idx >= 0) {
+              this.selectedCarIdx = idx;
+              this.selectedColorIdx = 0;
+            }
+            this.garageMode = "garage";
+            this.state = "GARAGE";
+            this._showScreen("GARAGE");
+            this._renderGarageSelection();
+          };
+        }
+        carsGrid.appendChild(card);
+      });
+    }
+
+    document.getElementById("cd-progress-text").textContent = `${st.owned} / ${st.total}`;
+    document.getElementById("cd-reward-val").textContent = `+${menu.reward.toLocaleString()} Cr`;
+
+    const claimBtn = document.getElementById("btn-cd-claim");
+    if (claimBtn) {
+      claimBtn.className = `gt-btn cafe-claim-btn ${st.status}`;
+      if (st.status === "claimed") {
+        claimBtn.disabled = true;
+        claimBtn.textContent = "已領取獎勵 ✓";
+      } else if (st.status === "ready") {
+        claimBtn.disabled = false;
+        claimBtn.textContent = `領取獎勵 +${menu.reward.toLocaleString()} Cr // COMPLETE`;
+      } else {
+        claimBtn.disabled = true;
+        claimBtn.textContent = `尚欠 ${st.total - st.owned} 輛目標車款`;
+      }
+    }
+
+    this.state = "CAFE_DETAIL";
+    this._showScreen("CAFE_DETAIL");
+    this._startCafeTypewriter(
+      document.getElementById("cd-dialogue-text"),
+      document.getElementById("cd-skip-hint"),
+      menu.intro
+    );
+  }
+
+  _claimCafeMenuReward(menuId) {
+    const menu = getCafeMenu(menuId);
+    this.save.cafeClaimed = normalizeCafeClaimed(this.save.cafeClaimed);
+    const st = getMenuBookStatus(menu, this.save.unlockedCars, this.save.cafeClaimed);
+    if (!st.isComplete || st.isClaimed) return;
+
+    this.save.cafeClaimed[menu.id] = { claimedAt: new Date().toISOString() };
+    this.save.credits += menu.reward;
+    writeSave(this.save);
+    this._syncCafeBadges();
+    this._updateGlobalBar();
+    this.audio?.playTrophyChime?.("gold");
+
+    document.getElementById("cr-book-label").textContent = `MENU BOOK NO.${menu.num}`;
+    document.getElementById("cr-book-title").textContent = menu.title;
+    document.getElementById("cr-payout-box").textContent = `+${menu.reward.toLocaleString()} Cr`;
+    document.getElementById("cr-balance-text").textContent = `最新餘額：${this.save.credits.toLocaleString()} Cr`;
+    const crAvatar = document.getElementById("cr-avatar");
+    if (crAvatar) crAvatar.innerHTML = MASTER_KEN_SVG;
+
+    const stampEl = document.getElementById("cr-stamp");
+    if (stampEl) {
+      stampEl.classList.remove("animate");
+      void stampEl.offsetWidth;
+      stampEl.classList.add("animate");
+    }
+
+    this.state = "CAFE_REWARD";
+    this._showScreen("CAFE_REWARD");
+    this._startCafeTypewriter(
+      document.getElementById("cr-dialogue-text"),
+      document.getElementById("cr-skip-hint"),
+      menu.outro
+    );
+
+    // Trigger linked Café trophies (5 books / 10 books)
+    this._checkTrophies();
   }
 
   _populateMissions() {

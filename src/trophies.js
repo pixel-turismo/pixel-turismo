@@ -140,6 +140,13 @@ function getDerivedContext(save) {
     }
   }
 
+  // Retroactive PT Café Menu Books claimed
+  const cafeClaimed = save?.cafeClaimed && typeof save.cafeClaimed === "object" ? save.cafeClaimed : {};
+  let cafeBooksCompleted = 0;
+  for (const v of Object.values(cafeClaimed)) {
+    if (v === true || (v && typeof v === "object" && v.claimedAt)) cafeBooksCompleted++;
+  }
+
   const racesCompletedRetro = Math.max(stats.racesFinished, completedSet.size);
   const winsRetro = Math.max(stats.wins, wonSet.size, legendSeriesWon > 0 ? 1 : 0);
   const partsRetro = Math.max(stats.partsBought, retroParts);
@@ -167,6 +174,7 @@ function getDerivedContext(save) {
     totalMissions: MISSIONS.length,
     legendSeriesWon,
     totalLegendSeries: LEGEND_SERIES.length,
+    cafeBooksCompleted,
     hasB: hasPassedTier(licenses, "B"),
     hasA: hasPassedTier(licenses, "A"),
     hasS: hasPassedTier(licenses, "S"),
@@ -349,6 +357,14 @@ export const TROPHIES = [
     desc: "贏得澳門東望洋 VS SENNA 1v1 傳奇對決。",
     progress: (ctx) => [ctx.sennaCleared ? 1 : 0, 1],
   },
+  {
+    id: "cafe_regular",
+    tier: "silver",
+    icon: "☕",
+    title: "咖啡廳常客",
+    desc: "於 PT CAFÉ 完成並領取 5 本收藏手冊。",
+    progress: (ctx) => [Math.min(5, ctx.cafeBooksCompleted), 5],
+  },
 
   // === GOLD (6) ===
   {
@@ -399,6 +415,14 @@ export const TROPHIES = [
     desc: "收集並擁有車庫全部 40 輛名車。",
     progress: (ctx) => [Math.min(ctx.totalCars, ctx.ownedCount), ctx.totalCars],
   },
+  {
+    id: "cafe_master",
+    tier: "gold",
+    icon: "📚",
+    title: "汽車文化大師",
+    desc: "於 PT CAFÉ 完成並領取全部 10 本收藏手冊。",
+    progress: (ctx) => [Math.min(10, ctx.cafeBooksCompleted), 10],
+  },
 
   // === PLATINUM (1) ===
   {
@@ -406,7 +430,7 @@ export const TROPHIES = [
     tier: "platinum",
     icon: "💎",
     title: "Pixel Turismo 傳奇",
-    desc: "解鎖其他全部 27 個獎盃，成為真正的傳奇車手。",
+    desc: "解鎖其他全部 29 個獎盃，成為真正的傳奇車手。",
     isPlatinum: true,
     progress: (_ctx, unlockedMap) => {
       const others = TROPHIES.filter((t) => !t.isPlatinum);
