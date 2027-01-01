@@ -93,7 +93,7 @@ import {
   getCafeSummary,
   getMenuBookStatus,
   normalizeCafeClaimed,
-} from "./cafe.js?v=1";
+} from "./cafe.js?v=2";
 
 export const BASE_RACE_PRIZE = 22500; // 3 LAPS + AMATEUR + 5 AI baseline (20,000-25,000 Cr)
 export const DIFF_MULTIPLIERS = {
