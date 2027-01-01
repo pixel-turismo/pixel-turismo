@@ -22,6 +22,8 @@ const ALL_TRACK_IDS = [
   "red_bull_ring",
   "interlagos",
   "las_vegas",
+  "le_mans",
+  "albert_park",
 ];
 
 const STARTER_CAR_COUNT = CAR_DEFS.filter((c) => c.price === 0).length;
@@ -321,7 +323,7 @@ export const TROPHIES = [
     title: "街道霸王",
     desc: "贏得摩納哥、澳門東望洋或拉斯維加斯街道賽冠軍。",
     progress: (ctx) => [
-      ["monaco", "macau", "las_vegas"].some((id) => ctx.wonSet.has(id)) ? 1 : 0,
+      ["monaco", "macau", "las_vegas", "albert_park"].some((id) => ctx.wonSet.has(id)) ? 1 : 0,
       1,
     ],
   },
@@ -396,7 +398,7 @@ export const TROPHIES = [
     tier: "gold",
     icon: "🌍",
     title: "環遊世界",
-    desc: "於全部 10 條賽道各完成至少 1 場比賽。",
+    desc: "於全部 12 條賽道各完成至少 1 場比賽。",
     progress: (ctx) => [Math.min(ALL_TRACK_IDS.length, ctx.completedSet.size), ALL_TRACK_IDS.length],
   },
   {

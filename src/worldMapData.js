@@ -8,6 +8,7 @@ export const WORLD_MAP_REGION_VIEWS = {
   americas: [23, 150, 514, 236],
   europe: [414, 98, 224, 103],
   asia_me: [586, 118, 356, 164],
+  oceania: [704, 292, 296, 136],
 };
 export const WORLD_MAP_PINS = {
   "silverstone": {
@@ -79,5 +80,19 @@ export const WORLD_MAP_PINS = {
     "region": "americas",
     "lat": 36.1147,
     "lon": -115.1728
+  },
+  "le_mans": {
+    "x": 500.58,
+    "y": 152.61,
+    "region": "europe",
+    "lat": 47.956,
+    "lon": 0.2075
+  },
+  "albert_park": {
+    "x": 902.69,
+    "y": 395.33,
+    "region": "oceania",
+    "lat": -37.8497,
+    "lon": 144.968
   }
 };

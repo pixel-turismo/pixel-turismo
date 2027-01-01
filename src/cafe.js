@@ -243,7 +243,7 @@ export const CAFE_MENUS = [
       familyLabel: "787B / GT-One / CLK GTR / F1 LM / P1",
       strictCarList: true,
       extraAllowedCars: ["mazda_787b", "toyota_gt_one", "mercedes_clk_gtr", "mclaren_f1_lm", "mclaren_p1"],
-      tracks: ["spa", "monza", "interlagos"],
+      tracks: ["spa", "monza", "le_mans"],
       laps: 3,
       aiTier: "GT_LEGEND",
       roundPrizeP1: 60000,

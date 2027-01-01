@@ -264,6 +264,8 @@ const TRACK_BENCHMARK_APEX26 = {
   red_bull_ring: 56.5,
   interlagos: 60.5,
   las_vegas: 72.5,
+  le_mans: 198.0,
+  albert_park: 68.4,
 };
 
 export function getLegendSeries(seriesId) {

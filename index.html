@@ -110,7 +110,7 @@
       </nav>
       <div class="pt-drawer-foot">
         PIXEL TURISMO // GT-98 ENGINE<br />
-        <span>40 CARS · 10 F1 CIRCUITS · 120HZ PHYSICS</span>
+        <span>40 CARS · 12 WORLD CIRCUITS · 120HZ PHYSICS</span>
       </div>
     </aside>
 
@@ -348,10 +348,11 @@
         <button id="btn-tracks-back" class="gt-btn small">◀ 更換車輛</button>
         <div class="screen-title"><img src="assets/logo.svg" alt="PT" class="topbar-logo" />WORLD CIRCUITS // 世界真實賽道地圖</div>
         <div id="wc-region-tabs" class="wc-region-tabs" role="tablist" aria-label="賽道地區篩選">
-          <button type="button" class="wc-region-tab active" data-region="all">🌍 ALL <span class="wc-count">(10)</span></button>
+          <button type="button" class="wc-region-tab active" data-region="all">🌍 ALL <span class="wc-count">(12)</span></button>
           <button type="button" class="wc-region-tab" data-region="americas">🌎 AMERICAS <span class="wc-count">(2)</span></button>
-          <button type="button" class="wc-region-tab" data-region="europe">🇪🇺 EUROPE <span class="wc-count">(5)</span></button>
+          <button type="button" class="wc-region-tab" data-region="europe">🇪🇺 EUROPE <span class="wc-count">(6)</span></button>
           <button type="button" class="wc-region-tab" data-region="asia_me">🌏 ASIA &amp; ME <span class="wc-count">(3)</span></button>
+          <button type="button" class="wc-region-tab" data-region="oceania">🌏 OCEANIA <span class="wc-count">(1)</span></button>
         </div>
       </div>
 
@@ -396,6 +397,12 @@
               <circle class="wc-pin-ring" r="7" /><circle class="wc-pin-dot" r="3" />
               <text x="58" y="-7" text-anchor="start">RED BULL RING</text>
             </g>
+            <g class="wc-pin" data-map-track="le_mans" data-region="europe" transform="translate(500.6,152.6)" role="button" tabindex="0">
+              <circle class="wc-pin-hit" r="14" />
+              <line class="wc-pin-leader" x1="0" y1="0" x2="-66" y2="3" />
+              <circle class="wc-pin-ring" r="7" /><circle class="wc-pin-dot" r="3" />
+              <text x="-70" y="6" text-anchor="end">LE MANS</text>
+            </g>
             <g class="wc-pin" data-map-track="yas_marina" data-region="asia_me" transform="translate(651.7,224.2)" role="button" tabindex="0">
               <circle class="wc-pin-hit" r="18" />
               <line class="wc-pin-leader" x1="0" y1="0" x2="-10" y2="32" />
@@ -425,6 +432,12 @@
               <line class="wc-pin-leader" x1="0" y1="0" x2="26" y2="16" />
               <circle class="wc-pin-ring" r="9" /><circle class="wc-pin-dot" r="4" />
               <text x="30" y="20" text-anchor="start">INTERLAGOS</text>
+            </g>
+            <g class="wc-pin" data-map-track="albert_park" data-region="oceania" transform="translate(902.7,395.3)" role="button" tabindex="0">
+              <circle class="wc-pin-hit" r="18" />
+              <line class="wc-pin-leader" x1="0" y1="0" x2="-28" y2="-14" />
+              <circle class="wc-pin-ring" r="9" /><circle class="wc-pin-dot" r="4" />
+              <text x="-32" y="-12" text-anchor="end">ALBERT PARK</text>
             </g>
           </g>
         </svg>
@@ -1570,7 +1583,7 @@
       </div>
     </div>
 
-  <script type="module" src="src/main.js?v=93"></script>
+  <script type="module" src="src/main.js?v=94"></script>
   <script>
     if (
       "serviceWorker" in navigator &&

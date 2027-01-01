@@ -76,6 +76,18 @@ const BENCHMARK_RECORDS = {
     { playerName: "T. Moreau", playerFlag: "🇫🇷", carId: "ferrari_f2007", lapSec: 75.80 },
     { playerName: "B. Davis", playerFlag: "🇺🇸", carId: "viper_gts", lapSec: 86.45 },
   ],
+  le_mans: [
+    { playerName: "T. Moreau", playerFlag: "🇫🇷", carId: "f1_2026_proto", lapSec: 196.40 },
+    { playerName: "K. Tanaka", playerFlag: "🇯🇵", carId: "toyota_gt_one", lapSec: 208.85 },
+    { playerName: "R. Kato", playerFlag: "🇯🇵", carId: "mazda_787b", lapSec: 212.30 },
+    { playerName: "L. Richter", playerFlag: "🇩🇪", carId: "mercedes_clk_gtr", lapSec: 216.90 },
+  ],
+  albert_park: [
+    { playerName: "J. Cooper", playerFlag: "🇦🇺", carId: "f1_2026_proto", lapSec: 66.85 },
+    { playerName: "L. Hamilton", playerFlag: "🇬🇧", carId: "mercedes_w11", lapSec: 67.42 },
+    { playerName: "F. Gruber", playerFlag: "🇦🇹", carId: "redbull_rb9", lapSec: 69.18 },
+    { playerName: "O. Bennett", playerFlag: "🇬🇧", carId: "mclaren_p1", lapSec: 76.50 },
+  ],
 };
 
 function round2(n) {

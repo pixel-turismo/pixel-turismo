@@ -1,12 +1,12 @@
 import { ClosedSplineTrack, Mat4, Vec3, formatTime } from "./math.js?v=3";
 import { MeshBuilder, RetroRenderer } from "./renderer.js?v=37";
-import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=38";
+import { TRACK_DEFS, buildTrackInstance } from "./tracks.js?v=41";
 import {
   WORLD_MAP_GRATICULE,
   WORLD_MAP_LAND,
   WORLD_MAP_BORDERS,
   WORLD_MAP_REGION_VIEWS,
-} from "./worldMapData.js?v=3";
+} from "./worldMapData.js?v=4";
 import {
   CAR_DEFS,
   UPGRADE_PARTS,
@@ -75,7 +75,7 @@ import {
   getSortedChampionshipStandings,
   getWeekendPositionPrize,
   simulateQualifyingGrid,
-} from "./weekends.js?v=3";
+} from "./weekends.js?v=4";
 import {
   TROPHIES,
   TROPHY_TIERS,
@@ -85,7 +85,7 @@ import {
   getTrophySummary,
   normalizeStats,
   normalizeTrophies,
-} from "./trophies.js?v=3";
+} from "./trophies.js?v=4";
 import {
   GHOST_SAMPLE_DT,
   computeGhostDelta,
@@ -99,7 +99,7 @@ import {
   recordLocalTimeTrialLap,
   sampleGhostPose,
   submitLapToCloud,
-} from "./leaderboard.js?v=1";
+} from "./leaderboard.js?v=2";
 import {
   CAFE_MENUS,
   MASTER_KEN_SVG,
@@ -111,7 +111,7 @@ import {
   normalizeCafeChampWon,
   normalizeCafeClaimed,
   pickCafeChampOpponents,
-} from "./cafe.js?v=3";
+} from "./cafe.js?v=5";
 
 export const BASE_RACE_PRIZE = 22500; // 3 LAPS + AMATEUR + 5 AI baseline (20,000-25,000 Cr)
 export const DIFF_MULTIPLIERS = {
@@ -1339,7 +1339,7 @@ class PixelTurismoApp {
     if (this.raceMode === "SENNA_DUEL" || tid === "macau") return "race_senna";
     if (tid === "interlagos") return "race_brazil";
     if (tid === "las_vegas") return "race_vegas";
-    if (tid === "monaco" || tid === "suzuka" || tid === "yas_marina") return "race_jfusion";
+    if (tid === "monaco" || tid === "suzuka" || tid === "yas_marina" || tid === "albert_park") return "race_jfusion";
     return "race_eurorock";
   }
 
@@ -1852,7 +1852,7 @@ class PixelTurismoApp {
       };
     }
 
-    // World Circuits Region Tabs (ALL / AMERICAS / EUROPE / ASIA & MIDDLE EAST)
+    // World Circuits Region Tabs (ALL / AMERICAS / EUROPE / ASIA & MIDDLE EAST / OCEANIA)
     const regionTabs = document.getElementById("wc-region-tabs");
     if (regionTabs) {
       regionTabs.onclick = (e) => {
@@ -1860,8 +1860,9 @@ class PixelTurismoApp {
         if (!tab) return;
         this.selectedTrackRegion = tab.dataset.region || "all";
         const americasIds = ["interlagos", "las_vegas"];
-        const europeIds = ["monza", "silverstone", "spa", "monaco", "red_bull_ring"];
+        const europeIds = ["monza", "silverstone", "spa", "monaco", "red_bull_ring", "le_mans"];
         const asiaMeIds = ["suzuka", "macau", "yas_marina"];
+        const oceaniaIds = ["albert_park"];
         const isInRegion = (tr) =>
           this.selectedTrackRegion === "all"
             ? true
@@ -1869,7 +1870,9 @@ class PixelTurismoApp {
               ? americasIds.includes(tr.id)
               : this.selectedTrackRegion === "europe"
                 ? europeIds.includes(tr.id)
-                : asiaMeIds.includes(tr.id);
+                : this.selectedTrackRegion === "oceania"
+                  ? oceaniaIds.includes(tr.id)
+                  : asiaMeIds.includes(tr.id);
         const curTr = TRACK_DEFS[this.selectedTrackIdx];
         if (!curTr || !isInRegion(curTr)) {
           const firstMatchUnlocked = TRACK_DEFS.findIndex(
@@ -4054,8 +4057,9 @@ class PixelTurismoApp {
     if (!isTT) this._updatePrizePreview();
 
     const americasIds = ["interlagos", "las_vegas"];
-    const europeIds = ["monza", "silverstone", "spa", "monaco", "red_bull_ring"];
+    const europeIds = ["monza", "silverstone", "spa", "monaco", "red_bull_ring", "le_mans"];
     const asiaMeIds = ["suzuka", "macau", "yas_marina"];
+    const oceaniaIds = ["albert_park"];
     const region = this.selectedTrackRegion || "all";
     const isInRegion = (tr) =>
       region === "all"
@@ -4064,7 +4068,9 @@ class PixelTurismoApp {
           ? americasIds.includes(tr.id)
           : region === "europe"
             ? europeIds.includes(tr.id)
-            : asiaMeIds.includes(tr.id);
+            : region === "oceania"
+              ? oceaniaIds.includes(tr.id)
+              : asiaMeIds.includes(tr.id);
 
     document.querySelectorAll("#wc-region-tabs .wc-region-tab").forEach((tab) => {
       tab.classList.toggle("active", tab.dataset.region === region);
@@ -4082,6 +4088,15 @@ class PixelTurismoApp {
     }
 
     const tr = TRACK_DEFS[this.selectedTrackIdx] || TRACK_DEFS[0];
+    // Auto-recommend 1-2 laps when first switching onto 13.626km Le Mans (player can still freely adjust 1-20!)
+    if (this._lastPopulatedTrackId !== tr.id) {
+      this._lastPopulatedTrackId = tr.id;
+      if (tr.defaultLaps && this.lapCount > tr.defaultLaps) {
+        this.lapCount = tr.defaultLaps;
+        this._syncRaceOptionSliders();
+        if (!isTT) this._updatePrizePreview();
+      }
+    }
     const unlocked = isTrackUnlocked(tr, this.save.licenses, this.save.unlockedTracks);
     const svg = this._buildTrackSVG(tr);
     const best = this.save.bestLaps[tr.id];
@@ -4495,11 +4510,13 @@ class PixelTurismoApp {
 
   _syncGPWeekendEconomics() {
     const diff = GP_WEEKEND_DIFFS[this.gpwSelectedDiff] || GP_WEEKEND_DIFFS.PRO;
+    const trackDef = TRACK_DEFS[this.gpwSelectedTrackIdx] || TRACK_DEFS[0];
+    const effLaps = trackDef?.id === "le_mans" ? (diff.id === "GT_LEGEND" ? 3 : 2) : diff.laps;
     const feeEl = document.getElementById("gpw-fee-val");
     const lapsEl = document.getElementById("gpw-laps-val");
     const prizeEl = document.getElementById("gpw-prize-val");
     if (feeEl) feeEl.textContent = `${diff.entryFee.toLocaleString()} Cr`;
-    if (lapsEl) lapsEl.textContent = `${diff.laps} LAPS`;
+    if (lapsEl) lapsEl.textContent = `${effLaps} LAPS`;
     if (prizeEl) prizeEl.textContent = `${diff.prizeP1.toLocaleString()} Cr`;
   }
 
@@ -4518,6 +4535,7 @@ class PixelTurismoApp {
     this.save.credits -= diff.entryFee;
     writeSave(this.save);
     const trackDef = TRACK_DEFS[this.gpwSelectedTrackIdx] || TRACK_DEFS[0];
+    const effLaps = trackDef?.id === "le_mans" ? (diff.id === "GT_LEGEND" ? 3 : 2) : diff.laps;
     const roster = buildWeekendRoster("GP_WEEKEND", "f1_2026_proto", 19);
 
     this.activeWeekend = {
@@ -4527,7 +4545,7 @@ class PixelTurismoApp {
       trackId: trackDef.id,
       carId: "f1_2026_proto",
       colorIdx: 0,
-      laps: diff.laps,
+      laps: effLaps,
       entryFee: diff.entryFee,
       prizeP1: diff.prizeP1,
       fastestLapBonus: diff.fastestLapBonus,
@@ -6517,7 +6535,7 @@ class PixelTurismoApp {
       {
         title: "歡迎來到 Pixel Turismo！",
         text:
-          `歡迎加入車手生涯！喺呢度你可以<b>買車、改裝、考執照</b>，仲可以挑戰全球 <b>10 條真實賽道</b>同 <b>40 架經典傳奇名車</b>，一步步登上巔峰！`,
+          `歡迎加入車手生涯！喺呢度你可以<b>買車、改裝、考執照</b>，仲可以挑戰全球 <b>12 條真實賽道</b>同 <b>40 架經典傳奇名車</b>，一步步登上巔峰！`,
         chips: [],
         targets: [{ selector: "#screen-title .title-center-window", label: "3D SHOWCASE", pad: 6 }],
         preferredPos: "bottom",
@@ -7323,7 +7341,7 @@ class PixelTurismoApp {
     const trackDef = TRACK_DEFS.find((t) => t.id === trackId) || TRACK_DEFS[0];
 
     this.raceMode = "CAFE_CHAMP";
-    this.lapCount = ch.laps || 3;
+    this.lapCount = trackDef.id === "le_mans" ? Math.min(ch.laps || 3, 2) : (ch.laps || 3);
     this.aiCount = cc.roster.length;
     this.aiTier = ch.aiTier || "PRO";
     this.aiDifficulty = (DIFF_MULTIPLIERS[this.aiTier] || DIFF_MULTIPLIERS.PRO).skill;
@@ -8742,7 +8760,7 @@ class PixelTurismoApp {
 
       const lightVP0 = this.renderer.computeCascadeLightVP(sunDir, c0Center, 24.0, 170.0);
       this.renderer.beginShadowPass(0, lightVP0);
-      this.renderer.drawShadowMesh(this.trackInstance.mesh, Mat4.identity());
+      this._drawTrackGeometry({ shadow: true, refPos: c0Center, maxDist: 45.0 });
       // Grounded soft contact shadows directly beneath every car's tires & floor (eliminates floating illusion on uphills/shadows!)
     this.renderer.drawContactShadows(
       carRenderItems.map((item) => ({
@@ -8763,7 +8781,7 @@ class PixelTurismoApp {
 
       const lightVP1 = this.renderer.computeCascadeLightVP(sunDir, c1Center, 115.0, 260.0);
       this.renderer.beginShadowPass(1, lightVP1);
-      this.renderer.drawShadowMesh(this.trackInstance.mesh, Mat4.identity());
+      this._drawTrackGeometry({ shadow: true, refPos: c1Center, maxDist: 165.0 });
       // Grounded soft contact shadows directly beneath every car's tires & floor (eliminates floating illusion on uphills/shadows!)
     this.renderer.drawContactShadows(
       carRenderItems.map((item) => ({
@@ -8785,7 +8803,7 @@ class PixelTurismoApp {
     }
 
     this.renderer.beginFrame(activeTheme, this.camPos, this.camTarget, fov, this.raceTime || 0, nearPlane);
-    this.renderer.drawMesh(this.trackInstance.mesh, Mat4.identity());
+    this._drawTrackGeometry({ shadow: false, refPos: this.camPos, maxDist: (activeTheme.fogEnd || 1100) + 220 });
     if (this.trackInstance.animatedWheel && this.trackInstance.animatedWheel.mesh) {
       const aw = this.trackInstance.animatedWheel;
       const wMat = Mat4.multiply(
@@ -8894,7 +8912,12 @@ class PixelTurismoApp {
     if (ghostTagEl) ghostTagEl.classList.toggle("hidden", !showGhostTag);
 
     // Translucent FIA Catch Fencing pass (drawn double-sided after opaque scene & cars for clean wire transparency!)
-    if (this.trackInstance.fenceMesh && this.trackInstance.fenceMesh.vertexCount > 0) {
+    if (this.trackInstance.fenceChunks && this.trackInstance.fenceChunks.length > 0) {
+      this._drawChunkList(this.trackInstance.fenceChunks, this.camPos, (activeTheme.fogEnd || 1100) + 160, false, {
+        alpha: 0.94,
+        doubleSided: true,
+      });
+    } else if (this.trackInstance.fenceMesh && this.trackInstance.fenceMesh.vertexCount > 0) {
       this.renderer.drawMesh(this.trackInstance.fenceMesh, Mat4.identity(), false, {
         alpha: 0.94,
         doubleSided: true,
@@ -8931,6 +8954,42 @@ class PixelTurismoApp {
     this.renderer.endFrame(postFx);
     const hudEl = document.getElementById("hud");
     if (hudEl) hudEl.classList.toggle("cockpit-active", inCockpitPOV && (this.state === "RACING" || this.state === "PAUSED"));
+  }
+
+  _drawChunkList(chunks, refPos, maxDist, shadow = false, opts = null) {
+    const idMat = Mat4.identity();
+    const rx = refPos[0];
+    const rz = refPos[2];
+    const fdx = (this.camTarget?.[0] || 0) - (this.camPos?.[0] || 0);
+    const fdz = (this.camTarget?.[2] || 0) - (this.camPos?.[2] || 0);
+    const fl = Math.hypot(fdx, fdz) || 1;
+    const fx = fdx / fl;
+    const fz = fdz / fl;
+    for (let i = 0; i < chunks.length; i++) {
+      const ch = chunks[i];
+      const dx = ch.cx - rx;
+      const dz = ch.cz - rz;
+      const dist = Math.hypot(dx, dz);
+      if (dist - ch.radius > maxDist) continue;
+      // Frustum behind-camera culling (skip distant chunks fully behind camera!)
+      if (!shadow && dist > ch.radius + 95) {
+        const fwdProj = dx * fx + dz * fz;
+        if (fwdProj < -(ch.radius + 70)) continue;
+      }
+      if (shadow) this.renderer.drawShadowMesh(ch.mesh, idMat);
+      else this.renderer.drawMesh(ch.mesh, idMat, false, opts);
+    }
+  }
+
+  _drawTrackGeometry({ shadow = false, refPos = this.camPos, maxDist = 1350 } = {}) {
+    const ti = this.trackInstance;
+    if (!ti) return;
+    if (ti.chunks && ti.chunks.length > 0) {
+      this._drawChunkList(ti.chunks, refPos, maxDist, shadow, null);
+    } else if (ti.mesh) {
+      if (shadow) this.renderer.drawShadowMesh(ti.mesh, Mat4.identity());
+      else this.renderer.drawMesh(ti.mesh, Mat4.identity());
+    }
   }
 
   _draw3DCockpitCar(car, pose, baseMat, bodyMat, meshes, cockpit) {
