@@ -2771,11 +2771,10 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     primary
   );
 
-  // Flush wheel track positions strictly tucked inside body fenders (|wx| + wheelWidth/2 <= hw - 0.02)
-  // Front track gets an extra 1.2cm inward margin so steered tires stay crisp inside closed fenders
-  const maxFlushX = hw - 0.02 - wheelWidth * 0.5;
-  const frontX = Math.min(hw * frontTrackMult, maxFlushX - 0.012);
-  const rearX = Math.min(hw * rearTrackMult, maxFlushX);
+  // Flush wheel fitment for closed-flank low-poly shells (zero flank clipping, zero monster-truck poke):
+  // Outer tire face sits slightly proud of widest beltline hw (+0.020 front / +0.024 rear)
+  const frontX = hw - wheelWidth * 0.5 + 0.020;
+  const rearX = hw - wheelWidth * 0.5 + 0.024;
 
   // Cabin / Greenhouse (Streamlined multi-facet windshield, fastback rear glass, pillars & roof crown)
   const roofY0 = 0.26 + bodyHeight - 0.04;

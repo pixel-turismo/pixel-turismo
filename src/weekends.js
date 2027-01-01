@@ -1,5 +1,5 @@
 // Grand Prix Weekend (Single-Round 3-Phase F1 Event) & Road of Legend (3-Weekend F1 Championship)
-import { CAR_DEFS, DRIVER_ROSTER, isF1Car } from "./cars.js?v=31";
+import { CAR_DEFS, DRIVER_ROSTER, isF1Car } from "./cars.js?v=32";
 
 export const F1_POINTS_TABLE = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 
