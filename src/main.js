@@ -24,7 +24,7 @@ import {
   isF1Car,
   normalizeCarUpgrades,
   pickRandomDrivers,
-} from "./cars.js?v=30";
+} from "./cars.js?v=31";
 import { CAR_STORIES } from "./carStories.js?v=2";
 import {
   CarEntity,
@@ -5168,10 +5168,12 @@ class PixelTurismoApp {
     }
 
     const wAnchor = wheelBaseMat || carMat;
+    const isF1Wheel = isF1Car(carDef);
+    const visualSteer = isF1Wheel ? steerAngle : Math.max(-0.32, Math.min(0.32, steerAngle));
     for (const [wx, wy, wz, isFront] of meshes.wheelPositions) {
       let m = Mat4.multiply(wAnchor, Mat4.translation(wx, wy, wz));
-      if (isFront && Math.abs(steerAngle) > 0.001) {
-        m = Mat4.multiply(m, Mat4.rotateY(steerAngle));
+      if (isFront && Math.abs(visualSteer) > 0.001) {
+        m = Mat4.multiply(m, Mat4.rotateY(visualSteer));
       }
       m = Mat4.multiply(m, Mat4.rotateX(wheelSpin));
       this.renderer.drawMesh(meshes.wheel, m, false, partOpts);

@@ -2771,9 +2771,11 @@ export function buildCarMeshes(gl, carDef, colorIndex = 0) {
     primary
   );
 
-  // Flush wheel track positions (smooth continuous body flanks with zero protruding fender boxes)
-  const frontX = hw * frontTrackMult;
-  const rearX = hw * rearTrackMult;
+  // Flush wheel track positions strictly tucked inside body fenders (|wx| + wheelWidth/2 <= hw - 0.02)
+  // Front track gets an extra 1.2cm inward margin so steered tires stay crisp inside closed fenders
+  const maxFlushX = hw - 0.02 - wheelWidth * 0.5;
+  const frontX = Math.min(hw * frontTrackMult, maxFlushX - 0.012);
+  const rearX = Math.min(hw * rearTrackMult, maxFlushX);
 
   // Cabin / Greenhouse (Streamlined multi-facet windshield, fastback rear glass, pillars & roof crown)
   const roofY0 = 0.26 + bodyHeight - 0.04;
